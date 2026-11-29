@@ -24,8 +24,8 @@ Each scene starts from the exact shape the previous one ends on (`src/Root.tsx` 
 |---|---|---|---|
 | 0:00 | Search | `Beat1.tsx` | A green pill drops in, squashes, hops, stretches into a search bar; "Pork adobo for dinner?" types itself. |
 | 0:03 | Meal card | `Beat2.tsx` | The bar grows into the Pork Adobo card; photo zooms past full size, price counts up. |
-| 0:06 | Budget | `scenes/Budget.tsx` | The price floods orange into a ₱ coin that flips and bounces three times, then stretches into a weekly budget bar; four meals drop in and fill it. |
-| 0:12 | Price Watch | `scenes/PriceWatch.tsx` | The bar shrinks into a dark Dynamic Island, opens into a notification, grows into a DA price card whose line draws itself; a second notification morphs the line. |
+| 0:06 | Budget | `scenes/Budget.tsx` | The card shrinks into an app-icon tile; the dish blurs out and a budget dial fades in turned ~30°, swings back past straight and settles (like the reference's compass), the orange budget marker landing last. Four meals fill the ring one by one, each nudging the dial before it settles. |
+| 0:12 | Price Watch | `scenes/PriceWatch.tsx` | The tile shrinks into a dark Dynamic Island, opens into a notification, grows into a DA price card whose line draws itself; a second notification morphs the line. |
 | 0:20 | Planner | `scenes/Planner.tsx` | The card shrinks to a ball that bursts into seven day tiles; they land, grow into the week, Regenerate flips every meal in a wave, then the tiles melt (gooey) into one blob. |
 | 0:28 | Pantry | `scenes/Pantry.tsx` | Ingredients pop up around the blob, get tapped and fly in; the blob jiggles and morphs circle → clover → star → circle, then opens into "Meals you can cook now". |
 | 0:36 | Every day | `scenes/Everyday.tsx` | The card spins in as a squircle (compass-style overshoot), opens into a meal card, cards swipe through and land back on the adobo card. |

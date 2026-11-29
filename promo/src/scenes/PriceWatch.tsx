@@ -2,9 +2,9 @@ import { AbsoluteFill, Easing, Freeze, interpolate, spring, useCurrentFrame, use
 import { useInterFont } from "../fonts";
 import { clamp, Handoff, Headline, ratio } from "../kit";
 import { COLORS, SPRINGS } from "../theme";
-import { Budget, BUDGET_BAR, BUDGET_FRAMES } from "./Budget";
+import { Budget, BUDGET_FRAMES, BUDGET_TILE } from "./Budget";
 
-// Price Watch: the budget bar turns dark and shrinks into a Dynamic Island at the top,
+// Price Watch: the budget tile turns dark and shrinks into a Dynamic Island at the top,
 // which opens into a notification, then grows down into a dark card where the DA price
 // line draws itself. A second notification arrives and the line morphs to it.
 
@@ -52,9 +52,10 @@ export const PriceWatch = () => {
   // --- Bar -> island (dark flood from the middle, shrink, rise to the top).
   const flood = interpolate(frame, [6, 30], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
   const shrink = sp(SHRINK_AT);
-  const islandW = ratio(BUDGET_BAR.w, ISLAND.w, shrink);
-  const islandH = ratio(BUDGET_BAR.h, ISLAND.h, shrink);
-  const islandY = interpolate(shrink, [0, 1], [BUDGET_BAR.y, ISLAND.y]);
+  const islandW = ratio(BUDGET_TILE.size, ISLAND.w, shrink);
+  const islandH = ratio(BUDGET_TILE.size, ISLAND.h, shrink);
+  const islandY = interpolate(shrink, [0, 1], [BUDGET_TILE.y, ISLAND.y]);
+  const islandRadius = interpolate(shrink, [0, 1], [BUDGET_TILE.radius, ISLAND.h / 2], clamp);
 
   // --- Island -> notification (Dynamic Island style, a little springier).
   const open = sp(OPEN_AT, { stiffness: 150, damping: 14 });
@@ -66,7 +67,7 @@ export const PriceWatch = () => {
   const h = interpolate(grow, [0, 1], [noteH, PRICE_CARD.h]);
   const w = frame < OPEN_AT ? islandW : noteW;
   const top = (frame < OPEN_AT ? islandY : ISLAND.y) - (frame < GROW_AT ? (frame < OPEN_AT ? islandH : noteH) / 2 : NOTE_H / 2);
-  const radius = Math.min(h / 2, frame < GROW_AT ? 999 : interpolate(grow, [0, 1], [NOTE_H / 2, PRICE_CARD.radius], clamp));
+  const radius = Math.min(h / 2, frame < OPEN_AT ? islandRadius : frame < GROW_AT ? 999 : interpolate(grow, [0, 1], [NOTE_H / 2, PRICE_CARD.radius], clamp));
 
   // --- Notification contents, and the swap to the second item.
   const noteIn = interpolate(open, [0.4, 0.9], [0, 1], clamp);
