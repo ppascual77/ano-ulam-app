@@ -9,4 +9,6 @@ export const MEAL = {
   minutes: 60,
   pricePerServing: 110, // ₱, whole pesos
   proteinGrams: 30, // per serving
+  carbsGrams: 12, // per serving
+  fatGrams: 28, // per serving
 };

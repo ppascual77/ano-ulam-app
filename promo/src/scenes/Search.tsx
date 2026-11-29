@@ -20,6 +20,10 @@ const CX = 540;
 const CY = SEARCH_TILE.y;
 const PILL_W = 660; // the bar's width once it has shrunk, before it becomes the box
 const K = SEARCH_TILE.size / 340; // glyphs were drawn for a 340 box; scale with the box
+// The check the section ends on (the next section starts from it).
+export const checkPath = (cx: number, cy: number) =>
+  `M${cx - 46 * K},${cy + 2 * K} L${cx - 14 * K},${cy + 34 * K} L${cx + 48 * K},${cy - 32 * K}`;
+export const CHECK_STROKE = 13 * K;
 const LENS_R = 44 * K;
 const LENS = { x: CX - 14 * K, y: CY - 14 * K };
 
@@ -150,10 +154,10 @@ export const Search = () => {
         {/* the check */}
         {check > 0 && (
           <path
-            d={`M${CX - 46 * K},${CY + 2 * K} L${CX - 14 * K},${CY + 34 * K} L${CX + 48 * K},${CY - 32 * K}`}
+            d={checkPath(CX, CY)}
             fill="none"
             stroke={ICON}
-            strokeWidth={13 * K}
+            strokeWidth={CHECK_STROKE}
             strokeLinecap="round"
             strokeLinejoin="round"
             pathLength={1}

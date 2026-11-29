@@ -5,6 +5,10 @@ export const COLORS = {
   inkEmphasis: "#2B3437",
   inkSubtle: "#666666",
   glow: "#5BE38A", // promo only: a bright green that reads on dark tiles (the brand green is too dark there)
+  // macro.* in tailwind.config.js (MacroBreakdown's colours)
+  protein: "#006D4D",
+  carbs: "#FB923C",
+  fats: "#F46767",
   brandGreenDark: "#18402F", // brand-green.dark: the budget scene's background
   background: "#F3F4F6", // web-divider: a soft neutral stage
   white: "#FFFFFF",

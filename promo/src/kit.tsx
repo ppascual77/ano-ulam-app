@@ -132,3 +132,32 @@ export function Handoff({ children, from = 0, frames = 14 }: { children: ReactNo
     </div>
   );
 }
+
+// A caption that swaps: the old text slides up and blurs out, the new one slides up in.
+export function CaptionSwap({ from, to, at, top, style }: { from: ReactNode; to: ReactNode; at: number; top: number; style?: CSSProperties }) {
+  const s = useSpring(at, SPRINGS.morph);
+  const frame = useCurrentFrame();
+  const t = frame >= at ? s : 0;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top, display: "flex", justifyContent: "center", ...style }}>
+      <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
+        <div style={{ opacity: 1 - t, transform: `translateY(${-t * 34}px)`, filter: `blur(${t * 8}px)`, whiteSpace: "nowrap" }}>{from}</div>
+        {t > 0 && (
+          <div
+            style={{
+              position: "absolute",
+              left: "50%",
+              top: 0,
+              opacity: t,
+              transform: `translate(-50%, ${(1 - t) * 34}px)`,
+              filter: `blur(${(1 - t) * 8}px)`,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {to}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
