@@ -2,7 +2,7 @@ import { AbsoluteFill, Easing, Img, interpolate, spring, useCurrentFrame, useVid
 import adoboPhoto from "../../assets/mock-adobo-meal.jpg";
 import { useInterFont } from "./fonts";
 import { MEAL } from "./meal";
-import { BAR, BUTTON, COLORS, QUESTION, SPRINGS } from "./theme";
+import { BAR, BUTTON, COLORS, QUESTION, QUESTION_SIZE, SPRINGS } from "./theme";
 
 // Beat 2: the search bar grows into a meal card. The question stays pinned at the
 // bottom as the input row, the photo zooms in past full size and settles, then the
@@ -194,7 +194,7 @@ export const Beat2 = () => {
               bottom: 0,
               display: "flex",
               alignItems: "center",
-              fontSize: 46,
+              fontSize: QUESTION_SIZE,
               fontWeight: 500,
               color: COLORS.inkEmphasis,
               letterSpacing: -0.5,
@@ -220,7 +220,7 @@ export const Beat2 = () => {
               boxShadow: "0 8px 20px rgba(40,96,70,0.28)",
             }}
           >
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
+            <svg width="58" height="58" viewBox="0 0 24 24" fill="none">
               <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </div>

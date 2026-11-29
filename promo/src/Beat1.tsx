@@ -7,7 +7,7 @@ import {
 } from "remotion";
 import { useInterFont } from "./fonts";
 import { drop } from "./physics";
-import { BAR, BUTTON, COLORS, QUESTION, SPRINGS } from "./theme";
+import { BAR, BUTTON, COLORS, QUESTION, QUESTION_SIZE, SPRINGS } from "./theme";
 
 // Beat 1: a green ball drops in under gravity and bounces, squashing on each landing,
 // comes to rest, then stretches into a white search bar while the green condenses into the send button,
@@ -130,7 +130,7 @@ export const Beat1 = () => {
             bottom: 0,
             display: "flex",
             alignItems: "center",
-            fontSize: 46,
+            fontSize: QUESTION_SIZE,
             fontWeight: 500,
             color: COLORS.inkEmphasis,
             letterSpacing: -0.5,
@@ -144,7 +144,7 @@ export const Beat1 = () => {
             style={{
               display: "inline-block",
               width: 4,
-              height: 54,
+              height: 66,
               marginLeft: 4,
               borderRadius: 2,
               backgroundColor: COLORS.primary,
@@ -171,7 +171,7 @@ export const Beat1 = () => {
             boxShadow: `0 8px 20px rgba(40,96,70,${0.28 * toWhite})`,
           }}
         >
-          <svg style={{ opacity: arrowIn }} width="48" height="48" viewBox="0 0 24 24" fill="none">
+          <svg style={{ opacity: arrowIn }} width="58" height="58" viewBox="0 0 24 24" fill="none">
             <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>

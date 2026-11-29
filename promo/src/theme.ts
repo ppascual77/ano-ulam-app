@@ -21,6 +21,9 @@ export const SPRINGS = {
 };
 
 // The search bar beat 1 ends on and beat 2 starts from.
-export const BAR = { w: 900, h: 150 };
-export const BUTTON = 110;
+// Sized for a phone held upright in a Reel: big enough to read, inside the safe zone
+// (x 60-1020 clear of nothing important; caption area below y ~1500).
+export const BAR = { w: 900, h: 180 };
+export const BUTTON = 132;
+export const QUESTION_SIZE = 54; // px, the typed question
 export const QUESTION = "Pork adobo for dinner?";
