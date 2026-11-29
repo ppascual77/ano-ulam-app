@@ -10,8 +10,9 @@ import { BAR, BUTTON, COLORS, QUESTION, SPRINGS } from "./theme";
 
 // Beat 1 is cut this many frames after the send tap; beat 2 picks up from there.
 export const CUT_AFTER_TAP = 12;
+export const BEAT2_FRAMES = 180; // 3 s
 
-const CARD = { w: 900, h: 1340, radius: 64 };
+export const CARD = { w: 900, h: 1340, radius: 64 };
 const PHOTO = { inset: 20, h: 660, radius: 48 };
 const ROW_H = BAR.h; // the input row keeps the bar's height
 
@@ -167,7 +168,7 @@ export const Beat2 = () => {
             <span style={{ fontSize: 36, fontWeight: 500, color: COLORS.inkSubtle }}>/ serving</span>
           </div>
           <div style={{ marginTop: 22, display: "flex", gap: 16 }}>
-            <Chip scale={chipA} color={COLORS.accent} label="Sakto sa budget" />
+            <Chip scale={chipA} color={COLORS.accent} label="Fits your budget" />
             <Chip scale={chipB} color={COLORS.primary} label={`${MEAL.proteinGrams} g protein`} />
           </div>
         </div>

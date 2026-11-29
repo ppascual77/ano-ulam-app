@@ -29,3 +29,16 @@ export function drop(frame: number, startHeight: number, fallFrames: number, res
   }
   return { height: 0, velocity: 0, impacts };
 }
+
+// A jump straight up to `apex` px, taking `riseFrames` to get there, then the
+// same gravity brings it back down with bounces. Frame 0 = the moment of launch.
+export function jump(frame: number, apex: number, riseFrames: number, restitution: number): Drop {
+  if (frame < 0) return { height: 0, velocity: 0, impacts: [] };
+  const g = (2 * apex) / (riseFrames * riseFrames);
+  if (frame < riseFrames) {
+    const left = riseFrames - frame;
+    return { height: apex - (g * left * left) / 2, velocity: g * left, impacts: [] };
+  }
+  const d = drop(frame - riseFrames, apex, riseFrames, restitution);
+  return { ...d, impacts: d.impacts.map((i) => ({ ...i, frame: i.frame + riseFrames })) };
+}

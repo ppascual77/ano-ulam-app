@@ -18,7 +18,7 @@ to the render command so it uses the pre-installed Chromium.
 ## Storyboard (about 20 s, 9:16)
 
 1. **Beat 1 (built):** a green pill drops in under gravity, squashes, hops once, stretches into a
-   search bar, the green condenses into the send button, "Ano ulam ngayon?" types itself, send is tapped.
+   search bar, the green condenses into the send button, "Pork adobo for dinner?" types itself, send is tapped.
 2. **Beat 2 (built, numbers pending in `src/meal.ts`):** the bar grows into a meal card, the input
    row stays pinned at the bottom, the photo zooms past full size and settles, the details rise in
    one after another, the ₱ per serving counts up and lands, the chips pop in.
@@ -26,6 +26,11 @@ to the render command so it uses the pre-installed Chromium.
 4. The pill splits into the weekly planner grid; seven tiles drop in, staggered.
 5. The grid pulls into one squircle, passes through a pill, becomes a pantry/recipe icon.
 6. It becomes the app icon; name and store badges.
+
+**Outro (built):** the card's contents dissolve, green floods out from the send button, the card
+shrinks to a pill, the pill crouches, jumps and becomes the AnoUlam icon in the air, lands with a
+bounce; "Ano ulam mo ngayon?" rises in word by word, then a "Download AnoUlam" pill pops in.
+It currently follows beat 2 directly; beats 3–5 slot in between when built.
 
 ## Motion rules
 

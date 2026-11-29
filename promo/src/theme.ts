@@ -22,4 +22,4 @@ export const SPRINGS = {
 // The search bar beat 1 ends on and beat 2 starts from.
 export const BAR = { w: 900, h: 150 };
 export const BUTTON = 110;
-export const QUESTION = "Ano ulam ngayon?";
+export const QUESTION = "Pork adobo for dinner?";
