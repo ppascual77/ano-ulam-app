@@ -7,7 +7,8 @@ It has its own `package.json` and is excluded from the app's `tsconfig.json`. No
 cd promo
 npm install
 npm run studio          # live preview with a scrubber
-npm run render:beat1    # → out/beat1.mp4 (1080×1920, 60 fps)
+npm run render          # → out/promo.mp4, all beats built so far (1080×1920, 60 fps)
+npm run render:beat1    # or one beat on its own
 ```
 
 In a cloud session, add
@@ -18,7 +19,9 @@ to the render command so it uses the pre-installed Chromium.
 
 1. **Beat 1 (built):** a green pill drops in under gravity, squashes, hops once, stretches into a
    search bar, the green condenses into the send button, "Ano ulam ngayon?" types itself, send is tapped.
-2. The bar grows into a meal card (dish photo, ₱ per serving).
+2. **Beat 2 (built, numbers pending in `src/meal.ts`):** the bar grows into a meal card, the input
+   row stays pinned at the bottom, the photo zooms past full size and settles, the details rise in
+   one after another, the ₱ per serving counts up and lands, the chips pop in.
 3. The card collapses into a ₱ coin that bounces three times, then flips into a Price Watch pill.
 4. The pill splits into the weekly planner grid; seven tiles drop in, staggered.
 5. The grid pulls into one squircle, passes through a pill, becomes a pantry/recipe icon.

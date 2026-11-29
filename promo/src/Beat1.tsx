@@ -1,26 +1,19 @@
-import "@fontsource/inter/500.css";
-import "@fontsource/inter/600.css";
-import { useEffect, useState } from "react";
 import {
   AbsoluteFill,
-  continueRender,
-  delayRender,
   interpolate,
   spring,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { useInterFont } from "./fonts";
 import { drop } from "./physics";
-import { COLORS, SPRINGS } from "./theme";
+import { BAR, BUTTON, COLORS, QUESTION, SPRINGS } from "./theme";
 
 // Beat 1: a green pill drops in under gravity, squashes on landing, hops once,
 // then stretches into a white search bar while the green condenses into the send button,
 // and the question types itself.
 
 const PILL = { w: 240, h: 96 };
-const BAR = { w: 900, h: 150 };
-const BUTTON = 110;
-const QUESTION = "Ano ulam ngayon?";
 
 const FALL_FRAMES = 24; // 400 ms from above the frame to the floor
 const RESTITUTION = 0.3; // one visible hop, then rest
@@ -28,18 +21,9 @@ const STRETCH_AT = 50; // pill -> bar
 const BUTTON_AT = STRETCH_AT + 3; // the green follows the container a beat later
 const TYPE_AT = STRETCH_AT + 24;
 const FRAMES_PER_CHAR = 2.3;
-const TAP_AT = 160; // send is tapped (lead-in to beat 2)
+export const TAP_AT = 160; // send is tapped (lead-in to beat 2)
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-
-function useInterFont() {
-  const [handle] = useState(() => delayRender("Loading Inter"));
-  useEffect(() => {
-    Promise.all([document.fonts.load('500 46px "Inter"'), document.fonts.load('600 46px "Inter"')]).then(() =>
-      continueRender(handle),
-    );
-  }, [handle]);
-}
 
 export const Beat1 = () => {
   useInterFont();

@@ -18,3 +18,8 @@ export const SPRINGS = {
   morph: { stiffness: 120, damping: 16, mass: 1 }, // settles with a small overshoot
   squash: { stiffness: 260, damping: 11, mass: 1 }, // quick jelly recovery on impact
 };
+
+// The search bar beat 1 ends on and beat 2 starts from.
+export const BAR = { w: 900, h: 150 };
+export const BUTTON = 110;
+export const QUESTION = "Ano ulam ngayon?";
