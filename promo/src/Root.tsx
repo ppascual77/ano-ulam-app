@@ -11,7 +11,7 @@ import { PriceWatch, PRICE_FRAMES } from "./scenes/PriceWatch";
 import { Search, SEARCH_FRAMES } from "./scenes/Search";
 import { Meal, MEAL_FRAMES } from "./scenes/Meal";
 import { Macros, MACROS_FRAMES } from "./scenes/Macros";
-import { Receipt, RECEIPT_FRAMES } from "./scenes/Receipt";
+import { Savings, SAVINGS_FRAMES } from "./scenes/Savings";
 import { FPS, HEIGHT, WIDTH } from "./theme";
 
 // Every scene starts from the exact shape the one before it ends on, so the
@@ -52,17 +52,6 @@ const MealMacros = () => (
   </Series>
 );
 
-const MacrosReceipt = () => (
-  <Series>
-    <Series.Sequence durationInFrames={MACROS_FRAMES}>
-      <Macros />
-    </Series.Sequence>
-    <Series.Sequence durationInFrames={RECEIPT_FRAMES}>
-      <Receipt />
-    </Series.Sequence>
-  </Series>
-);
-
 const video = { fps: FPS, width: WIDTH, height: HEIGHT };
 
 export const Root = () => (
@@ -71,8 +60,7 @@ export const Root = () => (
     {/* new single-element sections, not in the reel yet */}
     <Composition id="Search" component={Search} durationInFrames={SEARCH_FRAMES} {...video} />
     <Composition id="MealMacros" component={MealMacros} durationInFrames={MEAL_FRAMES + MACROS_FRAMES} {...video} />
-    <Composition id="Receipt" component={Receipt} durationInFrames={RECEIPT_FRAMES} {...video} />
-    <Composition id="MacrosReceipt" component={MacrosReceipt} durationInFrames={MACROS_FRAMES + RECEIPT_FRAMES} {...video} />
+    <Composition id="Savings" component={Savings} durationInFrames={SAVINGS_FRAMES} {...video} />
     {SCENES.map(({ id, component, frames }) => (
       <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(4 * FPS) : frames} {...video} />
     ))}
