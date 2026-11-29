@@ -8,6 +8,7 @@ import { Everyday, EVERYDAY_FRAMES } from "./scenes/Everyday";
 import { Pantry, PANTRY_FRAMES } from "./scenes/Pantry";
 import { Planner, PLANNER_FRAMES } from "./scenes/Planner";
 import { PriceWatch, PRICE_FRAMES } from "./scenes/PriceWatch";
+import { Search, SEARCH_FRAMES } from "./scenes/Search";
 import { FPS, HEIGHT, WIDTH } from "./theme";
 
 // Every scene starts from the exact shape the one before it ends on, so the
@@ -42,6 +43,8 @@ const video = { fps: FPS, width: WIDTH, height: HEIGHT };
 export const Root = () => (
   <>
     <Composition id="Promo" component={Promo} durationInFrames={TOTAL} {...video} />
+    {/* new single-element sections, not in the reel yet */}
+    <Composition id="Search" component={Search} durationInFrames={SEARCH_FRAMES} {...video} />
     {SCENES.map(({ id, component, frames }) => (
       <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(4 * FPS) : frames} {...video} />
     ))}
