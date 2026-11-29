@@ -9,7 +9,7 @@ import { BAR, BUTTON, COLORS, SPRINGS } from "./theme";
 // the card shrinks to a pill, the pill jumps and becomes the AnoUlam icon,
 // lands with a bounce, and the tagline and call to action rise in below.
 
-export const OUTRO_FRAMES = 240; // 4 s
+export const OUTRO_FRAMES = 348; // 5.8 s, a longer hold on the end card
 
 const PILL = { w: 240, h: 96 };
 const ICON = { size: 340, radius: 80 };

@@ -1,32 +1,49 @@
-import { Composition, Series } from "remotion";
+import { AbsoluteFill, Composition, Series } from "remotion";
 import { Beat1, TAP_AT } from "./Beat1";
 import { Beat2, BEAT2_FRAMES, CUT_AFTER_TAP } from "./Beat2";
+import { DraftTag } from "./kit";
 import { Outro, OUTRO_FRAMES } from "./Outro";
+import { Budget, BUDGET_FRAMES } from "./scenes/Budget";
+import { Everyday, EVERYDAY_FRAMES } from "./scenes/Everyday";
+import { Pantry, PANTRY_FRAMES } from "./scenes/Pantry";
+import { Planner, PLANNER_FRAMES } from "./scenes/Planner";
+import { PriceWatch, PRICE_FRAMES } from "./scenes/PriceWatch";
 import { FPS, HEIGHT, WIDTH } from "./theme";
 
-const BEAT1_IN_PROMO = TAP_AT + CUT_AFTER_TAP; // beat 2 takes over mid-release of the tap
+// Every scene starts from the exact shape the one before it ends on, so the
+// whole reel is one continuous morph with no cuts.
+const SCENES = [
+  { id: "Beat1", component: Beat1, frames: TAP_AT + CUT_AFTER_TAP }, // search bar (beat 2 takes over mid-tap)
+  { id: "Beat2", component: Beat2, frames: BEAT2_FRAMES }, // Pork Adobo card
+  { id: "Budget", component: Budget, frames: BUDGET_FRAMES }, // ₱ coin -> weekly budget bar
+  { id: "PriceWatch", component: PriceWatch, frames: PRICE_FRAMES }, // island -> DA price card
+  { id: "Planner", component: Planner, frames: PLANNER_FRAMES }, // seven days -> gooey blob
+  { id: "Pantry", component: Pantry, frames: PANTRY_FRAMES }, // blob morphs, meals you can cook
+  { id: "Everyday", component: Everyday, frames: EVERYDAY_FRAMES }, // spin-in carousel back to adobo
+  { id: "Outro", component: Outro, frames: OUTRO_FRAMES }, // app icon + tagline
+];
+const TOTAL = SCENES.reduce((n, s) => n + s.frames, 0); // 3000 = 50 s
 
 const Promo = () => (
-  <Series>
-    <Series.Sequence durationInFrames={BEAT1_IN_PROMO}>
-      <Beat1 />
-    </Series.Sequence>
-    <Series.Sequence durationInFrames={BEAT2_FRAMES}>
-      <Beat2 />
-    </Series.Sequence>
-    <Series.Sequence durationInFrames={OUTRO_FRAMES}>
-      <Outro />
-    </Series.Sequence>
-  </Series>
+  <AbsoluteFill>
+    <Series>
+      {SCENES.map(({ id, component: C, frames }) => (
+        <Series.Sequence key={id} durationInFrames={frames}>
+          <C />
+        </Series.Sequence>
+      ))}
+    </Series>
+    <DraftTag />
+  </AbsoluteFill>
 );
 
 const video = { fps: FPS, width: WIDTH, height: HEIGHT };
 
 export const Root = () => (
   <>
-    <Composition id="Promo" component={Promo} durationInFrames={BEAT1_IN_PROMO + BEAT2_FRAMES + OUTRO_FRAMES} {...video} />
-    <Composition id="Beat1" component={Beat1} durationInFrames={Math.round(3.6 * FPS)} {...video} />
-    <Composition id="Beat2" component={Beat2} durationInFrames={BEAT2_FRAMES} {...video} />
-    <Composition id="Outro" component={Outro} durationInFrames={OUTRO_FRAMES} {...video} />
+    <Composition id="Promo" component={Promo} durationInFrames={TOTAL} {...video} />
+    {SCENES.map(({ id, component, frames }) => (
+      <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(3.6 * FPS) : frames} {...video} />
+    ))}
   </>
 );
