@@ -12,22 +12,22 @@ import { Box, BOX_Y, CAPTION_NAME, captionTop, MEAL_BOX, Plate, PLATE } from "./
 
 export const MACROS_FRAMES = 260;
 
-const SMALL_PLATE = 290;
-const RING_R = 206;
-const RING_W = 24;
+export const SMALL_PLATE = 290;
+export const RING_R = 206;
+export const RING_W = 24;
 const DRAW_AT = 18;
 const DRAW_FRAMES = 26;
 const SPLIT_AT = 50;
 const STATS_AT = 64;
 
 const MACROS = [
-  { key: "protein", grams: MEAL.proteinGrams, kcal: MEAL.proteinGrams * 4, color: COLORS.protein },
-  { key: "carbs", grams: MEAL.carbsGrams, kcal: MEAL.carbsGrams * 4, color: COLORS.carbs },
-  { key: "fat", grams: MEAL.fatGrams, kcal: MEAL.fatGrams * 9, color: COLORS.fats },
+  { key: "protein", label: "Protein", grams: MEAL.proteinGrams, kcal: MEAL.proteinGrams * 4, color: COLORS.protein },
+  { key: "carbs", label: "Carbs", grams: MEAL.carbsGrams, kcal: MEAL.carbsGrams * 4, color: COLORS.carbs },
+  { key: "fat", label: "Fat", grams: MEAL.fatGrams, kcal: MEAL.fatGrams * 9, color: COLORS.fats },
 ];
 const TOTAL = MACROS.reduce((n, m) => n + m.kcal, 0);
 let acc = 0;
-const SEGMENTS = MACROS.map((m) => {
+export const SEGMENTS = MACROS.map((m) => {
   const from = acc / TOTAL;
   acc += m.kcal;
   return { ...m, from, to: acc / TOTAL };
@@ -43,13 +43,44 @@ const arc = (d0: number, d1: number) => {
   return `M${x0},${y0} A${RING_R},${RING_R} 0 ${d1 - d0 > 180 ? 1 : 0} 1 ${x1},${y1}`;
 };
 
-function Stat({ grams, label, color, at }: { grams: number; label: string; color: string; at: number }) {
+// The macros card under the box: three columns with thin dividers. Each has a dot in its
+// arc's colour, a label, and the grams (counting up from `at`). Exported for the next section.
+export function MacroCard({ at = -1000 }: { at?: number }) {
   const frame = useCurrentFrame();
-  const n = interpolate(frame, [at, at + 24], [0, grams], { ...clamp, easing: Easing.out(Easing.cubic) });
+  const { fps } = useVideoConfig();
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 200 }}>
-      <div style={{ fontSize: 60, fontWeight: 700, color, letterSpacing: -1.5, fontVariantNumeric: "tabular-nums" }}>{Math.round(n)}g</div>
-      <div style={{ fontSize: 30, fontWeight: 500, color: COLORS.inkSubtle }}>{label}</div>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "stretch",
+        padding: "26px 12px",
+        borderRadius: 40,
+        backgroundColor: COLORS.white,
+        boxShadow: "0 18px 44px rgba(43,52,55,0.10), 0 2px 6px rgba(43,52,55,0.05)",
+      }}
+    >
+      {SEGMENTS.map((m, i) => {
+        const start = at + i * 6;
+        const n = interpolate(frame, [start, start + 24], [0, m.grams], { ...clamp, easing: Easing.out(Easing.cubic) });
+        const dot = spring({ frame: frame - start, fps, config: { stiffness: 170, damping: 12, mass: 1 } });
+        return (
+          <div key={m.key} style={{ display: "flex", alignItems: "stretch" }}>
+            {i > 0 && <div style={{ width: 2, backgroundColor: "rgba(43,52,55,0.08)", margin: "4px 0" }} />}
+            <div style={{ width: 210, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: m.color, transform: `scale(${dot})` }} />
+                <span style={{ fontSize: 28, fontWeight: 500, color: COLORS.inkSubtle }}>{m.label}</span>
+              </div>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
+                <span style={{ fontSize: 56, fontWeight: 700, color: COLORS.inkEmphasis, letterSpacing: -1.5, fontVariantNumeric: "tabular-nums" }}>
+                  {Math.round(n)}
+                </span>
+                <span style={{ fontSize: 30, fontWeight: 500, color: COLORS.inkSubtle }}>g</span>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -111,15 +142,9 @@ export const Macros = () => {
 
       <CaptionSwap
         at={STATS_AT}
-        top={captionTop(MEAL_BOX.size) - 6}
+        top={captionTop(MEAL_BOX.size) - 10}
         from={<span style={CAPTION_NAME}>{MEAL.name}</span>}
-        to={
-          <div style={{ display: "flex", gap: 24 }}>
-            {SEGMENTS.map((s, i) => (
-              <Stat key={s.key} grams={s.grams} label={s.key} color={s.color} at={STATS_AT + 4 + i * 6} />
-            ))}
-          </div>
-        }
+        to={<MacroCard at={STATS_AT + 4} />}
       />
     </AbsoluteFill>
   );
