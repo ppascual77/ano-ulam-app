@@ -9,19 +9,19 @@ import { useInterFont } from "./fonts";
 import { drop } from "./physics";
 import { BAR, BUTTON, COLORS, QUESTION, SPRINGS } from "./theme";
 
-// Beat 1: a green pill drops in under gravity, squashes on landing, hops once,
-// then stretches into a white search bar while the green condenses into the send button,
+// Beat 1: a green ball drops in under gravity and bounces, squashing on each landing,
+// comes to rest, then stretches into a white search bar while the green condenses into the send button,
 // and the question types itself.
 
-const PILL = { w: 240, h: 96 };
+const BALL = 130; // diameter
 
 const FALL_FRAMES = 24; // 400 ms from above the frame to the floor
-const RESTITUTION = 0.3; // one visible hop, then rest
-const STRETCH_AT = 50; // pill -> bar
+const RESTITUTION = 0.5; // each bounce half as fast: ~4 visible bounces, then rest
+const STRETCH_AT = 74; // ball -> bar, once it has come to rest
 const BUTTON_AT = STRETCH_AT + 3; // the green follows the container a beat later
 const TYPE_AT = STRETCH_AT + 24;
 const FRAMES_PER_CHAR = 2.3;
-export const TAP_AT = 160; // send is tapped (lead-in to beat 2)
+export const TAP_AT = 184; // send is tapped (lead-in to beat 2)
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -31,8 +31,8 @@ export const Beat1 = () => {
   const { fps, height: H } = useVideoConfig();
   const floorY = H / 2; // where the shape's centre rests
 
-  // --- Drop: real gravity with one hop ---------------------------------------
-  const startHeight = floorY + PILL.h; // starts just above the top edge
+  // --- Drop: real gravity, bounces losing half their speed each time ---------
+  const startHeight = floorY + BALL; // starts just above the top edge
   const d = drop(frame, startHeight, FALL_FRAMES, RESTITUTION);
   const maxSpeed = (2 * startHeight) / FALL_FRAMES;
 
@@ -50,11 +50,11 @@ export const Beat1 = () => {
   const scaleY = 1 + smear - squash;
   const scaleX = 1 - smear * 0.55 + squash * 0.85;
 
-  // --- Stretch: pill -> search bar (width leads, height follows) -------------
+  // --- Stretch: ball -> search bar (width leads, height follows) -------------
   const wSpring = spring({ frame: frame - STRETCH_AT, fps, config: SPRINGS.morph });
   const hSpring = spring({ frame: frame - STRETCH_AT - 4, fps, config: SPRINGS.morph });
-  const width = interpolate(wSpring, [0, 1], [PILL.w, BAR.w]);
-  const height = interpolate(hSpring, [0, 1], [PILL.h, BAR.h]);
+  const width = interpolate(wSpring, [0, 1], [BALL, BAR.w]);
+  const height = interpolate(hSpring, [0, 1], [BALL, BAR.h]);
   const toWhite = interpolate(wSpring, [0, 0.6], [0, 1], clamp);
 
   // --- The green condenses into the send button, which is later tapped -------

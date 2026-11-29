@@ -43,7 +43,7 @@ export const Root = () => (
   <>
     <Composition id="Promo" component={Promo} durationInFrames={TOTAL} {...video} />
     {SCENES.map(({ id, component, frames }) => (
-      <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(3.6 * FPS) : frames} {...video} />
+      <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(4 * FPS) : frames} {...video} />
     ))}
   </>
 );
