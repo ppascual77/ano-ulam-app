@@ -13,7 +13,7 @@ import { BAR, BUTTON, COLORS, QUESTION, SPRINGS } from "./theme";
 // comes to rest, then stretches into a white search bar while the green condenses into the send button,
 // and the question types itself.
 
-const BALL = 130; // diameter
+const BALL = 84; // diameter
 
 const FALL_FRAMES = 24; // 400 ms from above the frame to the floor
 const RESTITUTION = 0.5; // each bounce half as fast: ~4 visible bounces, then rest
