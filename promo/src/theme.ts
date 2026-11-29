@@ -4,6 +4,7 @@ export const COLORS = {
   accent: "#E36B17", // orange accent
   inkEmphasis: "#2B3437",
   inkSubtle: "#666666",
+  brandGreenDark: "#18402F", // brand-green.dark: the budget scene's background
   background: "#F3F4F6", // web-divider: a soft neutral stage
   white: "#FFFFFF",
 };

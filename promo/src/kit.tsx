@@ -38,7 +38,7 @@ export function Pop({ at, children, style }: { at: number; children: ReactNode; 
 }
 
 // A scene headline: words rise in one after another, and leave together (blur out) at `outAt`.
-export function Headline({ words, at, outAt, top = 250, size = 76 }: { words: string; at: number; outAt?: number; top?: number; size?: number }) {
+export function Headline({ words, at, outAt, top = 250, size = 76, color = COLORS.inkEmphasis }: { words: string; at: number; outAt?: number; top?: number; size?: number; color?: string }) {
   const frame = useCurrentFrame();
   const out = outAt === undefined ? 0 : interpolate(frame, [outAt, outAt + 12], [0, 1], clamp);
   const lines = words.split("\n");
@@ -63,7 +63,7 @@ export function Headline({ words, at, outAt, top = 250, size = 76 }: { words: st
         <div key={line} style={{ display: "flex", gap: size * 0.26, flexWrap: "wrap", justifyContent: "center" }}>
           {line.split(" ").map((word) => (
             <Rise key={word + i} at={at + i++ * 4}>
-              <span style={{ fontSize: size, fontWeight: 700, color: COLORS.inkEmphasis, letterSpacing: -size * 0.025 }}>{word}</span>
+              <span style={{ fontSize: size, fontWeight: 700, color, letterSpacing: -size * 0.025 }}>{word}</span>
             </Rise>
           ))}
         </div>

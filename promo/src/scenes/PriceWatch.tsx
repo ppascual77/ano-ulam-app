@@ -1,10 +1,10 @@
-import { AbsoluteFill, Easing, Freeze, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Freeze, interpolate, interpolateColors, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { useInterFont } from "../fonts";
 import { clamp, Handoff, Headline, ratio } from "../kit";
 import { COLORS, SPRINGS } from "../theme";
-import { Budget, BUDGET_FRAMES, BUDGET_TILE } from "./Budget";
+import { Budget, BUDGET_BG, BUDGET_FRAMES, BUDGET_TILE } from "./Budget";
 
-// Price Watch: the budget tile turns dark and shrinks into a Dynamic Island at the top,
+// Price Watch: the dark budget tile shrinks into a Dynamic Island at the top,
 // which opens into a notification, then grows down into a dark card where the DA price
 // line draws itself. A second notification arrives and the line morphs to it.
 
@@ -49,8 +49,9 @@ export const PriceWatch = () => {
   const sp = (at: number, config: { stiffness: number; damping: number; mass?: number } = SPRINGS.morph) =>
     spring({ frame: frame - at, fps, config: { mass: 1, ...config } });
 
-  // --- Bar -> island (dark flood from the middle, shrink, rise to the top).
-  const flood = interpolate(frame, [6, 30], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  // --- Tile -> island (shrink, rise to the top).
+  // The budget scene ends on dark green with a dark tile: the screen eases back to light.
+  const bg = interpolateColors(frame, [8, 40], [BUDGET_BG, COLORS.background]);
   const shrink = sp(SHRINK_AT);
   const islandW = ratio(BUDGET_TILE.size, ISLAND.w, shrink);
   const islandH = ratio(BUDGET_TILE.size, ISLAND.h, shrink);
@@ -102,7 +103,7 @@ export const PriceWatch = () => {
   );
 
   return (
-    <AbsoluteFill style={{ backgroundColor: COLORS.background, fontFamily: "Inter" }}>
+    <AbsoluteFill style={{ backgroundColor: bg, fontFamily: "Inter" }}>
       <div
         style={{
           position: "absolute",
@@ -117,7 +118,7 @@ export const PriceWatch = () => {
           overflow: "hidden",
         }}
       >
-        <div style={{ position: "absolute", inset: 0, backgroundColor: INK, clipPath: frame < 32 ? `circle(${flood * 75}% at 50% 50%)` : undefined }} />
+        <div style={{ position: "absolute", inset: 0, backgroundColor: INK }} />
         {/* soft glass sheen */}
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(160deg, rgba(255,255,255,0.10), rgba(255,255,255,0) 40%)" }} />
 
