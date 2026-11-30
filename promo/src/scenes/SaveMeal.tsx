@@ -17,9 +17,10 @@ import { BADGE, badgeOutline, SCALLOP } from "./Verified";
 export const SAVE_FRAMES = 300;
 
 const CX = 540;
-const CY = BADGE.y;
-const BALL = 120; // the button's height: the ball it starts as
-const BTN_W = 400;
+export const SAVE_BTN = { y: BADGE.y, h: 120, w: 400 };
+const CY = SAVE_BTN.y;
+const BALL = SAVE_BTN.h; // the button's height: the ball it starts as
+const BTN_W = SAVE_BTN.w;
 const GREEN = COLORS.primary;
 const WAVE_INSET = 50; // the app's Button: the wave's inset from the sides
 const WAVE_W = 5;
