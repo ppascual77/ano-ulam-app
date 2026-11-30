@@ -41,7 +41,7 @@ const HIT_AT = DROP_AT + DROP_FRAMES;
 
 // The silhouette is drawn in the reference image's coordinates (about 950 wide),
 // centred on (630, 390), and scaled into place.
-const PIG = { x: 540, y: 1030, s: 0.62 };
+export const PIG = { x: 540, y: 1030, s: 0.62 };
 const toScreen = (x: number, y: number) => [PIG.x + (x - 630) * PIG.s, PIG.y + (y - 390) * PIG.s];
 const [SLOT_X, SLOT_Y] = toScreen(655, 150);
 const PIG_BOTTOM = toScreen(0, 745)[1];
@@ -58,7 +58,7 @@ const arc = (d0: number, d1: number) => {
   return `M${x0},${y0} A${RING_R},${RING_R} 0 ${d1 - d0 > 180 ? 1 : 0} 1 ${x1},${y1}`;
 };
 
-function PiggySilhouette() {
+export function PiggySilhouette() {
   return (
     <g transform={`translate(${PIG.x} ${PIG.y}) scale(${PIG.s}) translate(-630 -390)`}>
       <g fill={PIG_COLOR}>
