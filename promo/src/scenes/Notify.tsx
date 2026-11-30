@@ -170,20 +170,6 @@ export const Notify = () => {
         />
       )}
 
-      {/* "This week's fresh picks" and the carousel dots, around the board */}
-      {frame >= OPEN_AT + 10 && (
-        <>
-          <div style={{ position: "absolute", left: 60, top: BOARD.top - 100, fontSize: 50, fontWeight: 700, color: COLORS.inkEmphasis, letterSpacing: -1, opacity: interpolate(boardIn, [0, 0.6], [0, 1], clamp), transform: `translateY(${(1 - boardIn) * 24}px)` }}>
-            This week's fresh picks
-          </div>
-          <div style={{ position: "absolute", left: 0, right: 0, top: BOARD.top + BOARD.h + 44, display: "flex", justifyContent: "center", gap: 12, opacity: interpolate(boardIn, [0, 0.6], [0, 1], clamp) }}>
-            {[0, 1, 2, 3, 4].map((k) => (
-              <div key={k} style={{ width: k === 0 ? 44 : 14, height: 14, borderRadius: 7, backgroundColor: k === 0 ? COLORS.primary : "rgba(43,52,55,0.18)" }} />
-            ))}
-          </div>
-        </>
-      )}
-
       {/* notifications */}
       {NOTES.map((n, k) => {
         if (frame < BORN[k]) return null;
