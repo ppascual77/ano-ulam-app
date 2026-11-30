@@ -1,17 +1,16 @@
-import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, interpolate, interpolateColors, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { useInterFont } from "../fonts";
 import { clamp } from "../kit";
-import { drop } from "../physics";
 import { COLORS } from "../theme";
 import { PIG, PiggySilhouette } from "./Savings";
 
-// #5 Verified: the piggy pulls itself into a ball, which is pulled up and falls back
-// under gravity, settling with soft bounces as it turns from orange to the app's verified
-// blue. The ball condenses into a dot that runs calmly round a scalloped badge outline,
+// #5 Verified: the piggy pulls itself into a ball, which is pulled up to the badge's
+// centre while it fades from orange to the app's verified blue, then shrinks straight
+// into a dot that runs calmly round a scalloped badge outline,
 // drawing it, while the outline slowly turns on its own. When it closes, the badge fills
 // and its check draws.
 
-export const VERIFIED_FRAMES = 330;
+export const VERIFIED_FRAMES = 290;
 
 const BLUE = COLORS.verified;
 const ORANGE = COLORS.accent;
@@ -24,12 +23,10 @@ const SCALLOPS = 12;
 
 const GATHER_AT = 2; // piggy squeezes in
 const BALL_AT = 16; // ball formed
-const PULL_AT = 24; // pulled up
-const PULL_FRAMES = 20;
-const FALL_AT = PULL_AT + PULL_FRAMES;
-const FALL_FRAMES = 18;
-const DOT_AT = FALL_AT + FALL_FRAMES + 30; // after the bounces settle
-const TRACE_AT = DOT_AT + 22;
+const PULL_AT = 24; // pulled up to the badge's centre, fading orange -> blue
+const FADE_FRAMES = 26;
+const DOT_AT = PULL_AT + 28; // then shrinks straight into the dot
+const TRACE_AT = DOT_AT + 18;
 const TRACE_FRAMES = 130;
 const FILL_AT = TRACE_AT + TRACE_FRAMES;
 const CHECK_AT = FILL_AT + 14;
@@ -66,21 +63,14 @@ export const Verified = () => {
   const pigScale = (1 + swell) * (1 - gather * 0.75);
   const ballIn = sp(BALL_AT - 4, { stiffness: 170, damping: 13 });
 
-  // --- Pulled up (eases out to the top), then falls with gravity and bounces softly.
-  const pull = interpolate(frame, [PULL_AT, FALL_AT], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-  const pullStretch = frame >= PULL_AT && frame < FALL_AT ? Math.sin(pull * Math.PI) * 0.12 : 0;
-  const apexY = BADGE.y - 300;
-  const startY = PIG_C.y;
-  const fallHeight = BADGE.y - apexY;
-  const d = drop(frame - FALL_AT, fallHeight, FALL_FRAMES, 0.35);
-  let squash = 0;
-  for (const hit of d.impacts) squash += (hit.speed / ((2 * fallHeight) / FALL_FRAMES)) * 0.2 * (1 - sp(FALL_AT + hit.frame, { stiffness: 240, damping: 12 }));
-  const fallSmear = frame >= FALL_AT && d.height > 0.5 ? (Math.abs(d.velocity) / ((2 * fallHeight) / FALL_FRAMES)) * 0.12 : 0;
-  const ballY = frame < FALL_AT ? startY + (apexY - startY) * pull : BADGE.y - d.height;
-  // Blue rises through the ball like liquid (a clean wipe, no muddy orange/blue mix).
-  const blueFill = interpolate(frame, [PULL_AT + 4, FALL_AT + 8], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  const stretchY = 1 + pullStretch + fallSmear - squash;
-  const stretchX = 1 - (pullStretch + fallSmear) * 0.5 + squash * 0.8;
+  // --- Pulled up to the badge's centre (a spring, so it's drawn in and settles), stretching
+  // a little with the pull, while it fades from orange to blue.
+  const pull = sp(PULL_AT, { stiffness: 110, damping: 14 });
+  const pullVel = Math.abs(sp(PULL_AT + 1, { stiffness: 110, damping: 14 }) - pull);
+  const ballY = interpolate(pull, [0, 1], [PIG_C.y, BADGE.y]);
+  const stretchY = 1 + Math.min(0.14, pullVel * 1.6);
+  const stretchX = 1 - Math.min(0.07, pullVel * 0.8);
+  const ballColor = interpolateColors(frame, [PULL_AT, PULL_AT + FADE_FRAMES], [ORANGE, BLUE]);
 
   // --- Ball condenses into the dot and moves to the top of the outline.
   const toDot = sp(DOT_AT, { stiffness: 130, damping: 16 });
@@ -131,24 +121,15 @@ export const Verified = () => {
         </g>
 
         {/* the ball, then the dot */}
-        {ballPhase && !filled && (() => {
-          const cx = frame < DOT_AT ? 540 : dotX;
-          const cy = frame < DOT_AT ? ballY + BALL_R * ballIn * (1 - stretchY) : dotY;
-          const rx = frame < DOT_AT ? BALL_R * ballIn * stretchX : dotR;
-          const ry = frame < DOT_AT ? BALL_R * ballIn * stretchY : dotR;
-          const level = cy + ry - blueFill * 2 * ry; // top of the blue
-          return (
-            <g>
-              <defs>
-                <clipPath id="blueRise">
-                  <rect x={cx - rx - 2} y={level} width={rx * 2 + 4} height={ry * 2 + 4} />
-                </clipPath>
-              </defs>
-              {blueFill < 1 && <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={ORANGE} />}
-              <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={BLUE} clipPath={blueFill < 1 ? "url(#blueRise)" : undefined} />
-            </g>
-          );
-        })()}
+        {ballPhase && !filled && (
+          <ellipse
+            cx={frame < DOT_AT ? 540 : dotX}
+            cy={frame < DOT_AT ? ballY : dotY}
+            rx={frame < DOT_AT ? BALL_R * ballIn * stretchX : dotR}
+            ry={frame < DOT_AT ? BALL_R * ballIn * stretchY : dotR}
+            fill={ballColor}
+          />
+        )}
       </svg>
     </AbsoluteFill>
   );
