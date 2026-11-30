@@ -15,7 +15,8 @@ import { BOARD, DROPS, RollingPrice } from "./Notify";
 //    AnoUlam (logo tile, green letters, a little confetti);
 // 4. "Get it on" with the App Store and Google Play badges.
 
-export const FINALE_FRAMES = 640;
+// Ends ~4 s after the badges arrive, slowly pushing in the whole time (no freeze).
+export const FINALE_FRAMES = 770;
 
 const RISE_BG = "#B8431D"; // price-rise (tailwind.config.js)
 const TREND_DOWN = "#16A34A";
@@ -256,6 +257,8 @@ export const Finale = () => {
   // The end: logo pop, confetti, store badges.
   const landPop = frame >= LOGO_AT + 8 ? 1 + 0.05 * Math.sin(Math.min(1, sp(LOGO_AT + 8, { stiffness: 170, damping: 11 })) * Math.PI) : 1;
   const storeIn = (i: number) => sp(STORE_AT + i * 6, { stiffness: 140, damping: 13 });
+  // A very slow push-in on the end card, from the logo landing to the last frame.
+  const push = interpolate(frame, [LOGO_AT, FINALE_FRAMES], [1, 1.05], { ...clamp, easing: Easing.out(Easing.sin) });
 
   const LETTERS = "Price Watch".split("");
 
@@ -329,6 +332,7 @@ export const Finale = () => {
       {FEATURES.map((f, i) => (
         <FeatureScreen key={f.title} title={f.title} sub={f.sub} icon={f.icon} color={PALETTE[(i + 1) % PALETTE.length]} at={SCREEN_AT[i]} leaveAt={SCREEN_AT[i + 1] - 6} />
       ))}
+      <div style={{ position: "absolute", inset: 0, transform: `scale(${push})`, transformOrigin: "540px 1100px" }}>
       <div style={{ position: "absolute", inset: 0, transform: `scale(${landPop})`, transformOrigin: `540px ${HEAD_Y}px` }}>
         <FeatureScreen title="AnoUlam" color={COLORS.primary} at={LOGO_AT} logoTile titleColor={COLORS.primary} />
       </div>
@@ -364,6 +368,8 @@ export const Finale = () => {
           </div>
         </div>
       )}
+
+      </div>
 
       <Finger x={g1.x} y={BOARD_CY} opacity={g1.opacity} press={g1.press} />
       <Finger x={g2.x} y={BOARD_CY} opacity={g2.opacity} press={g2.press} />
