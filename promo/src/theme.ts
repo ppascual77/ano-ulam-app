@@ -4,6 +4,7 @@ export const COLORS = {
   accent: "#E36B17", // orange accent
   inkEmphasis: "#2B3437",
   inkSubtle: "#666666",
+  verified: "#1D9BF0", // verified (tailwind.config.js): the app's verified badge blue
   glow: "#5BE38A", // promo only: a bright green that reads on dark tiles (the brand green is too dark there)
   // macro.* in tailwind.config.js (MacroBreakdown's colours)
   protein: "#006D4D",
