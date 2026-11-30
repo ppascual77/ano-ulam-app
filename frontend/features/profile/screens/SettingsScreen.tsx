@@ -145,6 +145,10 @@ export default function SettingsScreen() {
   const signOut = useSignOut();
   const deleteAccount = useDeleteAccount();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Log out asks first. Confirming closes the sheet, and the log-out starts
+  // once it's gone (its overlay can't cover a sheet still sliding away).
+  const [confirmLogOut, setConfirmLogOut] = useState(false);
+  const logOutConfirmed = useRef(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   // Device-only (not account data): follows the phone's setting until set here.
@@ -566,7 +570,7 @@ export default function SettingsScreen() {
 
           <View className="gap-5">
             <Pressable
-              onPress={logOut}
+              onPress={() => setConfirmLogOut(true)}
               className="flex-row items-center justify-center gap-2 rounded-2xl border border-like py-4 active:bg-like-soft"
             >
               <LogOut color={colors.like} size={18} />
@@ -633,6 +637,28 @@ export default function SettingsScreen() {
         onConfirm={() => {
           settingsActions.setNewsletter(false);
           setConfirmUnsubscribe(false);
+        }}
+      />
+
+      <ConfirmSheet
+        visible={confirmLogOut}
+        icon={
+          <View className="h-12 w-12 items-center justify-center rounded-full bg-like-soft">
+            <LogOut color={colors.like} size={20} />
+          </View>
+        }
+        title="Log out?"
+        body="Your saved meals, plans and pantry stay with your account. Sign in again any time to pick up where you left off."
+        confirmLabel="Log out"
+        onCancel={() => setConfirmLogOut(false)}
+        onConfirm={() => {
+          logOutConfirmed.current = true;
+          setConfirmLogOut(false);
+        }}
+        onClosed={() => {
+          if (!logOutConfirmed.current) return;
+          logOutConfirmed.current = false;
+          logOut();
         }}
       />
 
