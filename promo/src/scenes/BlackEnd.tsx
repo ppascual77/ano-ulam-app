@@ -1,7 +1,6 @@
-import { AbsoluteFill, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img } from "remotion";
 import appleLogo from "../../../assets/icons/apple-logo.png";
 import logoWhite from "../../../assets/icons/logo_white.png";
-import { clamp } from "../kit";
 import { PROMO_SCALE } from "../theme";
 
 // The last beat, straight from the AnoUlam end card: only the background goes dark.
@@ -39,9 +38,6 @@ function PlayMark({ size }: { size: number }) {
 }
 
 export const BlackEnd = () => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const rise = (i: number) => spring({ frame: frame - 4 - i * 4, fps, config: { stiffness: 150, damping: 16, mass: 1 } });
   return (
     <AbsoluteFill>
       <div style={{ position: "absolute", left: -BLEED.x, right: -BLEED.x, top: -BLEED.y, bottom: -BLEED.y, backgroundColor: "#000" }} />
@@ -49,10 +45,9 @@ export const BlackEnd = () => {
       <div style={{ position: "absolute", inset: 0, transform: `scale(${PUSH})`, transformOrigin: "540px 1100px" }}>
         <Img src={logoWhite} style={{ position: "absolute", left: LOGO.left, top: LOGO.top, width: LOGO_W, height: LOGO_H }} />
         {[0, 1].map((i) => {
-          const r = rise(i);
           const cy = TILE_C.y + STACK_GAP * (i + 1);
           return (
-            <div key={i} style={{ position: "absolute", left: TILE_C.x - STORE_ICON / 2, top: cy - STORE_ICON / 2 + (1 - r) * 20, width: STORE_ICON, height: STORE_ICON, display: "flex", alignItems: "center", justifyContent: "center", opacity: interpolate(r, [0, 0.5], [0, 1], clamp) }}>
+            <div key={i} style={{ position: "absolute", left: TILE_C.x - STORE_ICON / 2, top: cy - STORE_ICON / 2, width: STORE_ICON, height: STORE_ICON, display: "flex", alignItems: "center", justifyContent: "center"}}>
               {i === 0 ? <Img src={appleLogo} style={{ height: STORE_ICON, filter: "invert(1)" }} /> : <PlayMark size={STORE_ICON - 4} />}
             </div>
           );
