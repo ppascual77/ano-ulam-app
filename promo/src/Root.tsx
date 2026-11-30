@@ -57,9 +57,19 @@ const video = { fps: FPS, width: WIDTH, height: HEIGHT };
 export const Root = () => (
   <>
     <Composition id="Reel" component={Reel} durationInFrames={TOTAL} {...video} />
-    {/* each section on its own, at full size, for working on it */}
-    {SECTIONS.map(({ id, component, frames }) => (
-      <Composition key={id} id={id} component={component} durationInFrames={id === "Opening" ? Math.round(4 * FPS) : frames} {...video} />
+    {/* each section on its own, drawn at the same scale as in the reel */}
+    {SECTIONS.map(({ id, component: C, frames }) => (
+      <Composition
+        key={id}
+        id={id}
+        component={() => (
+          <Scaled>
+            <C />
+          </Scaled>
+        )}
+        durationInFrames={id === "Opening" ? Math.round(4 * FPS) : frames}
+        {...video}
+      />
     ))}
   </>
 );
