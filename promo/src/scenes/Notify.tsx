@@ -47,7 +47,7 @@ export const DROPS = [
 ];
 
 // The app's split-flap price: each digit rolls (at least a lap) from last week's to today's.
-export function RollingPrice({ from, to, at }: { from: number; to: number; at: number }) {
+export function RollingPrice({ from, to, at, color = COLORS.white }: { from: number; to: number; at: number; color?: string }) {
   const frame = useCurrentFrame();
   const TILE_W = 38;
   const TILE_H = 64;
@@ -57,7 +57,7 @@ export function RollingPrice({ from, to, at }: { from: number; to: number; at: n
   const chars = [" ", ..."0123456789", ..."0123456789"];
   return (
     <div style={{ display: "flex", alignItems: "center" }}>
-      <span style={{ fontSize: 36, fontWeight: 700, color: COLORS.white, marginRight: 4 }}>₱</span>
+      <span style={{ fontSize: 36, fontWeight: 700, color, marginRight: 4 }}>₱</span>
       {digits.split("").map((d, i) => {
         const f = fromStr[i] ?? " ";
         const start = f === " " ? 0 : 1 + Number(f);
@@ -68,7 +68,7 @@ export function RollingPrice({ from, to, at }: { from: number; to: number; at: n
           <div key={i} style={{ width: TILE_W, height: TILE_H, overflow: "hidden", position: "relative" }}>
             <div style={{ position: "absolute", left: 0, top: -idx * TILE_H }}>
               {chars.map((c, k) => (
-                <div key={k} style={{ width: TILE_W, height: TILE_H, lineHeight: `${TILE_H}px`, textAlign: "center", fontSize: 56, fontWeight: 700, color: COLORS.white }}>
+                <div key={k} style={{ width: TILE_W, height: TILE_H, lineHeight: `${TILE_H}px`, textAlign: "center", fontSize: 56, fontWeight: 700, color }}>
                   {c}
                 </div>
               ))}

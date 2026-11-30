@@ -1,8 +1,13 @@
-import { AbsoluteFill, Easing, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate, interpolateColors, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import adobo from "../../../assets/mock-adobo-meal.jpg";
+import kaldereta from "../../../assets/mock-kaldereta-meal.jpg";
+import budgetMeal from "../../../assets/discover/budget.jpg";
+import highProt from "../../../assets/discover/high_prot.jpg";
 import appleLogo from "../../../assets/icons/apple-logo.png";
 import logoWhite from "../../../assets/icons/logo_white.png";
 import { useInterFont } from "../fonts";
-import { clamp } from "../kit";
+import { clamp, ratio } from "../kit";
+import { jump } from "../physics";
 import { COLORS } from "../theme";
 import { BOARD, DROPS, RollingPrice } from "./Notify";
 
@@ -16,7 +21,7 @@ import { BOARD, DROPS, RollingPrice } from "./Notify";
 // 4. "Get it on" with the App Store and Google Play badges.
 
 // Ends ~4 s after the badges arrive, slowly pushing in the whole time (no freeze).
-export const FINALE_FRAMES = 770;
+export const FINALE_FRAMES = 1134; // 770 + the strip -> meal -> week beat (364 frames, SWIPE2 to SWIPE3)
 
 const RISE_BG = "#B8431D"; // price-rise (tailwind.config.js)
 const TREND_DOWN = "#16A34A";
@@ -51,7 +56,15 @@ const SWIPE1 = 28; // finger starts dragging
 const DRAG = 16;
 const SWIPE2 = 158;
 const RISE_ROLL = SWIPE1 + DRAG + 30;
-const HEAD_AT = SWIPE2 + DRAG + 2;
+// After the "went up" board: one strip is singled out, turns green as its price drops,
+// becomes part of a cheaper meal card, which shrinks to a dot that becomes the week's plan.
+const FOCUS_AT = SWIPE2; // the other rows fade, one strip remains
+const GREEN_AT = FOCUS_AT + 30; // it turns green, its price rolls down
+const CARD_AT = FOCUS_AT + 104; // the meal card grows around it
+const PLAN_AT = CARD_AT + 110; // the card shrinks to a dot
+const BURST_AT = PLAN_AT + 38; // the dot becomes seven days
+const SWIPE3 = PLAN_AT + 150; // swipe on to Price Watch
+const HEAD_AT = SWIPE3 + DRAG + 2;
 const UP0 = HEAD_AT + 70; // first swipe up, from Price Watch
 // Each next screen arrives a little sooner than the last.
 // Accelerating: each screen stays a little less long, down to ~0.27 s (still readable).
@@ -70,18 +83,19 @@ const rand = (i: number, salt: number) => {
   return x - Math.floor(x);
 };
 
-function Board({ tone, rows, rollAt }: { tone: "drop" | "rise"; rows: { name: string; from: number; to: number }[]; rollAt: number }) {
+function Board({ tone, rows, rollAt, fade = 0, hideRow = -1 }: { tone: "drop" | "rise"; rows: { name: string; from: number; to: number }[]; rollAt: number; fade?: number; hideRow?: number }) {
   const drop = tone === "drop";
   return (
-    <div style={{ position: "absolute", inset: 0, borderRadius: 48, backgroundColor: drop ? COLORS.brandGreenDark : RISE_BG, padding: "36px 44px 14px", boxSizing: "border-box", overflow: "hidden" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, fontWeight: 700, letterSpacing: 4, color: "rgba(255,255,255,0.5)" }}>
+    <div style={{ position: "absolute", inset: 0, borderRadius: 48, padding: "36px 44px 14px", boxSizing: "border-box", overflow: "hidden" }}>
+      <div style={{ position: "absolute", inset: 0, backgroundColor: drop ? COLORS.brandGreenDark : RISE_BG, opacity: 1 - fade }} />
+      <div style={{ position: "relative", display: "flex", justifyContent: "space-between", fontSize: 26, lineHeight: "32px", fontWeight: 700, letterSpacing: 4, color: "rgba(255,255,255,0.5)", opacity: 1 - fade }}>
         <span>{drop ? "DROPPED" : "WENT UP"} · NCR TODAY</span>
         <span>VS LAST WEEK</span>
       </div>
       {rows.map((r, i) => {
         const pct = Math.round(((r.to - r.from) / r.from) * 100);
         return (
-          <div key={r.name} style={{ height: (BOARD.h - 100) / 3, marginTop: i === 0 ? 20 : 0, display: "flex", alignItems: "center", gap: 22, borderTop: "2px solid rgba(255,255,255,0.1)" }}>
+          <div key={r.name} style={{ position: "relative", height: (BOARD.h - 100) / 3, marginTop: i === 0 ? 20 : 0, display: "flex", alignItems: "center", gap: 22, borderTop: "2px solid rgba(255,255,255,0.1)", opacity: i === hideRow ? 0 : 1 - fade }}>
             <span style={{ flex: 1, fontSize: 44, fontWeight: 600, color: COLORS.white, whiteSpace: "nowrap" }}>{r.name}</span>
             <RollingPrice from={r.from} to={r.to} at={rollAt + i * 13} />
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, width: 150 }}>
@@ -198,6 +212,191 @@ function FeatureScreen({ title, sub, icon, color, at, leaveAt, logoTile = false,
   );
 }
 
+// SAMPLE prices for the strip -> meal beat.
+const STRIP = { row: 0, from: 170, to: 120, weekAgo: 140 }; // Bawang, from the went-up board
+const MEAL_CARD = { w: 900, h: 1180, top: 380, radius: 56 };
+const MEAL_PRICE = { from: 110, to: 104 }; // Pork Adobo per serving, now cheaper
+const ROW_H = (BOARD.h - 100) / 3;
+const ROW_TOP = BOARD.top + 36 + 32 + 20 + 2; // the strip's row on the board
+const STRIP_IN_CARD = { top: MEAL_CARD.top + 790, h: 130, w: 820 };
+const TILE = 118;
+const TILE_GAP = 16;
+const WEEK_Y = 900;
+const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const WEEK_PHOTOS = [adobo, kaldereta, highProt, budgetMeal];
+const tileX = (i: number) => 540 + (i - 3) * (TILE + TILE_GAP);
+
+function StripRow({ priceFrom, priceTo, rollAt, green }: { priceFrom: number; priceTo: number; rollAt: number; green: number }) {
+  const pctUp = Math.round(((STRIP.from - STRIP.weekAgo) / STRIP.weekAgo) * 100);
+  const pctDown = Math.round(((STRIP.to - STRIP.weekAgo) / STRIP.weekAgo) * 100);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 22, width: "100%", height: "100%" }}>
+      <span style={{ flex: 1, fontSize: 44, fontWeight: 600, color: COLORS.white, whiteSpace: "nowrap" }}>{RISES[STRIP.row].name}</span>
+      <RollingPrice from={priceFrom} to={priceTo} at={rollAt} />
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, width: 150 }}>
+        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 16px", borderRadius: 999, backgroundColor: COLORS.white, minWidth: 118 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, opacity: 1 - green }}>
+            <svg width="20" height="20" viewBox="0 0 10 10"><path d="M1 7h8L5 2z" fill={TREND_UP} /></svg>
+            <span style={{ fontSize: 30, fontWeight: 800, color: TREND_UP }}>+{pctUp}%</span>
+          </div>
+          <div style={{ position: "absolute", display: "flex", alignItems: "center", gap: 6, opacity: green }}>
+            <svg width="20" height="20" viewBox="0 0 10 10"><path d="M1 3h8L5 8z" fill={TREND_DOWN} /></svg>
+            <span style={{ fontSize: 30, fontWeight: 800, color: TREND_DOWN }}>{pctDown}%</span>
+          </div>
+        </div>
+        <span style={{ fontSize: 26, fontWeight: 400, color: "rgba(255,255,255,0.5)" }}>per kg</span>
+      </div>
+    </div>
+  );
+}
+
+// One strip singled out -> green and cheaper -> part of a cheaper meal card -> a dot -> the week.
+function StripToWeek() {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const sp = (a: number, config: { stiffness: number; damping: number }) => spring({ frame: frame - a, fps, config: { mass: 1, ...config } });
+
+  const focus = interpolate(frame, [FOCUS_AT, FOCUS_AT + 24], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const lift = sp(FOCUS_AT + 6, { stiffness: 160, damping: 13 });
+  const green = interpolate(frame, [GREEN_AT, GREEN_AT + 22], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const chipGreen = interpolate(frame, [GREEN_AT + 30, GREEN_AT + 40], [0, 1], clamp);
+
+  // Into the card: the card (container) leads, the strip settles into its row.
+  const cardS = sp(CARD_AT, { stiffness: 120, damping: 14 });
+  const stripS = sp(CARD_AT + 4, { stiffness: 120, damping: 15 });
+  const cardIn = frame >= CARD_AT;
+  const pill = {
+    left: interpolate(stripS, [0, 1], [CX - BOARD.w / 2, CX - STRIP_IN_CARD.w / 2]),
+    top: interpolate(stripS, [0, 1], [ROW_TOP, STRIP_IN_CARD.top]),
+    w: interpolate(stripS, [0, 1], [BOARD.w, STRIP_IN_CARD.w]),
+    h: interpolate(stripS, [0, 1], [ROW_H, STRIP_IN_CARD.h]),
+  };
+  const sc = interpolate(stripS, [0, 1], [1, 0.84]);
+  const card = {
+    left: interpolate(cardS, [0, 1], [CX - BOARD.w / 2, CX - MEAL_CARD.w / 2]),
+    top: interpolate(cardS, [0, 1], [ROW_TOP, MEAL_CARD.top]),
+    w: interpolate(cardS, [0, 1], [BOARD.w, MEAL_CARD.w]),
+    h: ratio(ROW_H, MEAL_CARD.h, cardS),
+  };
+  const photo = sp(CARD_AT + 12, { stiffness: 90, damping: 15 });
+  const nameIn = sp(CARD_AT + 20, { stiffness: 150, damping: 15 });
+  const priceIn = sp(CARD_AT + 26, { stiffness: 150, damping: 15 });
+  const chip = sp(CARD_AT + 46, { stiffness: 180, damping: 12 });
+  const rowsIn = (i: number) => sp(CARD_AT + 30 + i * 5, { stiffness: 150, damping: 15 });
+
+  // Into the dot, then the week.
+  const contentOut = interpolate(frame, [PLAN_AT, PLAN_AT + 12], [0, 1], clamp);
+  const toDot = sp(PLAN_AT + 6, { stiffness: 120, damping: 16 });
+  const DOT = 130;
+  const planning = frame >= PLAN_AT + 6;
+  const dot = {
+    w: ratio(MEAL_CARD.w, DOT, toDot),
+    h: ratio(MEAL_CARD.h, DOT, toDot),
+    cy: interpolate(toDot, [0, 1], [MEAL_CARD.top + MEAL_CARD.h / 2, 960]),
+  };
+  const dotColor = interpolateColors(frame, [PLAN_AT + 6, PLAN_AT + 26], [COLORS.white, COLORS.primary]);
+  const burst = frame >= BURST_AT;
+
+  const cardBox = planning ? { left: CX - dot.w / 2, top: dot.cy - dot.h / 2, w: dot.w, h: dot.h } : card;
+  const cardRadius = planning ? Math.min(dot.w, dot.h) / 2 : interpolate(cardS, [0, 1], [40, MEAL_CARD.radius], clamp);
+
+  return (
+    <>
+      {/* the meal card (and, later, the dot) */}
+      {cardIn && !burst && (
+        <div
+          style={{
+            position: "absolute",
+            left: cardBox.left,
+            top: cardBox.top,
+            width: cardBox.w,
+            height: cardBox.h,
+            borderRadius: cardRadius,
+            backgroundColor: planning ? dotColor : COLORS.white,
+            boxShadow: "0 30px 70px rgba(43,52,55,0.14), 0 2px 6px rgba(43,52,55,0.05)",
+            overflow: "hidden",
+          }}
+        >
+          {contentOut < 1 && (
+            <div style={{ position: "absolute", left: 0, top: 0, width: MEAL_CARD.w, height: MEAL_CARD.h, opacity: 1 - contentOut, filter: `blur(${contentOut * 8}px)` }}>
+              <div style={{ position: "absolute", left: 24, right: 24, top: 24, height: 500, borderRadius: 40, overflow: "hidden", opacity: interpolate(photo, [0, 0.5], [0, 1], clamp) }}>
+                <Img src={adobo} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${interpolate(photo, [0, 1], [1.25, 1])})` }} />
+              </div>
+              <div style={{ position: "absolute", left: 60, top: 560, fontSize: 64, fontWeight: 700, color: COLORS.inkEmphasis, letterSpacing: -1.5, opacity: interpolate(nameIn, [0, 0.6], [0, 1], clamp), transform: `translateY(${(1 - nameIn) * 24}px)` }}>Pork Adobo</div>
+              <div style={{ position: "absolute", left: 60, right: 60, top: 660, display: "flex", alignItems: "center", justifyContent: "space-between", opacity: interpolate(priceIn, [0, 0.6], [0, 1], clamp), transform: `translateY(${(1 - priceIn) * 24}px)` }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <RollingPrice from={MEAL_PRICE.from} to={MEAL_PRICE.to} at={CARD_AT + 34} color={TREND_DOWN} />
+                  <span style={{ fontSize: 30, fontWeight: 500, color: COLORS.inkSubtle }}>/ serving</span>
+                </div>
+                <div style={{ padding: "10px 20px", borderRadius: 999, backgroundColor: `${TREND_DOWN}1F`, color: TREND_DOWN, fontSize: 28, fontWeight: 700, transform: `scale(${chip})`, transformOrigin: "100% 50%", opacity: interpolate(chip, [0, 0.3], [0, 1], clamp) }}>Cheaper this week</div>
+              </div>
+              {[
+                { name: "Pork belly", qty: "1 kg" },
+                { name: "Toyo", qty: "½ cup" },
+              ].map((r, i) => (
+                <div key={r.name} style={{ position: "absolute", left: 80, right: 80, top: 950 + i * 96, height: 96, display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 36, color: COLORS.inkEmphasis, borderTop: "2px solid rgba(43,52,55,0.06)", opacity: interpolate(rowsIn(i), [0, 0.6], [0, 1], clamp), transform: `translateY(${(1 - rowsIn(i)) * 20}px)` }}>
+                  <span style={{ fontWeight: 500 }}>{r.name}</span>
+                  <span style={{ fontWeight: 600 }}>{r.qty}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* the strip: singled out, turning green, settling into the card */}
+      {contentOut < 1 && (
+        <div
+          style={{
+            position: "absolute",
+            left: pill.left,
+            top: pill.top,
+            width: pill.w,
+            height: pill.h,
+            borderRadius: 40,
+            transform: `scale(${1 + 0.03 * Math.min(1, lift) * (1 - Math.min(1, stripS))})`,
+            opacity: 1 - contentOut,
+            filter: `blur(${contentOut * 8}px)`,
+          }}
+        >
+          <div style={{ position: "absolute", inset: 0, borderRadius: 40, backgroundColor: interpolateColors(green, [0, 1], [RISE_BG, COLORS.brandGreenDark]), opacity: focus, boxShadow: `0 ${20 * focus}px ${44 * focus}px rgba(0,0,0,${0.22 * focus})` }} />
+          <div style={{ position: "absolute", left: 44 * sc, top: 0, width: (pill.w - 88 * sc) / sc, height: pill.h / sc, transform: `scale(${sc})`, transformOrigin: "0 0" }}>
+            <StripRow priceFrom={STRIP.from} priceTo={STRIP.to} rollAt={GREEN_AT + 4} green={chipGreen} />
+          </div>
+        </div>
+      )}
+
+      {/* the week: the dot bursts into seven day tiles, a meal under each */}
+      {burst &&
+        DAYS.map((day, i) => {
+          const launch = BURST_AT + i * 2;
+          const FLIGHT = 28;
+          const t = interpolate(frame, [launch, launch + FLIGHT], [0, 1], clamp);
+          const landed = frame >= launch + FLIGHT;
+          const apex = 280 + Math.abs(i - 3) * 30;
+          const x = landed ? tileX(i) : 540 + (tileX(i) - 540) * Easing.out(Easing.quad)(t);
+          const hop = jump(frame - (launch + FLIGHT), 30, 7, 0.3);
+          const y = landed ? WEEK_Y - hop.height : 960 + (WEEK_Y - 960) * t - apex * 4 * t * (1 - t);
+          const color = interpolateColors(frame, [launch + FLIGHT - 4, launch + FLIGHT + 6], [COLORS.primary, COLORS.white]);
+          const letter = sp(launch + FLIGHT, { stiffness: 200, damping: 12 });
+          const meal = sp(launch + FLIGHT + 10 + i * 2, { stiffness: 160, damping: 13 });
+          return (
+            <div key={i}>
+              <div style={{ position: "absolute", left: x - TILE / 2, top: y - TILE / 2, width: TILE, height: TILE, borderRadius: 36, backgroundColor: color, boxShadow: "0 14px 34px rgba(43,52,55,0.12)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <span style={{ fontSize: 46, fontWeight: 700, color: COLORS.inkEmphasis, transform: `scale(${letter})` }}>{day}</span>
+              </div>
+              {frame >= launch + FLIGHT + 8 && (
+                <div style={{ position: "absolute", left: tileX(i) - 48, top: WEEK_Y + TILE / 2 + 30 - (1 - meal) * 60, width: 96, height: 96, borderRadius: 48, overflow: "hidden", opacity: interpolate(meal, [0, 0.4], [0, 1], clamp), transform: `scale(${0.7 + 0.3 * meal})`, boxShadow: "0 10px 24px rgba(43,52,55,0.15)", backgroundColor: COLORS.white }}>
+                  <Img src={WEEK_PHOTOS[i % WEEK_PHOTOS.length]} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+    </>
+  );
+}
+
 export const Finale = () => {
   useInterFont();
   const frame = useCurrentFrame();
@@ -213,7 +412,6 @@ export const Finale = () => {
     return { x: 800 - 420 * drag, opacity: frame < at - 10 ? 0 : Math.min(1, land) * (1 - lift), press: pressed, drag };
   };
   const g1 = gesture(SWIPE1);
-  const g2 = gesture(SWIPE2);
 
   // The outgoing card: dips when pressed, follows the finger with a tilt, then sweeps away.
   const outgoing = (g: ReturnType<typeof gesture>, at: number) => {
@@ -236,7 +434,9 @@ export const Finale = () => {
   };
   const out1 = outgoing(g1, SWIPE1);
   const in1 = incoming(SWIPE1);
-  const out2 = outgoing(g2, SWIPE2);
+  const g3 = gesture(SWIPE3);
+  const outWeek = outgoing(g3, SWIPE3);
+  const boardFade = interpolate(frame, [FOCUS_AT, FOCUS_AT + 24], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
 
   // "Price Watch", alive; it leaves upward with the first swipe up.
   const tileIn = sp(HEAD_AT, { stiffness: 170, damping: 11 });
@@ -270,7 +470,7 @@ export const Finale = () => {
           <Board tone="drop" rows={DROPS} rollAt={-1000} />
         </div>
       )}
-      {in1.started && !out2.gone && (
+      {in1.started && boardFade < 1 && (
         <div
           style={{
             position: "absolute",
@@ -278,12 +478,19 @@ export const Finale = () => {
             top: BOARD.top,
             width: BOARD.w,
             height: BOARD.h,
-            transform: frame < SWIPE2 - 4 ? in1.transform : out2.transform,
-            opacity: frame < SWIPE2 - 4 ? in1.opacity : out2.opacity,
-            filter: "drop-shadow(0 24px 40px rgba(0,0,0,0.2))",
+            transform: frame < FOCUS_AT ? in1.transform : undefined,
+            opacity: frame < FOCUS_AT ? in1.opacity : 1,
+            filter: `drop-shadow(0 24px 40px rgba(0,0,0,${0.2 * (1 - boardFade)}))`,
           }}
         >
-          <Board tone="rise" rows={RISES} rollAt={RISE_ROLL} />
+          <Board tone="rise" rows={RISES} rollAt={RISE_ROLL} fade={boardFade} hideRow={frame >= FOCUS_AT ? STRIP.row : -1} />
+        </div>
+      )}
+
+      {/* 1b. one strip -> a cheaper meal -> the week's plan, then a swipe on */}
+      {frame >= FOCUS_AT && !outWeek.gone && (
+        <div style={{ position: "absolute", inset: 0, transform: frame >= SWIPE3 - 4 ? outWeek.transform : undefined, opacity: frame >= SWIPE3 - 4 ? outWeek.opacity : 1, transformOrigin: "540px 960px" }}>
+          <StripToWeek />
         </div>
       )}
 
@@ -372,7 +579,7 @@ export const Finale = () => {
       </div>
 
       <Finger x={g1.x} y={BOARD_CY} opacity={g1.opacity} press={g1.press} />
-      <Finger x={g2.x} y={BOARD_CY} opacity={g2.opacity} press={g2.press} />
+      <Finger x={g3.x} y={WEEK_Y} opacity={g3.opacity} press={g3.press} />
       <Finger x={CX + 160} y={f1.y} opacity={f1.opacity} press={f1.press} />
       <Finger x={CX + 160} y={f2.y} opacity={f2.opacity} press={f2.press} />
     </AbsoluteFill>
