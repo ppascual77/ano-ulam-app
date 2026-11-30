@@ -1,6 +1,6 @@
 import { AbsoluteFill, Easing, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import appleLogo from "../../../assets/icons/apple-logo.png";
-import logo from "../../../assets/icons/logo_clean.png";
+import logoWhite from "../../../assets/icons/logo_white.png";
 import { useInterFont } from "../fonts";
 import { clamp } from "../kit";
 import { COLORS } from "../theme";
@@ -9,14 +9,13 @@ import { BOARD, DROPS, RollingPrice } from "./Notify";
 // #10 Finale, picking up on Price Watch's drops board (just the card):
 // 1. a swipe: the card dips under the finger, tilts as it's dragged, sweeps away turning;
 //    the "went up" board swings in and settles with a soft spring, its prices rolling up;
-// 2. another swipe: "Price Watch" comes alive (icon tile, letters springing up, a price
-//    line dipping, a "DA daily market prices" pill);
-// 3. a third: it becomes the first slot of a 3D slot-machine reel spinning through the
-//    app's features, each with its own coloured chip, landing on the AnoUlam logo with
-//    a pop and a little confetti;
+// 2. another swipe: "Price Watch" comes alive (icon tile, letters springing up, a price line);
+// 3. swipes up: every feature gets the same treatment (its own coloured icon tile drawing
+//    its icon, letters springing up, a line under it), faster and faster, landing on
+//    AnoUlam (logo tile, green letters, a little confetti);
 // 4. "Get it on" with the App Store and Google Play badges.
 
-export const FINALE_FRAMES = 600;
+export const FINALE_FRAMES = 660;
 
 const RISE_BG = "#B8431D"; // price-rise (tailwind.config.js)
 const TREND_DOWN = "#16A34A";
@@ -33,32 +32,36 @@ const RISES = [
 ];
 
 const PALETTE = [COLORS.primary, COLORS.accent, COLORS.verified, COLORS.carbs, COLORS.fats, COLORS.protein];
+// Each feature's screen: a short headline, a line under it, and a line icon (24×24, round strokes).
 const FEATURES = [
-  { emoji: "📉", text: "Price Watch" },
-  { emoji: "💸", text: "Meals that fit your budget" },
-  { emoji: "📅", text: "Weekly meal planner" },
-  { emoji: "🛒", text: "Today's grocery list" },
-  { emoji: "🥬", text: "Cook with what you have" },
-  { emoji: "💪", text: "Macros for every meal" },
-  { emoji: "👩‍🍳", text: "Step-by-step cook mode" },
-  { emoji: "🔊", text: "Steps read out loud" },
-  { emoji: "🔖", text: "Save your favorites" },
-  { emoji: "📝", text: "Share your own recipes" },
-  { emoji: "🆕", text: "New meals every week" },
+  { title: "Budget Meals", sub: "Meals that fit your budget", icon: ["M3 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M3 7l12-4v4", "M16 13h2"] },
+  { title: "Meal Planner", sub: "Plan your whole week", icon: ["M4 6h16v14H4z", "M4 10h16", "M8 3v5M16 3v5"] },
+  { title: "Grocery List", sub: "Today's grocery list, ready", icon: ["M3 4h2l2.5 11h10l2-8H7", "M10 20h.01M17 20h.01"] },
+  { title: "Pantry", sub: "Cook with what you have", icon: ["M5 19c0-9 6-14 15-14 0 9-5 15-14 15", "M5 19 13 11"] },
+  { title: "Macros", sub: "Nutrition for every meal", icon: ["M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 3 2"] },
+  { title: "Cook Mode", sub: "Step by step, hands-free", icon: ["M17 21a1 1 0 0 0 1-1v-5.35c0-.46.32-.84.73-1.04a4 4 0 0 0-2.14-7.59 5 5 0 0 0-9.18 0 4 4 0 0 0-2.14 7.59c.41.2.73.58.73 1.04V20a1 1 0 0 0 1 1Z", "M6 17h12"] },
+  { title: "Read Aloud", sub: "Steps read out loud", icon: ["M4 9h4l5-4v14l-5-4H4z", "M16 9a3 3 0 0 1 0 6", "M18.5 6.5a7 7 0 0 1 0 11"] },
+  { title: "Save Meals", sub: "Keep your favorites", icon: ["M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"] },
+  { title: "Share Recipes", sub: "Post your own recipes", icon: ["M4 20h4L19 9l-4-4L4 16z", "M14 6l4 4"] },
+  { title: "New Meals", sub: "Fresh ideas every week", icon: ["M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"] },
 ];
-const REEL_LEN = FEATURES.length + 1; // + the AnoUlam slot
-const ROW = 150;
 
 const SWIPE1 = 28; // finger starts dragging
 const DRAG = 16;
 const SWIPE2 = 158;
-const SWIPE3 = 278;
 const RISE_ROLL = SWIPE1 + DRAG + 30;
 const HEAD_AT = SWIPE2 + DRAG + 2;
-const SPIN_AT = SWIPE3 + DRAG + 10;
-const SPIN_FRAMES = 200;
-const LAND_AT = SPIN_AT + SPIN_FRAMES;
-const STORE_AT = LAND_AT + 22;
+const UP0 = HEAD_AT + 70; // first swipe up, from Price Watch
+// Each next screen arrives a little sooner than the last.
+const GAPS = [34, 32, 30, 28, 26, 25, 24, 23, 22, 22];
+const SCREEN_AT = (() => {
+  const at = [UP0 + 10];
+  for (const g of GAPS) at.push(at[at.length - 1] + g);
+  return at; // FEATURES[i] at SCREEN_AT[i]; AnoUlam at SCREEN_AT[FEATURES.length]
+})();
+const LOGO_AT = SCREEN_AT[FEATURES.length];
+const STORE_AT = LOGO_AT + 34;
+const RISE_PX = 420; // how far a screen travels as it's swiped up
 
 const rand = (i: number, salt: number) => {
   const x = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453;
@@ -144,6 +147,53 @@ function StoreBadge({ store }: { store: "apple" | "google" }) {
   );
 }
 
+// One screen, in Price Watch's format: an icon tile drawing its icon, the headline's letters
+// springing up, a line under it. It enters from below at `at` and leaves upward at `leaveAt`.
+function FeatureScreen({ title, sub, icon, color, at, leaveAt, logoTile = false, titleColor = COLORS.inkEmphasis }: { title: string; sub?: string; icon?: string[]; color: string; at: number; leaveAt?: number; logoTile?: boolean; titleColor?: string }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const sp = (a: number, config: { stiffness: number; damping: number }) => spring({ frame: frame - a, fps, config: { mass: 1, ...config } });
+  if (frame < at - 2) return null;
+  const enter = sp(at, { stiffness: 150, damping: 15 });
+  const leave = leaveAt === undefined ? 0 : interpolate(frame, [leaveAt, leaveAt + 12], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  if (leave >= 1) return null;
+  const tile = sp(at + 2, { stiffness: 170, damping: 11 });
+  const draw = interpolate(frame, [at + 6, at + 24], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const subIn = sp(at + 10, { stiffness: 150, damping: 15 });
+  const y = (1 - enter) * RISE_PX - leave * RISE_PX;
+  const letters = title.split("");
+  return (
+    <div style={{ position: "absolute", inset: 0, transform: `translateY(${y}px)`, opacity: interpolate(enter, [0, 0.3], [0, 1], clamp) * (1 - leave), filter: `blur(${leave * 6}px)` }}>
+      <div style={{ position: "absolute", left: CX - 80, top: HEAD_Y - 330, width: 160, height: 160, borderRadius: 40, backgroundColor: color, transform: `scale(${tile}) rotate(${(1 - Math.min(1, tile)) * -20}deg)`, boxShadow: `0 18px 40px ${color}55`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {logoTile ? (
+          <Img src={logoWhite} style={{ height: 104 }} />
+        ) : (
+          <svg width="104" height="104" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            {(icon ?? []).map((d, k) => (
+              <path key={k} d={d} pathLength={1} strokeDasharray="1" strokeDashoffset={1 - draw} />
+            ))}
+          </svg>
+        )}
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: HEAD_Y - 90, display: "flex", justifyContent: "center" }}>
+        {letters.map((ch, i) => {
+          const s2 = sp(at + 3 + i * 1.5, { stiffness: 190, damping: 11 });
+          return (
+            <span key={i} style={{ display: "inline-block", fontSize: 132, fontWeight: 700, letterSpacing: -4, color: titleColor, whiteSpace: "pre", opacity: interpolate(s2, [0, 0.4], [0, 1], clamp), transform: `translateY(${(1 - s2) * 80}px) rotate(${(1 - Math.min(1, s2)) * 12}deg)` }}>
+              {ch}
+            </span>
+          );
+        })}
+      </div>
+      {sub && (
+        <div style={{ position: "absolute", left: 0, right: 0, top: HEAD_Y + 110, textAlign: "center", fontSize: 44, fontWeight: 500, color: COLORS.inkSubtle, opacity: interpolate(subIn, [0, 0.6], [0, 1], clamp), transform: `translateY(${(1 - subIn) * 24}px)` }}>
+          {sub}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export const Finale = () => {
   useInterFont();
   const frame = useCurrentFrame();
@@ -160,7 +210,6 @@ export const Finale = () => {
   };
   const g1 = gesture(SWIPE1);
   const g2 = gesture(SWIPE2);
-  const g3 = gesture(SWIPE3);
 
   // The outgoing card: dips when pressed, follows the finger with a tilt, then sweeps away.
   const outgoing = (g: ReturnType<typeof gesture>, at: number) => {
@@ -185,20 +234,24 @@ export const Finale = () => {
   const in1 = incoming(SWIPE1);
   const out2 = outgoing(g2, SWIPE2);
 
-  // "Price Watch", alive.
+  // "Price Watch", alive; it leaves upward with the first swipe up.
   const tileIn = sp(HEAD_AT, { stiffness: 170, damping: 11 });
   const lineDraw = interpolate(frame, [HEAD_AT + 14, HEAD_AT + 50], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  const pillIn = sp(HEAD_AT + 44, { stiffness: 170, damping: 12 });
-  const headOut = interpolate(frame, [SWIPE3 + DRAG - 2, SPIN_AT], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const dotIn = sp(HEAD_AT + 46, { stiffness: 170, damping: 12 });
+  const headLeave = interpolate(frame, [UP0, UP0 + 12], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
 
-  // The reel (out-quad: fast at first, slowing to land).
-  const spinT = interpolate(frame, [SPIN_AT, LAND_AT], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) });
-  const pos = spinT * (REEL_LEN - 1);
-  const nextT = interpolate(frame + 1, [SPIN_AT, LAND_AT], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) });
-  const speed = (nextT - spinT) * (REEL_LEN - 1) * ROW;
-  const reelIn = interpolate(frame, [SPIN_AT - 12, SPIN_AT + 4], [0, 1], clamp);
-  const landPop = frame >= LAND_AT ? 1 + 0.08 * Math.sin(Math.min(1, sp(LAND_AT, { stiffness: 170, damping: 11 })) * Math.PI) : 1;
-  const windowOut = interpolate(frame, [LAND_AT, LAND_AT + 14], [0, 1], clamp);
+  // A swipe-up flick: the finger lands low and flicks up.
+  const flick = (at: number) => {
+    const land = sp(at - 8, { stiffness: 220, damping: 18 });
+    const up = interpolate(frame, [at, at + 10], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
+    const lift = interpolate(frame, [at + 10, at + 16], [0, 1], clamp);
+    return { y: 1420 - 520 * up, opacity: frame < at - 8 ? 0 : Math.min(1, land) * (1 - lift), press: frame >= at - 3 && frame < at + 10 ? 1 : 0 };
+  };
+  const f1 = flick(UP0 - 2);
+  const f2 = flick(SCREEN_AT[1] - 8);
+
+  // The end: logo pop, confetti, store badges.
+  const landPop = frame >= LOGO_AT + 8 ? 1 + 0.05 * Math.sin(Math.min(1, sp(LOGO_AT + 8, { stiffness: 170, damping: 11 })) * Math.PI) : 1;
   const storeIn = (i: number) => sp(STORE_AT + i * 6, { stiffness: 140, damping: 13 });
 
   const LETTERS = "Price Watch".split("");
@@ -229,8 +282,8 @@ export const Finale = () => {
       )}
 
       {/* 2. Price Watch, alive */}
-      {frame >= HEAD_AT && headOut < 1 && (
-        <div style={{ position: "absolute", inset: 0, opacity: 1 - headOut, transform: `scale(${1 - headOut * 0.35})`, transformOrigin: `540px ${HEAD_Y}px`, filter: `blur(${headOut * 6}px)` }}>
+      {frame >= HEAD_AT && headLeave < 1 && (
+        <div style={{ position: "absolute", inset: 0, opacity: 1 - headLeave, transform: `translateY(${-headLeave * RISE_PX}px)`, filter: `blur(${headLeave * 6}px)` }}>
           {/* icon tile with a trend line drawing itself */}
           <div style={{ position: "absolute", left: CX - 80, top: HEAD_Y - 330, width: 160, height: 160, borderRadius: 40, backgroundColor: COLORS.primary, transform: `scale(${tileIn}) rotate(${(1 - Math.min(1, tileIn)) * -20}deg)`, boxShadow: "0 18px 40px rgba(40,96,70,0.3)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <svg width="110" height="110" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -264,82 +317,24 @@ export const Finale = () => {
           {/* a price line dipping to an orange dot */}
           <svg width="1080" height="1920" style={{ position: "absolute", inset: 0 }}>
             <path d={`M240,${HEAD_Y + 150} C360,${HEAD_Y + 120} 420,${HEAD_Y + 190} 540,${HEAD_Y + 170} S720,${HEAD_Y + 230} 840,${HEAD_Y + 250}`} fill="none" stroke={COLORS.primary} strokeWidth={10} strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - lineDraw} />
-            {lineDraw > 0.98 && <circle cx={840} cy={HEAD_Y + 250} r={18 * Math.min(1, pillIn * 1.4)} fill={COLORS.accent} />}
+            {lineDraw > 0.98 && <circle cx={840} cy={HEAD_Y + 250} r={18 * Math.min(1, dotIn * 1.4)} fill={COLORS.accent} />}
           </svg>
-          {/* source pill */}
-          <div style={{ position: "absolute", left: 0, right: 0, top: HEAD_Y + 320, display: "flex", justifyContent: "center" }}>
-            <div style={{ padding: "16px 32px", borderRadius: 999, backgroundColor: `${COLORS.primary}1A`, color: COLORS.primary, fontSize: 34, fontWeight: 600, transform: `scale(${pillIn})`, opacity: interpolate(pillIn, [0, 0.3], [0, 1], clamp) }}>
-              DA daily market prices
-            </div>
-          </div>
         </div>
       )}
 
-      {/* 3. the reel: a 3D drum with a window in the middle */}
-      {frame >= SPIN_AT - 12 && (
-        <div style={{ position: "absolute", inset: 0, opacity: reelIn }}>
-          <div
-            style={{
-              position: "absolute",
-              left: 50,
-              right: 50,
-              top: HEAD_Y - ROW / 2 - 6,
-              height: ROW + 12,
-              borderRadius: 40,
-              backgroundColor: COLORS.white,
-              boxShadow: "0 24px 60px rgba(43,52,55,0.12), 0 2px 6px rgba(43,52,55,0.05)",
-              opacity: 1 - windowOut,
-            }}
-          />
-          {Array.from({ length: REEL_LEN }, (_, j) => {
-            const d = j - pos;
-            if (Math.abs(d) > 2.6) return null;
-            const isLogo = j === REEL_LEN - 1;
-            const f = FEATURES[j];
-            const color = PALETTE[j % PALETTE.length];
-            const fade = Math.max(0, 1 - Math.abs(d) * 0.45);
-            const opacity = isLogo ? fade : fade * (frame >= LAND_AT ? 1 - windowOut : 1);
-            return (
-              <div
-                key={j}
-                style={{
-                  position: "absolute",
-                  left: 70,
-                  right: 70,
-                  top: HEAD_Y - ROW / 2,
-                  height: ROW,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 26,
-                  opacity,
-                  filter: `blur(${Math.min(5, speed * 0.07) + Math.abs(d) * 0.8}px)`,
-                  // the drum: rows curve away above and below the window
-                  transform: `perspective(1400px) translateY(${Math.sin(Math.max(-1.4, Math.min(1.4, d * 0.5))) * ROW * 2.1}px) rotateX(${-d * 26}deg) scale(${isLogo ? landPop : 1})`,
-                }}
-              >
-                {isLogo ? (
-                  <>
-                    <Img src={logo} style={{ height: 130 }} />
-                    <span style={{ fontSize: 116, fontWeight: 700, color: COLORS.primary, letterSpacing: -3 }}>AnoUlam</span>
-                  </>
-                ) : (
-                  <>
-                    <div style={{ width: 96, height: 96, borderRadius: 30, backgroundColor: `${color}22`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 54, flexShrink: 0 }}>{f.emoji}</div>
-                    <span style={{ fontSize: 62, fontWeight: 700, color: COLORS.inkEmphasis, letterSpacing: -1.5, whiteSpace: "nowrap" }}>{f.text}</span>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {/* 3. every feature, Price Watch style, swiped up one after another; then AnoUlam */}
+      {FEATURES.map((f, i) => (
+        <FeatureScreen key={f.title} title={f.title} sub={f.sub} icon={f.icon} color={PALETTE[(i + 1) % PALETTE.length]} at={SCREEN_AT[i]} leaveAt={SCREEN_AT[i + 1] - 6} />
+      ))}
+      <div style={{ position: "absolute", inset: 0, transform: `scale(${landPop})`, transformOrigin: `540px ${HEAD_Y}px` }}>
+        <FeatureScreen title="AnoUlam" color={COLORS.primary} at={LOGO_AT} logoTile titleColor={COLORS.primary} />
+      </div>
 
       {/* a little confetti as it lands */}
-      {frame >= LAND_AT && (
+      {frame >= LOGO_AT + 8 && (
         <svg width="1080" height="1920" style={{ position: "absolute", inset: 0 }}>
           {Array.from({ length: 22 }, (_, i) => {
-            const t = frame - LAND_AT;
+            const t = frame - (LOGO_AT + 8);
             const angle = (-90 + (rand(i, 1) - 0.5) * 150) * (Math.PI / 180);
             const v = 13 + rand(i, 2) * 12;
             const x = CX + (rand(i, 3) - 0.5) * 360 + Math.cos(angle) * v * t;
@@ -369,7 +364,8 @@ export const Finale = () => {
 
       <Finger x={g1.x} y={BOARD_CY} opacity={g1.opacity} press={g1.press} />
       <Finger x={g2.x} y={BOARD_CY} opacity={g2.opacity} press={g2.press} />
-      <Finger x={g3.x} y={HEAD_Y} opacity={g3.opacity} press={g3.press} />
+      <Finger x={CX + 160} y={f1.y} opacity={f1.opacity} press={f1.press} />
+      <Finger x={CX + 160} y={f2.y} opacity={f2.opacity} press={f2.press} />
     </AbsoluteFill>
   );
 };
