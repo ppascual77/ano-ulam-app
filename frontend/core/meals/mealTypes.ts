@@ -162,6 +162,9 @@ export type MacroType = {
 
 export type MealPillType = MacroType & {
   total_time?: number;
+  /** How many servings the macros above cover (the recipe's batch). The
+   *  pill divides by it: its rules are per serving. */
+  serving_size?: number;
 };
 
 export type PillType = {

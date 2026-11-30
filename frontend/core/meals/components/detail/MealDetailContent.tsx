@@ -613,13 +613,16 @@ export function MealDetailContent({
             </View>
           );
         })}
+        {/* One serving's pill: the recipe as written, so the servings
+            stepper never changes it. */}
         <MealInfoPill
           meal={{
-            calories: displayCalories,
-            protein: displayProtein,
-            carbs: displayCarbs,
-            fats: displayFats,
+            calories: meal.calories,
+            protein: meal.protein,
+            carbs: meal.carbs,
+            fats: meal.fats,
             total_time: meal.total_time,
+            serving_size: recipeServings,
           }}
         />
       </Animated.View>

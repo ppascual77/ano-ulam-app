@@ -15,7 +15,17 @@ type MealInfoPillProps = {
 const REEL_ALPHA = "99";
 
 export function MealInfoPill({ meal, iconOnly = false, variant = "card" }: MealInfoPillProps) {
-  const allPills: PillType[] = getMealPills(meal);
+  // The rules are per serving (High Protein is 30 g on one plate, as the
+  // quick filters judge it), so the batch totals are split first. Never the
+  // servings picked on a detail page: the pill describes one plate.
+  const servings = meal.serving_size && meal.serving_size > 0 ? meal.serving_size : 1;
+  const allPills: PillType[] = getMealPills({
+    calories: meal.calories / servings,
+    protein: meal.protein / servings,
+    carbs: meal.carbs / servings,
+    fats: meal.fats / servings,
+    total_time: meal.total_time,
+  });
   // Bigger/Largest text: two labelled pills don't fit a card's width, so
   // only the first shows (BUG-5). Icon-only pills are small enough for both.
   const big = textLevel(useWindowDimensions().fontScale) > 0;
