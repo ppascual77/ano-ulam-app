@@ -2,11 +2,11 @@ import { AbsoluteFill, Img, interpolate, spring, useCurrentFrame, useVideoConfig
 import logoWhite from "../../../assets/icons/logo_white.png";
 import { useInterFont } from "../fonts";
 import { clamp } from "../kit";
-import { COLORS } from "../theme";
+import { COLORS, PROMO_SCALE } from "../theme";
 import { EndCard } from "./Finale";
 
 // #11 Outro, closing like an app: the end card rounds its corners and crops toward a
-// square as it shrinks into the AnoUlam icon on a white phone home screen (the other
+// square as it shrinks into the AnoUlam icon on a white home screen filling the frame (the other
 // apps are plain outlines), which zooms in softly behind it. The icon's label appears and
 // it holds.
 
@@ -23,6 +23,9 @@ const APP = { col: 1, row: 2 }; // where AnoUlam lives
 const ROWS = 4;
 // The other apps: plain, unbranded outlines, all the same.
 const OUTLINE = "rgba(43,52,55,0.14)";
+
+// How far the home screen reaches past the section's edges (so it covers the frame at PROMO_SCALE).
+const HOME_BLEED = { x: Math.ceil(((1 / PROMO_SCALE - 1) * 1080) / 2) + 2, y: Math.ceil(((1 / PROMO_SCALE - 1) * 1920) / 2) + 2 };
 
 const CLOSE_AT = 10;
 const HOME_AT = 8;
@@ -50,17 +53,19 @@ export const CloseApp = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.background, fontFamily: "Inter" }}>
-      {/* home screen, with rounded corners so it reads as a phone */}
+      {/* home screen: fills the whole frame, the same area as the app (it reaches past the
+          section's edges so it still fills the frame when the reel draws content at 85%) */}
       <div
         style={{
           position: "absolute",
-          inset: 0,
-          borderRadius: 96,
+          left: -HOME_BLEED.x,
+          right: -HOME_BLEED.x,
+          top: -HOME_BLEED.y,
+          bottom: -HOME_BLEED.y,
           overflow: "hidden",
           opacity: interpolate(home, [0, 0.4], [0, 1], clamp),
           transform: `scale(${homeScale})`,
           backgroundColor: COLORS.white,
-          boxShadow: "0 40px 90px rgba(43,52,55,0.18)",
         }}
       >
         {/* icon grid */}
@@ -69,20 +74,20 @@ export const CloseApp = () => {
           const row = Math.floor(i / COLS);
           if (col === APP.col && row === APP.row) return null;
           return (
-            <div key={i} style={{ position: "absolute", left: iconX(col) - ICON / 2, top: iconY(row) - ICON / 2, width: ICON, height: ICON + 70, display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
+            <div key={i} style={{ position: "absolute", left: HOME_BLEED.x + iconX(col) - ICON / 2, top: HOME_BLEED.y + iconY(row) - ICON / 2, width: ICON, height: ICON + 70, display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
               <div style={{ width: ICON, height: ICON, borderRadius: ICON * 0.225, border: `3px solid ${OUTLINE}`, boxSizing: "border-box" }} />
               <div style={{ width: 96, height: 16, borderRadius: 8, backgroundColor: OUTLINE }} />
             </div>
           );
         })}
         {/* dock */}
-        <div style={{ position: "absolute", left: 40, right: 40, bottom: 60, height: 240, borderRadius: 72, border: `3px solid ${OUTLINE}`, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "0 30px" }}>
+        <div style={{ position: "absolute", left: HOME_BLEED.x + 40, right: HOME_BLEED.x + 40, bottom: HOME_BLEED.y + 60, height: 240, borderRadius: 72, border: `3px solid ${OUTLINE}`, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "0 30px" }}>
           {[0, 1, 2, 3].map((d) => (
             <div key={d} style={{ width: ICON, height: ICON, borderRadius: ICON * 0.225, border: `3px solid ${OUTLINE}`, boxSizing: "border-box" }} />
           ))}
         </div>
         {/* AnoUlam's label */}
-        <div style={{ position: "absolute", left: iconX(APP.col) - 150, width: 300, top: iconY(APP.row) + ICON / 2 + 14, textAlign: "center", fontSize: 34, fontWeight: 600, color: COLORS.inkEmphasis, opacity: interpolate(labelIn, [0, 0.6], [0, 1], clamp), transform: `translateY(${(1 - labelIn) * 10}px)` }}>
+        <div style={{ position: "absolute", left: HOME_BLEED.x + iconX(APP.col) - 150, width: 300, top: HOME_BLEED.y + iconY(APP.row) + ICON / 2 + 14, textAlign: "center", fontSize: 34, fontWeight: 600, color: COLORS.inkEmphasis, opacity: interpolate(labelIn, [0, 0.6], [0, 1], clamp), transform: `translateY(${(1 - labelIn) * 10}px)` }}>
           AnoUlam
         </div>
       </div>
