@@ -22,15 +22,15 @@ const BTN = { w: 500, h: 120 };
 const ROW_H = 104;
 const ROWS_TOP = 170;
 
-const ORB = 440; // across, like VoiceOrb's `size`
-const ORB_Y = 1010;
-const ORB_STROKE = 4;
-const ORB_DOT = Math.round((14 / 100) * ORB); // VoiceOrb: 14 px dot in a 100 px orb
+export const ORB = 440; // across, like VoiceOrb's `size`
+export const ORB_Y = 1010;
+export const ORB_STROKE = 4;
+export const ORB_DOT = Math.round((14 / 100) * ORB); // VoiceOrb: 14 px dot in a 100 px orb
 const ORB_POINTS = 420;
 const ORB_BULGE = 0.55;
 const TERMS = 6;
 const DRIFT_SPEEDS = [1, -1, 2, -2, 3, -3];
-const THUMP_PEAK_MAX = 1.32;
+export const THUMP_PEAK_MAX = 1.32;
 
 const CONTENT_OUT = 10;
 const SHRINK_AT = 4;
@@ -40,11 +40,11 @@ const TAP_AT = 80;
 const PULL_AT = TAP_AT + 14; // pill -> circle
 const DROP_AT = PULL_AT + 22;
 const DROP_FRAMES = 14;
-const DRAW_AT = DROP_AT + DROP_FRAMES + 22; // the orb draws itself out
+export const DRAW_AT = DROP_AT + DROP_FRAMES + 22; // the orb draws itself out
 const DRAW_FRAMES = 31; // VoiceOrb: 520 ms, ease-out cubic
-const SPEAK_AT = DRAW_AT + 6;
-const DRIFT_FRAMES = 840; // 14 s
-const TURN_FRAMES = 540; // 9 s
+export const SPEAK_AT = DRAW_AT + 6;
+export const DRIFT_FRAMES = 840; // 14 s
+export const TURN_FRAMES = 540; // 9 s
 
 // Seeded random so every render is the same.
 const rng = (seed: number) => () => {
@@ -88,7 +88,7 @@ const THUMPS = (() => {
   }
   return keys;
 })();
-const voiceAt = (t: number) => {
+export const voiceAt = (t: number) => {
   if (t <= 0) return 1;
   for (let i = 1; i < THUMPS.length; i++) {
     const a = THUMPS[i - 1];
@@ -102,7 +102,7 @@ const voiceAt = (t: number) => {
   return 1;
 };
 
-const tanglePath = (cx: number, cy: number, radius: number, drawn: number, phase: number) => {
+export const tanglePath = (cx: number, cy: number, radius: number, drawn: number, phase: number) => {
   const count = Math.ceil(drawn * ORB_POINTS);
   if (count < 2) return "";
   let d = "";
@@ -159,27 +159,28 @@ export const Voice = () => {
   const ripple = interpolate(frame, [TAP_AT + 2, TAP_AT + 26], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
   const labelOut = interpolate(frame, [PULL_AT - 6, PULL_AT + 4], [0, 1], clamp);
 
-  // --- Pill -> circle (elastic, jelly-like), green -> orange; then it drops and settles.
+  // --- Pill -> circle, smoothly (it stays round: no stretch), green -> orange; then it
+  // drifts down under gravity with a soft hop and settles as the dot.
   let y = CY;
   if (frame >= PULL_AT) {
-    const pull = sp(PULL_AT, { stiffness: 170, damping: 8 }); // springy: overshoots and wobbles
-    w = ratio(BTN.w, BTN.h, pull); // by ratio: the overshoot dips a little below a circle, never to a sliver
-    // Jelly: when the overshoot makes it narrower than a circle, it stretches taller.
-    h = BTN.h * (1 + Math.max(0, (BTN.h - w) / BTN.h) * 0.6);
+    const pull = sp(PULL_AT, { stiffness: 120, damping: 18 }); // a smooth ease with only a tiny settle
+    w = ratio(BTN.w, BTN.h, pull);
+    h = Math.min(BTN.h, w); // if it settles a touch past a circle, it stays a circle
     color = interpolateColors(frame, [PULL_AT, PULL_AT + 24], [GREEN, ORANGE]);
   }
-  let squash = 0;
   let dotSize = 0;
   if (frame >= DROP_AT) {
-    const shrink = sp(DROP_AT, { stiffness: 150, damping: 10 });
-    const size = interpolate(shrink, [0, 1], [BTN.h, ORB_DOT]);
+    const shrink = sp(DROP_AT, { stiffness: 120, damping: 18 });
     const fall = ORB_Y - CY;
-    const d = drop(frame - DROP_AT, fall, DROP_FRAMES, 0.3);
-    for (const hit of d.impacts) squash += (hit.speed / ((2 * fall) / DROP_FRAMES)) * 0.28 * (1 - sp(DROP_AT + hit.frame, { stiffness: 240, damping: 9 }));
+    const d = drop(frame - DROP_AT, fall, DROP_FRAMES, 0.25);
+    // A gentle, round pulse when it lands (no squash).
+    let pop = 0;
+    for (const hit of d.impacts) if (frame >= DROP_AT + hit.frame) pop += 0.08 * Math.sin(Math.min(1, sp(DROP_AT + hit.frame, { stiffness: 200, damping: 14 })) * Math.PI) * (hit.speed / ((2 * fall) / DROP_FRAMES));
+    const size = interpolate(shrink, [0, 1], [BTN.h, ORB_DOT]) * (1 + pop);
     y = ORB_Y - d.height;
     dotSize = size;
-    w = size * (1 + squash * 0.8);
-    h = size * (1 - squash);
+    w = size;
+    h = size;
     color = ORANGE;
   }
 
@@ -203,11 +204,10 @@ export const Voice = () => {
           style={{
             position: "absolute",
             left: 540 - w / 2,
-            // when dropping, the bottom stays put as it squashes
-            top: frame >= DROP_AT ? y + dotSize / 2 - h : CY - h / 2,
+            top: frame >= DROP_AT ? y - dotSize / 2 : CY - h / 2,
             width: w,
             height: h,
-            borderRadius: frame >= PULL_AT ? "50%" : radius,
+            borderRadius: frame >= PULL_AT ? Math.min(w, h) / 2 : radius, // a true pill (round ends), never an oval
             backgroundColor: color,
             boxShadow: isButton ? `0 ${18 + 12 * (1 - hS)}px ${40 + 30 * (1 - hS)}px rgba(${frame < SHRINK_AT + 16 ? "43,52,55" : "40,96,70"},0.18)` : "none",
             transform: `scale(${buttonScale * (1 - dotGone * 0.6)})`,

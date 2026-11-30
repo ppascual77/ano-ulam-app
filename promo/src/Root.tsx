@@ -17,6 +17,7 @@ import { Verified, VERIFIED_FRAMES } from "./scenes/Verified";
 import { SaveMeal, SAVE_FRAMES } from "./scenes/SaveMeal";
 import { Ingredients, INGREDIENTS_FRAMES } from "./scenes/Ingredients";
 import { Voice, VOICE_FRAMES } from "./scenes/Voice";
+import { Notify, NOTIFY_FRAMES } from "./scenes/Notify";
 import { FPS, HEIGHT, WIDTH } from "./theme";
 
 // Every scene starts from the exact shape the one before it ends on, so the
@@ -71,6 +72,7 @@ export const Root = () => (
     <Composition id="SaveMeal" component={SaveMeal} durationInFrames={SAVE_FRAMES} {...video} />
     <Composition id="Ingredients" component={Ingredients} durationInFrames={INGREDIENTS_FRAMES} {...video} />
     <Composition id="Voice" component={Voice} durationInFrames={VOICE_FRAMES} {...video} />
+    <Composition id="Notify" component={Notify} durationInFrames={NOTIFY_FRAMES} {...video} />
     {SCENES.map(({ id, component, frames }) => (
       <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(4 * FPS) : frames} {...video} />
     ))}
