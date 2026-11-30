@@ -5,6 +5,8 @@ import { clamp, ratio } from "../kit";
 import { jump } from "../physics";
 import { COLORS } from "../theme";
 import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tanglePath, THUMP_PEAK_MAX, TURN_FRAMES, voiceAt, VOICE_FRAMES } from "./Voice";
+import { type Cue } from "../sfx";
+import { rollEnd } from "../sfx";
 
 // #9 Notifications: the voice orb stops like the app's (the tangle and circle wind back
 // up into the dot), the dot bounces, then fades to black as it glides to the top and
@@ -292,3 +294,14 @@ export const Notify = () => {
     </AbsoluteFill>
   );
 };
+
+const HOP_IMPACTS = jump(10000, 150, 14, 0.35).impacts;
+export const NOTIFY_SFX: Cue[] = [
+  { at: OUT_FRAMES, sfx: "pop-lo", vol: 0.5 },
+  ...HOP_IMPACTS.slice(0, 3).map((h, i) => ({ at: BOUNCE_AT + h.frame, sfx: "pop-lo" as const, vol: [0.8, 0.45, 0.25][i] })),
+  { at: ISLAND_AT + 12, sfx: "tap-soft", vol: 0.45 },
+  ...BORN.map((at) => ({ at, sfx: "pop" as const, vol: 0.8 })),
+  { at: TAP_AT, sfx: "tap" },
+  { at: OPEN_AT + 8, sfx: "pop-lo", vol: 0.7 },
+  ...DROPS.map((d, row) => ({ at: rollEnd(ROLL_AT + row * 13, String(d.to).length), sfx: "flap" as const, vol: 0.6 })),
+];

@@ -5,6 +5,7 @@ import { drop } from "../physics";
 import { INGREDIENTS, SCALED_SERVINGS } from "../recipe";
 import { COLORS } from "../theme";
 import { HEADER_TOP, PAD_X, RECIPE_CARD } from "./Ingredients";
+import { type Cue } from "../sfx";
 
 // #8 Cook along: the ingredients card becomes the app's "Start cooking" button, which is
 // tapped; it pulls in elastically into a circle, fading from green to orange, drops a
@@ -309,3 +310,12 @@ export const Voice = () => {
     </AbsoluteFill>
   );
 };
+
+const DOT_IMPACTS = drop(10000, ORB_Y - CY, DROP_FRAMES, 0.25).impacts;
+export const VOICE_SFX: Cue[] = [
+  { at: SHRINK_AT + 20, sfx: "pop-lo", vol: 0.6 },
+  { at: TAP_AT, sfx: "tap" },
+  { at: PULL_AT + 6, sfx: "pop", vol: 0.7 },
+  ...DOT_IMPACTS.slice(0, 2).map((h, i) => ({ at: DROP_AT + h.frame, sfx: "pop-lo" as const, vol: i === 0 ? 0.7 : 0.35 })),
+  { at: DRAW_AT, sfx: "pop-hi", vol: 0.5 },
+];

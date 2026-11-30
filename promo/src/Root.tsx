@@ -1,46 +1,52 @@
 import { AbsoluteFill, Composition, Series } from "remotion";
-import { Beat1, TAP_AT } from "./Beat1";
-import { Beat2, BEAT2_FRAMES, CUT_AFTER_TAP } from "./Beat2";
+import { Beat1, BEAT1_SFX, CUT_AFTER_TAP, TAP_AT } from "./Beat1";
 import { DraftTag } from "./kit";
-import { Outro, OUTRO_FRAMES } from "./Outro";
-import { Budget, BUDGET_FRAMES } from "./scenes/Budget";
-import { Everyday, EVERYDAY_FRAMES } from "./scenes/Everyday";
-import { Pantry, PANTRY_FRAMES } from "./scenes/Pantry";
-import { Planner, PLANNER_FRAMES } from "./scenes/Planner";
-import { PriceWatch, PRICE_FRAMES } from "./scenes/PriceWatch";
-import { Search, SEARCH_FRAMES } from "./scenes/Search";
-import { Meal, MEAL_FRAMES } from "./scenes/Meal";
-import { Macros, MACROS_FRAMES } from "./scenes/Macros";
-import { Savings, SAVINGS_FRAMES } from "./scenes/Savings";
-import { Sources, SOURCES_FRAMES } from "./scenes/Sources";
-import { Verified, VERIFIED_FRAMES } from "./scenes/Verified";
-import { SaveMeal, SAVE_FRAMES } from "./scenes/SaveMeal";
-import { Ingredients, INGREDIENTS_FRAMES } from "./scenes/Ingredients";
-import { Voice, VOICE_FRAMES } from "./scenes/Voice";
-import { Notify, NOTIFY_FRAMES } from "./scenes/Notify";
-import { Finale, FINALE_FRAMES } from "./scenes/Finale";
-import { FPS, HEIGHT, WIDTH } from "./theme";
+import { Finale, FINALE_FRAMES, FINALE_SFX } from "./scenes/Finale";
+import { Ingredients, INGREDIENTS_FRAMES, INGREDIENTS_SFX } from "./scenes/Ingredients";
+import { Macros, MACROS_FRAMES, MACROS_SFX } from "./scenes/Macros";
+import { Meal, MEAL_FRAMES, MEAL_SFX } from "./scenes/Meal";
+import { Notify, NOTIFY_FRAMES, NOTIFY_SFX } from "./scenes/Notify";
+import { SaveMeal, SAVE_FRAMES, SAVE_SFX } from "./scenes/SaveMeal";
+import { Savings, SAVINGS_FRAMES, SAVINGS_SFX } from "./scenes/Savings";
+import { Search, SEARCH_FRAMES, SEARCH_SFX } from "./scenes/Search";
+import { Verified, VERIFIED_FRAMES, VERIFIED_SFX } from "./scenes/Verified";
+import { Voice, VOICE_FRAMES, VOICE_SFX } from "./scenes/Voice";
+import { SfxTrack } from "./sfx";
+import { COLORS, FPS, HEIGHT, PROMO_SCALE, WIDTH } from "./theme";
 
-// Every scene starts from the exact shape the one before it ends on, so the
-// whole reel is one continuous morph with no cuts.
-const SCENES = [
-  { id: "Beat1", component: Beat1, frames: TAP_AT + CUT_AFTER_TAP }, // search bar (beat 2 takes over mid-tap)
-  { id: "Beat2", component: Beat2, frames: BEAT2_FRAMES }, // Pork Adobo card
-  { id: "Budget", component: Budget, frames: BUDGET_FRAMES }, // ₱ coin -> weekly budget bar
-  { id: "PriceWatch", component: PriceWatch, frames: PRICE_FRAMES }, // island -> DA price card
-  { id: "Planner", component: Planner, frames: PLANNER_FRAMES }, // seven days -> gooey blob
-  { id: "Pantry", component: Pantry, frames: PANTRY_FRAMES }, // blob morphs, meals you can cook
-  { id: "Everyday", component: Everyday, frames: EVERYDAY_FRAMES }, // spin-in carousel back to adobo
-  { id: "Outro", component: Outro, frames: OUTRO_FRAMES }, // app icon + tagline
+// The reel, in order. Every section starts from the exact shape the one before it ends
+// on, so it plays as one continuous morph.
+const SECTIONS = [
+  { id: "Opening", component: Beat1, frames: TAP_AT + CUT_AFTER_TAP, sfx: BEAT1_SFX }, // ball -> search bar, typed, tap
+  { id: "Search", component: Search, frames: SEARCH_FRAMES, sfx: SEARCH_SFX }, // magnifier -> check
+  { id: "Meal", component: Meal, frames: MEAL_FRAMES, sfx: MEAL_SFX }, // the dish
+  { id: "Macros", component: Macros, frames: MACROS_FRAMES, sfx: MACROS_SFX }, // ring of macros + card
+  { id: "Savings", component: Savings, frames: SAVINGS_FRAMES, sfx: SAVINGS_SFX }, // dot orbit, spin, check, coin, piggy
+  { id: "Verified", component: Verified, frames: VERIFIED_FRAMES, sfx: VERIFIED_SFX }, // ball -> dot traces the badge
+  { id: "SaveMeal", component: SaveMeal, frames: SAVE_FRAMES, sfx: SAVE_SFX }, // Save Meal, tap, wave, Saved
+  { id: "Ingredients", component: Ingredients, frames: INGREDIENTS_FRAMES, sfx: INGREDIENTS_SFX }, // list, servings roll
+  { id: "Voice", component: Voice, frames: VOICE_FRAMES, sfx: VOICE_SFX }, // Start cooking -> voice orb
+  { id: "Notify", component: Notify, frames: NOTIFY_FRAMES, sfx: NOTIFY_SFX }, // island, notifications, Price Watch
+  { id: "Finale", component: Finale, frames: FINALE_FRAMES, sfx: FINALE_SFX }, // boards, features, AnoUlam, stores
 ];
-const TOTAL = SCENES.reduce((n, s) => n + s.frames, 0); // 3000 = 50 s
+const TOTAL = SECTIONS.reduce((n, s) => n + s.frames, 0);
 
-const Promo = () => (
+// Each section drawn at PROMO_SCALE in the middle of the frame, over the same background.
+const Scaled = ({ children }: { children: React.ReactNode }) => (
+  <AbsoluteFill style={{ backgroundColor: COLORS.background }}>
+    <AbsoluteFill style={{ transform: `scale(${PROMO_SCALE})`, transformOrigin: "50% 50%" }}>{children}</AbsoluteFill>
+  </AbsoluteFill>
+);
+
+const Reel = () => (
   <AbsoluteFill>
     <Series>
-      {SCENES.map(({ id, component: C, frames }) => (
+      {SECTIONS.map(({ id, component: C, frames, sfx }) => (
         <Series.Sequence key={id} durationInFrames={frames}>
-          <C />
+          <Scaled>
+            <C />
+          </Scaled>
+          <SfxTrack cues={sfx} />
         </Series.Sequence>
       ))}
     </Series>
@@ -48,35 +54,14 @@ const Promo = () => (
   </AbsoluteFill>
 );
 
-const MealMacros = () => (
-  <Series>
-    <Series.Sequence durationInFrames={MEAL_FRAMES}>
-      <Meal />
-    </Series.Sequence>
-    <Series.Sequence durationInFrames={MACROS_FRAMES}>
-      <Macros />
-    </Series.Sequence>
-  </Series>
-);
-
 const video = { fps: FPS, width: WIDTH, height: HEIGHT };
 
 export const Root = () => (
   <>
-    <Composition id="Promo" component={Promo} durationInFrames={TOTAL} {...video} />
-    {/* new single-element sections, not in the reel yet */}
-    <Composition id="Search" component={Search} durationInFrames={SEARCH_FRAMES} {...video} />
-    <Composition id="MealMacros" component={MealMacros} durationInFrames={MEAL_FRAMES + MACROS_FRAMES} {...video} />
-    <Composition id="Savings" component={Savings} durationInFrames={SAVINGS_FRAMES} {...video} />
-    <Composition id="Sources" component={Sources} durationInFrames={SOURCES_FRAMES} {...video} />
-    <Composition id="Verified" component={Verified} durationInFrames={VERIFIED_FRAMES} {...video} />
-    <Composition id="SaveMeal" component={SaveMeal} durationInFrames={SAVE_FRAMES} {...video} />
-    <Composition id="Ingredients" component={Ingredients} durationInFrames={INGREDIENTS_FRAMES} {...video} />
-    <Composition id="Voice" component={Voice} durationInFrames={VOICE_FRAMES} {...video} />
-    <Composition id="Notify" component={Notify} durationInFrames={NOTIFY_FRAMES} {...video} />
-    <Composition id="Finale" component={Finale} durationInFrames={FINALE_FRAMES} {...video} />
-    {SCENES.map(({ id, component, frames }) => (
-      <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(4 * FPS) : frames} {...video} />
+    <Composition id="Reel" component={Reel} durationInFrames={TOTAL} {...video} />
+    {/* each section on its own, at full size, for working on it */}
+    {SECTIONS.map(({ id, component, frames }) => (
+      <Composition key={id} id={id} component={component} durationInFrames={id === "Opening" ? Math.round(4 * FPS) : frames} {...video} />
     ))}
   </>
 );

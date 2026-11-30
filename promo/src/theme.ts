@@ -33,3 +33,6 @@ export const BAR = { w: 900, h: 180 };
 export const BUTTON = 132;
 export const QUESTION_SIZE = 54; // px, the typed question
 export const QUESTION = "Pork adobo for dinner?";
+
+// The whole reel's content is drawn at this scale (the frame stays 1080×1920).
+export const PROMO_SCALE = 0.85;

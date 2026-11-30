@@ -3,6 +3,7 @@ import { useInterFont } from "../fonts";
 import { clamp, ratio } from "../kit";
 import { COLORS } from "../theme";
 import { BADGE, badgeOutline, SCALLOP } from "./Verified";
+import { type Cue } from "../sfx";
 
 // #6 Save: from the verified badge to the app's Save Meal button, a compact one.
 // 1. the check blurs away, the scallops smooth out and the badge shrinks to a ball,
@@ -264,3 +265,10 @@ export const SaveMeal = () => {
     </AbsoluteFill>
   );
 };
+
+export const SAVE_SFX: Cue[] = [
+  { at: STRETCH_AT, sfx: "pop", vol: 0.7 },
+  { at: TAP_AT, sfx: "tap" },
+  { at: SNAP_AT, sfx: "pop-hi", vol: 0.7 },
+  { at: SAVED_AT, sfx: "pop", vol: 0.9 },
+];

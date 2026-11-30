@@ -4,6 +4,7 @@ import { clamp, ratio } from "../kit";
 import { COLORS } from "../theme";
 import { MacroCard, RING_R, RING_W, SEGMENTS, SMALL_PLATE } from "./Macros";
 import { Box, BOX_Y, captionTop, MEAL_BOX, Plate } from "./Meal";
+import { type Cue } from "../sfx";
 
 // #4 Budget, as savings:
 // 1. the plate blurs out; the macro arcs slide together into one green dot, which races
@@ -252,3 +253,12 @@ export const Savings = () => {
     </AbsoluteFill>
   );
 };
+
+export const SAVINGS_SFX: Cue[] = [
+  { at: ORBIT_AT, sfx: "tap-soft", vol: 0.4 },
+  { at: FULL_AT, sfx: "pop", vol: 0.8 },
+  { at: CHECK_AT + 4, sfx: "pop-hi", vol: 0.9 },
+  { at: FLIP_AT + FLIP_FRAMES / 2, sfx: "tap", vol: 0.6 },
+  { at: PIG_AT, sfx: "pop", vol: 0.8 },
+  { at: HIT_AT, sfx: "clunk" },
+];

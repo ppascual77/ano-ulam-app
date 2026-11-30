@@ -7,7 +7,8 @@ import {
 } from "remotion";
 import { useInterFont } from "./fonts";
 import { drop } from "./physics";
-import { BAR, BUTTON, COLORS, QUESTION, QUESTION_SIZE, SPRINGS } from "./theme";
+import { BAR, BUTTON, COLORS, PROMO_SCALE, QUESTION, QUESTION_SIZE, SPRINGS } from "./theme";
+import { type Cue } from "./sfx";
 
 // Beat 1: a green ball drops in under gravity and bounces, squashing on each landing,
 // comes to rest, then stretches into a white search bar while the green condenses into the send button,
@@ -21,7 +22,9 @@ const STRETCH_AT = 74; // ball -> bar, once it has come to rest
 const BUTTON_AT = STRETCH_AT + 3; // the green follows the container a beat later
 const TYPE_AT = STRETCH_AT + 24;
 const FRAMES_PER_CHAR = 2.3;
-export const TAP_AT = 184; // send is tapped (lead-in to beat 2)
+export const TAP_AT = 184; // send is tapped
+// The next section (search) picks up this many frames after the tap.
+export const CUT_AFTER_TAP = 12;
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -32,7 +35,7 @@ export const Beat1 = () => {
   const floorY = H / 2; // where the shape's centre rests
 
   // --- Drop: real gravity, bounces losing half their speed each time ---------
-  const startHeight = floorY + BALL; // starts just above the top edge
+  const startHeight = floorY / PROMO_SCALE + BALL; // starts just above the top edge, even with the reel scaled down
   const d = drop(frame, startHeight, FALL_FRAMES, RESTITUTION);
   const maxSpeed = (2 * startHeight) / FALL_FRAMES;
 
@@ -179,3 +182,13 @@ export const Beat1 = () => {
     </AbsoluteFill>
   );
 };
+
+// Sound: the ball's landings (softer each time), the stretch, typing, the tap.
+const BALL_IMPACTS = drop(10000, 960 / PROMO_SCALE + BALL, FALL_FRAMES, RESTITUTION).impacts;
+export const BEAT1_SFX: Cue[] = [
+  ...BALL_IMPACTS.slice(0, 4).map((h, i) => ({ at: h.frame, sfx: (i < 2 ? "pop-lo" : "tap-soft") as Cue["sfx"], vol: [1, 0.6, 0.45, 0.3][i] })),
+  { at: STRETCH_AT, sfx: "pop", vol: 0.6 },
+  { at: BUTTON_AT + 8, sfx: "pop-hi", vol: 0.5 },
+  ...Array.from({ length: QUESTION.length }, (_, i) => ({ at: TYPE_AT + i * FRAMES_PER_CHAR, sfx: "key" as const, vol: 0.55 })),
+  { at: TAP_AT, sfx: "tap" },
+];
