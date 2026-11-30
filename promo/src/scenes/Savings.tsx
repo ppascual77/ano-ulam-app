@@ -1,16 +1,16 @@
 import { AbsoluteFill, Easing, interpolate, interpolateColors, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { useInterFont } from "../fonts";
-import { clamp, ratio, Rise } from "../kit";
+import { clamp, ratio } from "../kit";
 import { COLORS } from "../theme";
 import { MacroCard, RING_R, RING_W, SEGMENTS, SMALL_PLATE } from "./Macros";
-import { Box, BOX_Y, CAPTION_NAME, captionTop, MEAL_BOX, Plate } from "./Meal";
+import { Box, BOX_Y, captionTop, MEAL_BOX, Plate } from "./Meal";
 
 // #4 Budget, as savings:
 // 1. the plate blurs out; the macro arcs slide together into one green dot, which races
 //    round the circumference twice and on its third lap traces the full circle;
 // 2. the ring tumbles in 3D like Face ID's loading state; meanwhile everything else
 //    (the box, the macros card) leaves, so only the ring is left in the middle;
-// 3. it settles flat and a check draws inside ("Fits your budget");
+// 3. it settles flat and a check draws inside;
 // 4. the circle flips on its vertical axis: the back is a green ₱ coin;
 // 5. the coin shrinks and rises; an orange piggy bank silhouette pops in below;
 // 6. the coin turns edge-on and drops into the slot; the piggy squashes and wobbles.
@@ -126,8 +126,6 @@ export const Savings = () => {
   const hit = frame >= HIT_AT ? 1 - sp(HIT_AT, { stiffness: 260, damping: 11 }) : 0;
   const wobble = frame >= HIT_AT ? 5 * Math.exp(-(frame - HIT_AT) / 14) * Math.sin((frame - HIT_AT) * 0.45) : 0;
   const squash = hit * 0.08;
-
-  const checkCaptionOut = interpolate(frame, [RISE_AT, RISE_AT + 12], [0, 1], clamp);
 
   return (
     <AbsoluteFill style={{ backgroundColor: BG, fontFamily: "Inter" }}>
@@ -247,15 +245,6 @@ export const Savings = () => {
         </div>
       )}
 
-      {/* captions */}
-      <div style={{ opacity: 1 - checkCaptionOut, filter: `blur(${checkCaptionOut * 8}px)` }}>
-        <Rise at={CHECK_AT + 6} style={{ position: "absolute", left: 0, right: 0, top: BOX_Y + RING_R + 80, textAlign: "center" }}>
-          <span style={CAPTION_NAME}>Fits your budget</span>
-        </Rise>
-      </div>
-      <Rise at={HIT_AT + 4} style={{ position: "absolute", left: 0, right: 0, top: PIG_BOTTOM + 70, textAlign: "center" }}>
-        <span style={CAPTION_NAME}>Save on every ulam</span>
-      </Rise>
     </AbsoluteFill>
   );
 };
