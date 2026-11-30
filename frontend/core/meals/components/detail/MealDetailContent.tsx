@@ -84,6 +84,8 @@ import type { PriceInfo, PriceInfoItem } from "./PriceInfoSheet";
 // exactly what a target that size feels like rather than an actual bug.
 // hitSlop extends the tappable area without changing how the button looks.
 const ICON_HIT_SLOP = { top: 10, bottom: 10, left: 10, right: 10 };
+// The servings stepper's top, the same as the Meal Planner's.
+const MAX_SERVINGS = 10;
 
 // Roughly the top third of the screen, like the reference design.
 export const HERO_HEIGHT = 320;
@@ -758,7 +760,7 @@ export function MealDetailContent({
                   />
                 </View>
                 <PulsePressable
-                  onPress={() => setServings((s) => Math.min(5, s + 1))}
+                  onPress={() => setServings((s) => Math.min(MAX_SERVINGS, s + 1))}
                   hitSlop={ICON_HIT_SLOP}
                   className="h-8 w-8 items-center justify-center rounded-full border border-ink-emphasis/15"
                 >
