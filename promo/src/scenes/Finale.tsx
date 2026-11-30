@@ -17,7 +17,7 @@ import { BOARD, DROPS, RollingPrice } from "./Notify";
 // 4. "Get it on" with the App Store and Google Play badges.
 
 // Ends ~4 s after the badges arrive, slowly pushing in the whole time (no freeze).
-export const FINALE_FRAMES = 1134; // 770 + the strip -> meal -> week beat (364 frames, SWIPE2 to SWIPE3)
+export const FINALE_FRAMES = 1154; // 770 + the strip -> meal -> week beat (384 frames, SWIPE2 to SWIPE3)
 
 const RISE_BG = "#B8431D"; // price-rise (tailwind.config.js)
 const TREND_DOWN = "#16A34A";
@@ -59,7 +59,7 @@ const GREEN_AT = FOCUS_AT + 30; // it turns green, its price rolls down
 const CARD_AT = FOCUS_AT + 104; // the meal card grows around it
 const PLAN_AT = CARD_AT + 110; // the card shrinks to a dot
 const BURST_AT = PLAN_AT + 38; // the dot becomes seven days
-const SWIPE3 = PLAN_AT + 150; // swipe on to Price Watch
+const SWIPE3 = PLAN_AT + 170; // swipe on to Price Watch
 const HEAD_AT = SWIPE3 + DRAG + 2;
 const UP0 = HEAD_AT + 70; // first swipe up, from Price Watch
 // Each next screen arrives a little sooner than the last.
@@ -376,18 +376,19 @@ function StripToWeek() {
               ))}
             </div>
             {DAYS.map((_, i) => {
-              const at = BURST_AT + i * 2;
-              const FLIGHT = 30;
-              const t = interpolate(frame, [at, at + FLIGHT], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+              // calm: a longer, gentler flight, one after another
+              const at = BURST_AT + i * 5;
+              const FLIGHT = 48;
+              const t = interpolate(frame, [at, at + FLIGHT], [0, 1], { ...clamp, easing: Easing.inOut(Easing.sin) });
               // curved path: out to a scattered point, then in to its day
               const a2 = (i / 7) * Math.PI * 2 + 0.4;
-              const cx1 = 540 + Math.cos(a2) * 320;
-              const cy1 = 960 + Math.sin(a2) * 320;
+              const cx1 = 540 + Math.cos(a2) * 190;
+              const cy1 = 960 + Math.sin(a2) * 150;
               const u = 1 - t;
               const x = u * u * 540 + 2 * u * t * cx1 + t * t * cellX(i);
               const y = u * u * 960 + 2 * u * t * cy1 + t * t * DATE_Y;
               const landed = frame >= at + FLIGHT;
-              const pop = landed ? 1 + 0.18 * Math.sin(Math.min(1, sp(at + FLIGHT, { stiffness: 220, damping: 12 })) * Math.PI) : 1;
+              const pop = landed ? 1 + 0.06 * Math.sin(Math.min(1, sp(at + FLIGHT, { stiffness: 150, damping: 16 })) * Math.PI) : 1;
               const size = interpolate(t, [0, 1], [44, 72]) * pop;
               return (
                 <div key={i} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: "50%", backgroundColor: COLORS.primary, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 8px 18px rgba(40,96,70,0.25)" }}>
