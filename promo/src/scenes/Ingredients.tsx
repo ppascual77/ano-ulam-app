@@ -4,7 +4,6 @@ import { clamp } from "../kit";
 import { BASE_SERVINGS, INGREDIENTS, SCALED_SERVINGS } from "../recipe";
 import { COLORS } from "../theme";
 import { SAVE_BTN } from "./SaveMeal";
-import { type Cue } from "../sfx";
 
 // #7 Ingredients: the Saved button grows into a tall card. "Ingredients" and a servings
 // stepper appear, the rows drop in one by one (a tiny bounce, icons popping), then a
@@ -195,10 +194,3 @@ export const Ingredients = () => {
     </AbsoluteFill>
   );
 };
-
-export const INGREDIENTS_SFX: Cue[] = [
-  { at: GROW_AT, sfx: "pop-lo", vol: 0.6 },
-  ...INGREDIENTS.map((_, i) => ({ at: ROWS_AT + i * ROW_GAP, sfx: "tap-soft" as const, vol: 0.35 })),
-  { at: TAP_AT, sfx: "tap" },
-  ...INGREDIENTS.map((_, i) => ({ at: ROLL_AT + 6 + i * 4 + 8, sfx: "flap" as const, vol: 0.5 })),
-];

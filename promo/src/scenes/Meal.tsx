@@ -5,7 +5,6 @@ import { CaptionSwap, clamp, ratio } from "../kit";
 import { MEAL } from "../meal";
 import { COLORS } from "../theme";
 import { CHECK_STROKE, checkPath, SEARCH_TILE } from "./Search";
-import { type Cue } from "../sfx";
 
 // #2 Meal: from the search section's check. The check blurs out while the box grows
 // a little; a round crop of the dish opens from the centre, zooming past full size and
@@ -104,5 +103,3 @@ export const Meal = () => {
     </AbsoluteFill>
   );
 };
-
-export const MEAL_SFX: Cue[] = [{ at: 8, sfx: "pop", vol: 0.8 }];

@@ -5,8 +5,6 @@ import { useInterFont } from "../fonts";
 import { clamp } from "../kit";
 import { COLORS } from "../theme";
 import { BOARD, DROPS, RollingPrice } from "./Notify";
-import { type Cue } from "../sfx";
-import { rollEnd } from "../sfx";
 
 // #10 Finale, picking up on Price Watch's drops board (just the card):
 // 1. a swipe: the card dips under the finger, tilts as it's dragged, sweeps away turning;
@@ -374,18 +372,3 @@ export const Finale = () => {
     </AbsoluteFill>
   );
 };
-
-export const FINALE_SFX: Cue[] = [
-  { at: SWIPE1 - 4, sfx: "tap", vol: 0.8 },
-  { at: SWIPE1 + DRAG + 12, sfx: "pop-lo", vol: 0.6 },
-  ...RISES.map((r, i) => ({ at: rollEnd(RISE_ROLL + i * 13, String(r.to).length), sfx: "flap" as const, vol: 0.5 })),
-  { at: SWIPE2 - 4, sfx: "tap", vol: 0.8 },
-  { at: HEAD_AT + 2, sfx: "pop", vol: 0.8 },
-  { at: UP0 - 4, sfx: "tap", vol: 0.8 },
-  { at: SCREEN_AT[1] - 10, sfx: "tap", vol: 0.7 },
-  ...FEATURES.map((_, i) => ({ at: SCREEN_AT[i] + 2, sfx: (i % 2 ? "pop-hi" : "pop") as Cue["sfx"], vol: 0.6 })),
-  { at: LOGO_AT + 2, sfx: "pop-lo" },
-  { at: LOGO_AT + 8, sfx: "pop-hi", vol: 0.7 },
-  { at: STORE_AT + 6, sfx: "tap-soft", vol: 0.6 },
-  { at: STORE_AT + 12, sfx: "tap-soft", vol: 0.6 },
-];

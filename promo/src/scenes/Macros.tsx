@@ -4,7 +4,6 @@ import { CaptionSwap, clamp } from "../kit";
 import { MEAL } from "../meal";
 import { COLORS } from "../theme";
 import { Box, BOX_Y, CAPTION_NAME, captionTop, MEAL_BOX, Plate, PLATE } from "./Meal";
-import { type Cue } from "../sfx";
 
 // #3 Macros: the plate shrinks, an orange ring draws around it, then the ring splits
 // into three arcs (protein, carbs, fat, sized by their share of calories) that take on
@@ -150,9 +149,3 @@ export const Macros = () => {
     </AbsoluteFill>
   );
 };
-
-export const MACROS_SFX: Cue[] = [
-  { at: DRAW_AT, sfx: "tap-soft", vol: 0.4 },
-  ...[0, 6, 12].map((d) => ({ at: SPLIT_AT + d, sfx: "pop-hi" as const, vol: 0.5 })),
-  ...[0, 6, 12].map((d) => ({ at: STATS_AT + 4 + d, sfx: "tap-soft" as const, vol: 0.4 })),
-];

@@ -3,7 +3,6 @@ import { CUT_AFTER_TAP } from "../Beat1";
 import { useInterFont } from "../fonts";
 import { clamp, ratio } from "../kit";
 import { BAR, BUTTON, COLORS, QUESTION, QUESTION_SIZE, SPRINGS } from "../theme";
-import { type Cue } from "../sfx";
 
 // Search: picks up the moment send is tapped (same cut as beat 2).
 // 1. The question blurs away; the white bar shrinks a little.
@@ -193,9 +192,3 @@ export const Search = () => {
     </AbsoluteFill>
   );
 };
-
-export const SEARCH_SFX: Cue[] = [
-  { at: BOX_AT, sfx: "pop", vol: 0.8 },
-  { at: HANDLE_AT + 6, sfx: "tap-soft", vol: 0.5 },
-  { at: CHECK_AT + 4, sfx: "pop-hi", vol: 0.9 },
-];

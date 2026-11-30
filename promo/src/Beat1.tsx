@@ -8,7 +8,6 @@ import {
 import { useInterFont } from "./fonts";
 import { drop } from "./physics";
 import { BAR, BUTTON, COLORS, PROMO_SCALE, QUESTION, QUESTION_SIZE, SPRINGS } from "./theme";
-import { type Cue } from "./sfx";
 
 // Beat 1: a green ball drops in under gravity and bounces, squashing on each landing,
 // comes to rest, then stretches into a white search bar while the green condenses into the send button,
@@ -182,13 +181,3 @@ export const Beat1 = () => {
     </AbsoluteFill>
   );
 };
-
-// Sound: the ball's landings (softer each time), the stretch, typing, the tap.
-const BALL_IMPACTS = drop(10000, 960 / PROMO_SCALE + BALL, FALL_FRAMES, RESTITUTION).impacts;
-export const BEAT1_SFX: Cue[] = [
-  ...BALL_IMPACTS.slice(0, 4).map((h, i) => ({ at: h.frame, sfx: (i < 2 ? "pop-lo" : "tap-soft") as Cue["sfx"], vol: [1, 0.6, 0.45, 0.3][i] })),
-  { at: STRETCH_AT, sfx: "pop", vol: 0.6 },
-  { at: BUTTON_AT + 8, sfx: "pop-hi", vol: 0.5 },
-  ...Array.from({ length: QUESTION.length }, (_, i) => ({ at: TYPE_AT + i * FRAMES_PER_CHAR, sfx: "key" as const, vol: 0.55 })),
-  { at: TAP_AT, sfx: "tap" },
-];

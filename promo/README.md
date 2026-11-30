@@ -17,7 +17,7 @@ pre-installed Chromium.
 the notifications and Price Watch boards are samples. While `MEAL.isPlaceholder` is true every
 frame carries a "DRAFT · sample meal numbers" tag.
 
-## The reel (1080×1920, 60 fps, ~62 s, sound effects only)
+## The reel (1080×1920, 60 fps, ~62 s, no audio)
 
 One continuous morph: each section starts from the exact shape the previous one ends on
 (`src/Root.tsx` lists them). Content is drawn at 85% (`PROMO_SCALE`).
@@ -35,12 +35,6 @@ One continuous morph: each section starts from the exact shape the previous one 
 | Voice | `scenes/Voice.tsx` | The card becomes Start cooking: tap, it turns into an orange dot, then the app's voice orb. |
 | Notify | `scenes/Notify.tsx` | The orb winds up, bounces, becomes the Dynamic Island and the app's pushes; the tapped best-buys opens Price Watch's drops board. |
 | Finale | `scenes/Finale.tsx` | Swipes to the went-up board, then "Price Watch", then every feature in the same style, faster and faster, landing on AnoUlam; "Get it on" App Store and Google Play. |
-
-## Sound
-
-`scripts/make-sfx.py` synthesises the effects into `public/sfx/` (crisp pops, taps, a clunk, key
-clicks, split-flap clacks; no music, nothing airy). Each section exports its cues (`*_SFX`), timed
-from the same constants as its animation, and `SfxTrack` (`src/sfx.tsx`) places them.
 
 ## Motion rules
 

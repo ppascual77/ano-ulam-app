@@ -3,7 +3,6 @@ import { useInterFont } from "../fonts";
 import { clamp } from "../kit";
 import { COLORS } from "../theme";
 import { PIG, PiggySilhouette } from "./Savings";
-import { type Cue } from "../sfx";
 
 // #5 Verified: the piggy pulls itself into a ball, which is pulled up to the badge's
 // centre while it fades from orange to the app's verified blue, then shrinks straight
@@ -149,10 +148,3 @@ export const Verified = () => {
     </AbsoluteFill>
   );
 };
-
-export const VERIFIED_SFX: Cue[] = [
-  { at: BALL_AT, sfx: "pop", vol: 0.7 },
-  { at: DOT_AT, sfx: "pop-hi", vol: 0.45 },
-  { at: FILL_AT, sfx: "pop", vol: 0.9 },
-  { at: CHECK_AT + 6, sfx: "pop-hi", vol: 0.8 },
-];
