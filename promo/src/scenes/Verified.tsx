@@ -15,7 +15,7 @@ export const VERIFIED_FRAMES = 355;
 const BLUE = COLORS.verified;
 const ORANGE = COLORS.accent;
 const PIG_C = { x: PIG.x, y: PIG.y - 10 };
-const BADGE = { x: 540, y: 900, r: 170 };
+export const BADGE = { x: 540, y: 900, r: 170 };
 const BALL_R = 80;
 const DOT_R = 13;
 const STROKE = 12;
@@ -32,10 +32,24 @@ const FILL_AT = TRACE_AT + TRACE_FRAMES;
 const CHECK_AT = FILL_AT + 14;
 
 // Scalloped edge: radius at angle θ (rounded bumps).
+export const SCALLOP = 0.065;
 const edgeR = (theta: number) => {
   const w = Math.cos(SCALLOPS * theta);
-  return BADGE.r * (1 + 0.065 * Math.sign(w) * Math.pow(Math.abs(w), 0.7));
+  return BADGE.r * (1 + SCALLOP * Math.sign(w) * Math.pow(Math.abs(w), 0.7));
 };
+// The badge's outline at any size and scallop depth (the next section smooths it into a circle).
+export const BADGE_TURN = Math.PI / 3; // where the outline's slow turn ends
+export function badgeOutline(cx: number, cy: number, r: number, scallop: number, rot = BADGE_TURN) {
+  let d = "";
+  for (let i = 0; i <= 360; i++) {
+    const theta = (i / 360) * Math.PI * 2;
+    const w = Math.cos(SCALLOPS * theta);
+    const rr = r * (1 + scallop * Math.sign(w) * Math.pow(Math.abs(w), 0.7));
+    const a2 = theta + rot - Math.PI / 2;
+    d += `${i ? "L" : "M"}${(cx + rr * Math.cos(a2)).toFixed(1)},${(cy + rr * Math.sin(a2)).toFixed(1)}`;
+  }
+  return d + "Z";
+}
 const edgePoint = (theta: number, rot: number) => {
   const a = theta + rot - Math.PI / 2; // θ = 0 at the top
   const r = edgeR(theta);
@@ -77,7 +91,7 @@ export const Verified = () => {
   const dotR = interpolate(toDot, [0, 1], [BALL_R, DOT_R]);
 
   // --- The outline turns slowly on its own while the dot traces it (slow, faster, slow).
-  const rot = interpolate(frame, [DOT_AT, FILL_AT + 40], [0, Math.PI / 3], { ...clamp, easing: Easing.inOut(Easing.sin) });
+  const rot = interpolate(frame, [DOT_AT, FILL_AT + 40], [0, BADGE_TURN], { ...clamp, easing: Easing.inOut(Easing.sin) });
   const trace = interpolate(frame, [TRACE_AT, FILL_AT], [0, Math.PI * 2], { ...clamp, easing: Easing.inOut(Easing.cubic) });
   const [topX, topY] = edgePoint(0, rot);
   const dotX = frame < TRACE_AT ? interpolate(toDot, [0, 1], [BADGE.x, topX]) : edgePoint(trace, rot)[0];
