@@ -6,8 +6,8 @@ import { COLORS } from "../theme";
 import { EndCard } from "./Finale";
 
 // #11 Outro, closing like an app: the end card rounds its corners and crops toward a
-// square as it shrinks into the AnoUlam icon on a phone home screen (plain placeholder
-// icons, no real apps), which zooms in softly behind it. The icon's label appears and
+// square as it shrinks into the AnoUlam icon on a white phone home screen (the other
+// apps are plain outlines), which zooms in softly behind it. The icon's label appears and
 // it holds.
 
 export const CLOSE_FRAMES = 180;
@@ -21,8 +21,8 @@ const iconX = (col: number) => 54 + ICON / 2 + col * (ICON + GAP_X);
 const iconY = (row: number) => GRID_TOP + ICON / 2 + row * ROW_H;
 const APP = { col: 1, row: 2 }; // where AnoUlam lives
 const ROWS = 4;
-// Soft, unbranded placeholder icon colours.
-const TINTS = ["#F3C9A8", "#BFD9C9", "#C7D2F0", "#F0D58C", "#E6B8C4", "#B9DCE6", "#D7C8EC", "#C9E2B3"];
+// The other apps: plain, unbranded outlines, all the same.
+const OUTLINE = "rgba(43,52,55,0.14)";
 
 const CLOSE_AT = 10;
 const HOME_AT = 8;
@@ -59,7 +59,7 @@ export const CloseApp = () => {
           overflow: "hidden",
           opacity: interpolate(home, [0, 0.4], [0, 1], clamp),
           transform: `scale(${homeScale})`,
-          background: "linear-gradient(165deg, #E6F0EA 0%, #F4EEE6 55%, #F6E7DA 100%)",
+          backgroundColor: COLORS.white,
           boxShadow: "0 40px 90px rgba(43,52,55,0.18)",
         }}
       >
@@ -70,15 +70,15 @@ export const CloseApp = () => {
           if (col === APP.col && row === APP.row) return null;
           return (
             <div key={i} style={{ position: "absolute", left: iconX(col) - ICON / 2, top: iconY(row) - ICON / 2, width: ICON, height: ICON + 70, display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
-              <div style={{ width: ICON, height: ICON, borderRadius: ICON * 0.225, backgroundColor: TINTS[i % TINTS.length], boxShadow: "0 6px 16px rgba(43,52,55,0.08)" }} />
-              <div style={{ width: 96, height: 16, borderRadius: 8, backgroundColor: "rgba(43,52,55,0.12)" }} />
+              <div style={{ width: ICON, height: ICON, borderRadius: ICON * 0.225, border: `3px solid ${OUTLINE}`, boxSizing: "border-box" }} />
+              <div style={{ width: 96, height: 16, borderRadius: 8, backgroundColor: OUTLINE }} />
             </div>
           );
         })}
         {/* dock */}
-        <div style={{ position: "absolute", left: 40, right: 40, bottom: 60, height: 240, borderRadius: 72, backgroundColor: "rgba(255,255,255,0.45)", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "0 30px" }}>
+        <div style={{ position: "absolute", left: 40, right: 40, bottom: 60, height: 240, borderRadius: 72, border: `3px solid ${OUTLINE}`, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "0 30px" }}>
           {[0, 1, 2, 3].map((d) => (
-            <div key={d} style={{ width: ICON, height: ICON, borderRadius: ICON * 0.225, backgroundColor: TINTS[(d + 3) % TINTS.length] }} />
+            <div key={d} style={{ width: ICON, height: ICON, borderRadius: ICON * 0.225, border: `3px solid ${OUTLINE}`, boxSizing: "border-box" }} />
           ))}
         </div>
         {/* AnoUlam's label */}
