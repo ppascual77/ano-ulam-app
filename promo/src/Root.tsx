@@ -1,7 +1,7 @@
 import { AbsoluteFill, Composition, Series } from "remotion";
 import { Beat1, CUT_AFTER_TAP, TAP_AT } from "./Beat1";
 import { Finale, FINALE_FRAMES } from "./scenes/Finale";
-import { CloseApp, CLOSE_FRAMES } from "./scenes/CloseApp";
+import { BlackEnd, BLACK_END_FRAMES } from "./scenes/BlackEnd";
 import { Ingredients, INGREDIENTS_FRAMES } from "./scenes/Ingredients";
 import { Macros, MACROS_FRAMES } from "./scenes/Macros";
 import { Meal, MEAL_FRAMES } from "./scenes/Meal";
@@ -27,7 +27,7 @@ const SECTIONS = [
   { id: "Voice", component: Voice, frames: VOICE_FRAMES }, // Start cooking -> voice orb
   { id: "Notify", component: Notify, frames: NOTIFY_FRAMES }, // island, notifications, Price Watch
   { id: "Finale", component: Finale, frames: FINALE_FRAMES }, // boards, features, AnoUlam, stores
-  { id: "Outro", component: CloseApp, frames: CLOSE_FRAMES }, // closes like an app into its icon
+  { id: "Outro", component: BlackEnd, frames: BLACK_END_FRAMES }, // quick switch to black, white logo, confetti from its dot
 ];
 const TOTAL = SECTIONS.reduce((n, s) => n + s.frames, 0);
 
