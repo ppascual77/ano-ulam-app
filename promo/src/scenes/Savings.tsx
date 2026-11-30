@@ -15,7 +15,7 @@ import { Box, BOX_Y, captionTop, MEAL_BOX, Plate } from "./Meal";
 // 5. the coin shrinks and rises; an orange piggy bank silhouette pops in below;
 // 6. the coin turns edge-on and drops into the slot; the piggy squashes and wobbles.
 
-export const SAVINGS_FRAMES = 418;
+export const SAVINGS_FRAMES = 484;
 
 const CX = 540;
 const GREEN = COLORS.primary;
@@ -25,7 +25,7 @@ const BG = COLORS.background;
 const ASSEMBLE_AT = 4; // arcs collapse into a dot
 const ORBIT_AT = 24; // the dot starts going round
 const LAPS = 3; // two laps, then a third that traces the circle
-const FULL_AT = ORBIT_AT + 84; // circle closed
+const FULL_AT = ORBIT_AT + 150; // circle closed: a slow, calm orbit
 const EXIT_AT = 30; // box and card leave while the dot goes round
 const SPIN_AT = FULL_AT + 6;
 const SETTLE_AT = SPIN_AT + 76;
@@ -86,11 +86,11 @@ export const Savings = () => {
   // 1. Collapse to a dot, orbit, trace.
   const plateOut = interpolate(frame, [0, 14], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
   const assemble = Math.min(1, sp(ASSEMBLE_AT, { stiffness: 130, damping: 18 }));
-  const orbitEase = Easing.inOut(Easing.cubic);
+  const orbitEase = Easing.inOut(Easing.sin); // gentle: glides in and out, no whip
   const laps = interpolate(frame, [ORBIT_AT, FULL_AT], [0, LAPS], { ...clamp, easing: orbitEase });
   const lapSpeed = interpolate(frame + 1, [ORBIT_AT, FULL_AT], [0, LAPS], { ...clamp, easing: orbitEase }) - laps; // laps per frame
   const dotDeg = laps * 360;
-  const tail = Math.min(80, lapSpeed * 360 * 3.2); // motion trail, longer when faster
+  const tail = Math.min(40, lapSpeed * 360 * 2.2); // a soft trail, longer when faster
   const traced = Math.max(0, dotDeg - (LAPS - 1) * 360); // the last lap draws the ring
   const closePulse = frame >= FULL_AT ? 1 + 0.06 * Math.sin(Math.min(1, sp(FULL_AT, { stiffness: 170, damping: 12 })) * Math.PI) : 1;
 
