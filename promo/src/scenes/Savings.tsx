@@ -86,7 +86,8 @@ export const Savings = () => {
   // 1. Collapse to a dot, orbit, trace.
   const plateOut = interpolate(frame, [0, 14], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
   const assemble = Math.min(1, sp(ASSEMBLE_AT, { stiffness: 130, damping: 18 }));
-  const orbitEase = Easing.inOut(Easing.sin); // gentle: glides in and out, no whip
+  // slow start, faster in the middle, slow landing on the closed circle
+  const orbitEase = Easing.inOut(Easing.cubic);
   const laps = interpolate(frame, [ORBIT_AT, FULL_AT], [0, LAPS], { ...clamp, easing: orbitEase });
   const lapSpeed = interpolate(frame + 1, [ORBIT_AT, FULL_AT], [0, LAPS], { ...clamp, easing: orbitEase }) - laps; // laps per frame
   const dotDeg = laps * 360;
@@ -95,7 +96,8 @@ export const Savings = () => {
   const closePulse = frame >= FULL_AT ? 1 + 0.06 * Math.sin(Math.min(1, sp(FULL_AT, { stiffness: 170, damping: 12 })) * Math.PI) : 1;
 
   // 2. Tumble (decelerating to flat: ends on a multiple of π), while everything else leaves.
-  const spinEase = Easing.inOut(Easing.sin);
+  // slow start, faster in the middle, slow landing as it lies flat
+  const spinEase = Easing.inOut(Easing.cubic);
   const TURNS = 4; // in half-turns: two full turns (ends on a multiple of π, so it lies flat)
   const spinT = interpolate(frame, [SPIN_AT, SETTLE_AT], [0, 1], { ...clamp, easing: spinEase });
   const phi = spinT * Math.PI * TURNS;
