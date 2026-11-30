@@ -1,13 +1,9 @@
 import { AbsoluteFill, Easing, Img, interpolate, interpolateColors, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import adobo from "../../../assets/mock-adobo-meal.jpg";
-import kaldereta from "../../../assets/mock-kaldereta-meal.jpg";
-import budgetMeal from "../../../assets/discover/budget.jpg";
-import highProt from "../../../assets/discover/high_prot.jpg";
 import appleLogo from "../../../assets/icons/apple-logo.png";
 import logoWhite from "../../../assets/icons/logo_white.png";
 import { useInterFont } from "../fonts";
 import { clamp, ratio } from "../kit";
-import { jump } from "../physics";
 import { COLORS } from "../theme";
 import { BOARD, DROPS, RollingPrice } from "./Notify";
 
@@ -219,12 +215,14 @@ const MEAL_PRICE = { from: 110, to: 104 }; // Pork Adobo per serving, now cheape
 const ROW_H = (BOARD.h - 100) / 3;
 const ROW_TOP = BOARD.top + 36 + 32 + 20 + 2; // the strip's row on the board
 const STRIP_IN_CARD = { top: MEAL_CARD.top + 790, h: 130, w: 820 };
-const TILE = 118;
-const TILE_GAP = 16;
-const WEEK_Y = 900;
+// The week calendar the dot scatters into: a check lands on every day.
+const CAL = { w: 760, h: 330, cy: 960 };
+const CAL_TOP = CAL.cy - CAL.h / 2;
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
-const WEEK_PHOTOS = [adobo, kaldereta, highProt, budgetMeal];
-const tileX = (i: number) => 540 + (i - 3) * (TILE + TILE_GAP);
+const CELL = (CAL.w - 80) / 7;
+const cellX = (i: number) => 540 - CAL.w / 2 + 40 + CELL * (i + 0.5);
+const DATE_Y = CAL_TOP + 236;
+const WEEK_Y = CAL.cy;
 
 function StripRow({ priceFrom, priceTo, rollAt, green }: { priceFrom: number; priceTo: number; rollAt: number; green: number }) {
   const pctUp = Math.round(((STRIP.from - STRIP.weekAgo) / STRIP.weekAgo) * 100);
@@ -366,33 +364,42 @@ function StripToWeek() {
         </div>
       )}
 
-      {/* the week: the dot bursts into seven day tiles, a meal under each */}
-      {burst &&
-        DAYS.map((day, i) => {
-          const launch = BURST_AT + i * 2;
-          const FLIGHT = 28;
-          const t = interpolate(frame, [launch, launch + FLIGHT], [0, 1], clamp);
-          const landed = frame >= launch + FLIGHT;
-          const apex = 280 + Math.abs(i - 3) * 30;
-          const x = landed ? tileX(i) : 540 + (tileX(i) - 540) * Easing.out(Easing.quad)(t);
-          const hop = jump(frame - (launch + FLIGHT), 30, 7, 0.3);
-          const y = landed ? WEEK_Y - hop.height : 960 + (WEEK_Y - 960) * t - apex * 4 * t * (1 - t);
-          const color = interpolateColors(frame, [launch + FLIGHT - 4, launch + FLIGHT + 6], [COLORS.primary, COLORS.white]);
-          const letter = sp(launch + FLIGHT, { stiffness: 200, damping: 12 });
-          const meal = sp(launch + FLIGHT + 10 + i * 2, { stiffness: 160, damping: 13 });
-          return (
-            <div key={i}>
-              <div style={{ position: "absolute", left: x - TILE / 2, top: y - TILE / 2, width: TILE, height: TILE, borderRadius: 36, backgroundColor: color, boxShadow: "0 14px 34px rgba(43,52,55,0.12)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <span style={{ fontSize: 46, fontWeight: 700, color: COLORS.inkEmphasis, transform: `scale(${letter})` }}>{day}</span>
-              </div>
-              {frame >= launch + FLIGHT + 8 && (
-                <div style={{ position: "absolute", left: tileX(i) - 48, top: WEEK_Y + TILE / 2 + 30 - (1 - meal) * 60, width: 96, height: 96, borderRadius: 48, overflow: "hidden", opacity: interpolate(meal, [0, 0.4], [0, 1], clamp), transform: `scale(${0.7 + 0.3 * meal})`, boxShadow: "0 10px 24px rgba(43,52,55,0.15)", backgroundColor: COLORS.white }}>
-                  <Img src={WEEK_PHOTOS[i % WEEK_PHOTOS.length]} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                </div>
-              )}
+      {/* the week: the dot scatters into seven circles that land on the calendar's days */}
+      {burst && (() => {
+        const cal = sp(BURST_AT + 4, { stiffness: 150, damping: 15 });
+        return (
+          <>
+            <div style={{ position: "absolute", left: 540 - CAL.w / 2, top: CAL_TOP, width: CAL.w, height: CAL.h, borderRadius: 44, backgroundColor: COLORS.white, boxShadow: "0 24px 60px rgba(43,52,55,0.12), 0 2px 6px rgba(43,52,55,0.05)", transform: `scale(${0.85 + 0.15 * cal})`, opacity: interpolate(cal, [0, 0.4], [0, 1], clamp) }}>
+              <div style={{ position: "absolute", left: 44, top: 40, fontSize: 38, fontWeight: 700, color: COLORS.inkEmphasis, letterSpacing: -0.8 }}>This week</div>
+              {DAYS.map((d, i) => (
+                <div key={i} style={{ position: "absolute", left: cellX(i) - (540 - CAL.w / 2) - 30, width: 60, top: 128, textAlign: "center", fontSize: 28, fontWeight: 600, color: COLORS.inkSubtle }}>{d}</div>
+              ))}
             </div>
-          );
-        })}
+            {DAYS.map((_, i) => {
+              const at = BURST_AT + i * 2;
+              const FLIGHT = 30;
+              const t = interpolate(frame, [at, at + FLIGHT], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+              // curved path: out to a scattered point, then in to its day
+              const a2 = (i / 7) * Math.PI * 2 + 0.4;
+              const cx1 = 540 + Math.cos(a2) * 320;
+              const cy1 = 960 + Math.sin(a2) * 320;
+              const u = 1 - t;
+              const x = u * u * 540 + 2 * u * t * cx1 + t * t * cellX(i);
+              const y = u * u * 960 + 2 * u * t * cy1 + t * t * DATE_Y;
+              const landed = frame >= at + FLIGHT;
+              const pop = landed ? 1 + 0.18 * Math.sin(Math.min(1, sp(at + FLIGHT, { stiffness: 220, damping: 12 })) * Math.PI) : 1;
+              const size = interpolate(t, [0, 1], [44, 72]) * pop;
+              return (
+                <div key={i} style={{ position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: "50%", backgroundColor: COLORS.primary, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 8px 18px rgba(40,96,70,0.25)" }}>
+                  <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12.5 10 17.5 19 7" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - interpolate(frame, [at + FLIGHT - 2, at + FLIGHT + 10], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) })} />
+                  </svg>
+                </div>
+              );
+            })}
+          </>
+        );
+      })()}
     </>
   );
 }
