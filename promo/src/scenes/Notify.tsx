@@ -28,7 +28,7 @@ const BORN = [106, 182, 258]; // each notification opens out of the island
 const FINGER_AT = 320;
 const TAP_AT = 330;
 const OPEN_AT = 344;
-const BOARD = { w: 960, h: 600, top: 650 };
+export const BOARD = { w: 960, h: 600, top: 650 };
 const ROLL_AT = 378;
 
 // SAMPLE meal names and prices (the wording follows the app's real pushes).
@@ -40,14 +40,14 @@ const NOTES = [
 ];
 const PRICE = 0; // the best-buys notification: the one that gets tapped
 const PRICE_SLOT = NOTES.length - 1; // where it ends up
-const DROPS = [
+export const DROPS = [
   { name: "Kamatis", from: 80, to: 60 },
   { name: "Galunggong", from: 220, to: 200 },
   { name: "Sibuyas", from: 140, to: 125 },
 ];
 
 // The app's split-flap price: each digit rolls (at least a lap) from last week's to today's.
-function RollingPrice({ from, to, at }: { from: number; to: number; at: number }) {
+export function RollingPrice({ from, to, at }: { from: number; to: number; at: number }) {
   const frame = useCurrentFrame();
   const TILE_W = 38;
   const TILE_H = 64;
