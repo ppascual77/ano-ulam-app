@@ -378,3 +378,25 @@ export const Finale = () => {
     </AbsoluteFill>
   );
 };
+
+// The end card exactly as the finale's last frame leaves it (pushed in to 1.05), for the
+// outro to start from.
+export function EndCard() {
+  return (
+    <AbsoluteFill style={{ backgroundColor: COLORS.background, fontFamily: "Inter" }}>
+      <div style={{ position: "absolute", inset: 0, transform: "scale(1.05)", transformOrigin: "540px 1100px" }}>
+        <div style={{ position: "absolute", left: CX - 80, top: HEAD_Y - 330, width: 160, height: 160, borderRadius: 40, backgroundColor: COLORS.primary, boxShadow: `0 18px 40px ${COLORS.primary}55`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <Img src={logoWhite} style={{ height: 104 }} />
+        </div>
+        <div style={{ position: "absolute", left: 0, right: 0, top: HEAD_Y - 90, display: "flex", justifyContent: "center", fontSize: 132, fontWeight: 700, letterSpacing: -4, color: COLORS.primary }}>AnoUlam</div>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 1360, display: "flex", flexDirection: "column", alignItems: "center", gap: 30 }}>
+          <span style={{ fontSize: 40, fontWeight: 600, color: COLORS.inkSubtle }}>Get it on</span>
+          <div style={{ display: "flex", gap: 28 }}>
+            <StoreBadge store="apple" />
+            <StoreBadge store="google" />
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+}
