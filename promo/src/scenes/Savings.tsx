@@ -6,7 +6,8 @@ import { MacroCard, RING_R, RING_W, SEGMENTS, SMALL_PLATE } from "./Macros";
 import { Box, BOX_Y, CAPTION_NAME, captionTop, MEAL_BOX, Plate } from "./Meal";
 
 // #4 Budget, as savings:
-// 1. the plate blurs out; the macro arcs close their gaps into one green circle;
+// 1. the plate blurs out; the macro arcs slide together into one green dot, which races
+//    round the circumference twice and on its third lap traces the full circle;
 // 2. the ring tumbles in 3D like Face ID's loading state; meanwhile everything else
 //    (the box, the macros card) leaves, so only the ring is left in the middle;
 // 3. it settles flat and a check draws inside ("Fits your budget");
@@ -14,23 +15,26 @@ import { Box, BOX_Y, CAPTION_NAME, captionTop, MEAL_BOX, Plate } from "./Meal";
 // 5. the coin shrinks and rises; an orange piggy bank silhouette pops in below;
 // 6. the coin turns edge-on and drops into the slot; the piggy squashes and wobbles.
 
-export const SAVINGS_FRAMES = 340;
+export const SAVINGS_FRAMES = 418;
 
 const CX = 540;
 const GREEN = COLORS.primary;
 const PIG_COLOR = COLORS.accent;
 const BG = COLORS.background;
 
-const ASSEMBLE_AT = 4;
-const SPIN_AT = 26;
-const EXIT_AT = 34; // box and card leave while the ring spins
-const SETTLE_AT = 110;
+const ASSEMBLE_AT = 4; // arcs collapse into a dot
+const ORBIT_AT = 24; // the dot starts going round
+const LAPS = 3; // two laps, then a third that traces the circle
+const FULL_AT = ORBIT_AT + 84; // circle closed
+const EXIT_AT = 30; // box and card leave while the dot goes round
+const SPIN_AT = FULL_AT + 6;
+const SETTLE_AT = SPIN_AT + 76;
 const CHECK_AT = SETTLE_AT + 2;
-const FLIP_AT = 150;
+const FLIP_AT = SETTLE_AT + 40;
 const FLIP_FRAMES = 30;
 const RISE_AT = FLIP_AT + FLIP_FRAMES + 4;
 const PIG_AT = RISE_AT + 8;
-const EDGE_AT = 236;
+const EDGE_AT = PIG_AT + 44;
 const DROP_AT = EDGE_AT + 10;
 const DROP_FRAMES = 16;
 const HIT_AT = DROP_AT + DROP_FRAMES;
@@ -79,9 +83,16 @@ export const Savings = () => {
   const sp = (at: number, config: { stiffness: number; damping: number; mass?: number }) =>
     spring({ frame: frame - at, fps, config: { mass: 1, ...config } });
 
-  // 1. Assemble.
+  // 1. Collapse to a dot, orbit, trace.
   const plateOut = interpolate(frame, [0, 14], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
-  const assemble = Math.min(1, sp(ASSEMBLE_AT, { stiffness: 120, damping: 16 }));
+  const assemble = Math.min(1, sp(ASSEMBLE_AT, { stiffness: 130, damping: 18 }));
+  const orbitEase = Easing.inOut(Easing.cubic);
+  const laps = interpolate(frame, [ORBIT_AT, FULL_AT], [0, LAPS], { ...clamp, easing: orbitEase });
+  const lapSpeed = interpolate(frame + 1, [ORBIT_AT, FULL_AT], [0, LAPS], { ...clamp, easing: orbitEase }) - laps; // laps per frame
+  const dotDeg = laps * 360;
+  const tail = Math.min(80, lapSpeed * 360 * 3.2); // motion trail, longer when faster
+  const traced = Math.max(0, dotDeg - (LAPS - 1) * 360); // the last lap draws the ring
+  const closePulse = frame >= FULL_AT ? 1 + 0.06 * Math.sin(Math.min(1, sp(FULL_AT, { stiffness: 170, damping: 12 })) * Math.PI) : 1;
 
   // 2. Tumble (decelerating to flat: ends on a multiple of π), while everything else leaves.
   const spinT = interpolate(frame, [SPIN_AT, SETTLE_AT], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
@@ -153,17 +164,32 @@ export const Savings = () => {
       {!coinSide && (
         <svg width="1080" height="1920" style={{ position: "absolute", inset: 0 }}>
           <g transform={`translate(${CX} ${BOX_Y}) scale(${flipX} 1) translate(${-CX} ${-BOX_Y})`}>
-            {frame < SPIN_AT ? (
-              SEGMENTS.map((s) => (
-                <path
-                  key={s.key}
-                  d={arc(s.from * 360 + 9 * (1 - assemble), s.to * 360 - 9 * (1 - assemble))}
-                  fill="none"
-                  stroke={interpolateColors(assemble, [0, 1], [s.color, GREEN])}
-                  strokeWidth={RING_W}
-                  strokeLinecap="round"
-                />
-              ))
+            {frame < ORBIT_AT ? (
+              // the arcs shrink along the circle and slide together at the top
+              SEGMENTS.map((s) => {
+                const mid = ((s.from + s.to) / 2) * 360;
+                const target = mid > 180 ? 360 : 0;
+                const d0 = interpolate(assemble, [0, 1], [s.from * 360 + 9, target]);
+                const d1 = interpolate(assemble, [0, 1], [s.to * 360 - 9, target]);
+                const color = interpolateColors(assemble, [0, 1], [s.color, GREEN]);
+                if (d1 - d0 < 1) {
+                  const [x, y] = point(d0);
+                  return <circle key={s.key} cx={x} cy={y} r={RING_W / 2} fill={color} />;
+                }
+                return <path key={s.key} d={arc(d0, d1)} fill="none" stroke={color} strokeWidth={RING_W} strokeLinecap="round" />;
+              })
+            ) : frame < FULL_AT ? (
+              // the dot racing round; on the last lap it traces the ring behind it
+              <g>
+                {traced > 1 && <path d={arc(0, traced)} fill="none" stroke={GREEN} strokeWidth={RING_W} strokeLinecap="round" />}
+                {tail > 2 && traced <= 1 && <path d={arc(dotDeg - tail, dotDeg)} fill="none" stroke={GREEN} strokeOpacity={0.3} strokeWidth={RING_W * 0.8} strokeLinecap="round" />}
+                {(() => {
+                  const [x, y] = point(dotDeg);
+                  return <circle cx={x} cy={y} r={(RING_W / 2) * 1.2} fill={GREEN} />;
+                })()}
+              </g>
+            ) : frame < SPIN_AT ? (
+              <circle cx={CX} cy={BOX_Y} r={RING_R * closePulse} fill="none" stroke={GREEN} strokeWidth={RING_W} />
             ) : (
               <g style={{ filter: `blur(${Math.min(2.5, speed * 2.2)}px)` }} transform={`translate(${CX} ${BOX_Y}) scale(${bump}) translate(${-CX} ${-BOX_Y})`}>
                 <ellipse cx={CX} cy={BOX_Y} rx={Math.max(3, RING_R * Math.abs(Math.cos(phi)))} ry={RING_R} transform={`rotate(${tilt} ${CX} ${BOX_Y})`} fill="none" stroke={GREEN} strokeWidth={RING_W} />
