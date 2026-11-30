@@ -6,7 +6,7 @@ import { PROMO_SCALE } from "../theme";
 // The last beat, straight from the AnoUlam end card: only the background goes dark.
 // The logo stays exactly where it was (same size, same push-in), white on black; the
 // green tile, the name and the store badges go; the Apple and Google Play logos, white,
-// line up in a column under it.
+// sit side by side in a row under it.
 
 export const BLACK_END_FRAMES = 180;
 
@@ -17,9 +17,10 @@ const TILE_C = { x: 540, y: HEAD_Y - 330 + 80 }; // where the logo tile's centre
 const LOGO_H = 104;
 const LOGO_W = (LOGO_H * 255) / 374; // logo_white.png is 255×374
 const LOGO = { left: TILE_C.x - LOGO_W / 2, top: TILE_C.y - LOGO_H / 2 };
-// The store logos, white, in a column under the logo (evenly spaced, centred on it).
+// The store logos, white, side by side in one row under the logo, centred on it.
 const STACK_GAP = 150;
 const STORE_ICON = 64;
+const STORE_GAP = 56; // between the two store logos
 // The black reaches past the section's edges so it fills the frame at PROMO_SCALE.
 const BLEED = { x: Math.ceil(((1 / PROMO_SCALE - 1) * 1080) / 2) + 2, y: Math.ceil(((1 / PROMO_SCALE - 1) * 1920) / 2) + 2 };
 
@@ -44,14 +45,15 @@ export const BlackEnd = () => {
       {/* the end card's layout, as it was: same push-in */}
       <div style={{ position: "absolute", inset: 0, transform: `scale(${PUSH})`, transformOrigin: "540px 1100px" }}>
         <Img src={logoWhite} style={{ position: "absolute", left: LOGO.left, top: LOGO.top, width: LOGO_W, height: LOGO_H }} />
-        {[0, 1].map((i) => {
-          const cy = TILE_C.y + STACK_GAP * (i + 1);
-          return (
-            <div key={i} style={{ position: "absolute", left: TILE_C.x - STORE_ICON / 2, top: cy - STORE_ICON / 2, width: STORE_ICON, height: STORE_ICON, display: "flex", alignItems: "center", justifyContent: "center"}}>
-              {i === 0 ? <Img src={appleLogo} style={{ height: STORE_ICON, filter: "invert(1)" }} /> : <PlayMark size={STORE_ICON - 4} />}
-            </div>
-          );
-        })}
+        {/* Apple and Google Play side by side in one row, where Play was, centred on the logo */}
+        <div style={{ position: "absolute", left: 0, right: 0, top: TILE_C.y + STACK_GAP * 2 - STORE_ICON / 2, height: STORE_ICON, display: "flex", justifyContent: "center", alignItems: "center", gap: STORE_GAP }}>
+          <div style={{ width: STORE_ICON, height: STORE_ICON, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Img src={appleLogo} style={{ height: STORE_ICON, filter: "invert(1)" }} />
+          </div>
+          <div style={{ width: STORE_ICON, height: STORE_ICON, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <PlayMark size={STORE_ICON - 4} />
+          </div>
+        </div>
       </div>
     </AbsoluteFill>
   );
