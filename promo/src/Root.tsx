@@ -1,6 +1,5 @@
 import { AbsoluteFill, Composition, Series } from "remotion";
 import { Beat1, CUT_AFTER_TAP, TAP_AT } from "./Beat1";
-import { DraftTag } from "./kit";
 import { Finale, FINALE_FRAMES } from "./scenes/Finale";
 import { Ingredients, INGREDIENTS_FRAMES } from "./scenes/Ingredients";
 import { Macros, MACROS_FRAMES } from "./scenes/Macros";
@@ -48,7 +47,6 @@ const Reel = () => (
         </Series.Sequence>
       ))}
     </Series>
-    <DraftTag />
   </AbsoluteFill>
 );
 

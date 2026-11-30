@@ -14,8 +14,7 @@ In a cloud session use `./render.sh Reel` (or any section id below): it points R
 pre-installed Chromium.
 
 **Before posting:** the meal numbers (`src/meal.ts`), the recipe (`src/recipe.ts`) and the prices in
-the notifications and Price Watch boards are samples. While `MEAL.isPlaceholder` is true every
-frame carries a "DRAFT · sample meal numbers" tag.
+the notifications and Price Watch boards are samples.
 
 ## The reel (1080×1920, 60 fps, ~62 s, no audio)
 

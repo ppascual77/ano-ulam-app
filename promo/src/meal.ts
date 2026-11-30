@@ -1,7 +1,6 @@
 // The meal shown on the beat 2 card. These must be the real catalog values for
 // Pork Adobo, so the ad matches what people then see in the app.
-// The values below are SAMPLES: while isPlaceholder is true, every frame of the
-// video carries a "DRAFT" tag so it can't be posted by accident.
+// The values below are SAMPLES (isPlaceholder): replace them with the catalog's before posting.
 export const MEAL = {
   isPlaceholder: true,
   name: "Pork Adobo",

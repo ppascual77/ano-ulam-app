@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { MEAL } from "./meal";
 import { COLORS, SPRINGS } from "./theme";
 
 export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -87,29 +86,6 @@ export function blobPath(cx: number, cy: number, r: number, k: number, amount: n
     d += `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
   }
   return d + "Z";
-}
-
-// Until the real catalog numbers are in src/meal.ts, every frame says so.
-export function DraftTag() {
-  if (!MEAL.isPlaceholder) return null;
-  return (
-    <div
-      style={{
-        position: "absolute",
-        right: 28,
-        bottom: 28,
-        padding: "8px 16px",
-        borderRadius: 999,
-        backgroundColor: "rgba(43,52,55,0.08)",
-        color: COLORS.inkSubtle,
-        fontSize: 22,
-        fontWeight: 600,
-        fontFamily: "Inter",
-      }}
-    >
-      DRAFT · sample meal numbers
-    </div>
-  );
 }
 
 // The previous scene's last frame, frozen, dissolving away on top of the new
