@@ -15,7 +15,7 @@ import { BOARD, DROPS, RollingPrice } from "./Notify";
 //    AnoUlam (logo tile, green letters, a little confetti);
 // 4. "Get it on" with the App Store and Google Play badges.
 
-export const FINALE_FRAMES = 660;
+export const FINALE_FRAMES = 640;
 
 const RISE_BG = "#B8431D"; // price-rise (tailwind.config.js)
 const TREND_DOWN = "#16A34A";
@@ -53,7 +53,8 @@ const RISE_ROLL = SWIPE1 + DRAG + 30;
 const HEAD_AT = SWIPE2 + DRAG + 2;
 const UP0 = HEAD_AT + 70; // first swipe up, from Price Watch
 // Each next screen arrives a little sooner than the last.
-const GAPS = [34, 32, 30, 28, 26, 25, 24, 23, 22, 22];
+// Accelerating: each screen stays a little less long, down to ~0.27 s (still readable).
+const GAPS = [40, 34, 29, 25, 22, 20, 18, 17, 16, 16];
 const SCREEN_AT = (() => {
   const at = [UP0 + 10];
   for (const g of GAPS) at.push(at[at.length - 1] + g);
@@ -150,6 +151,8 @@ function StoreBadge({ store }: { store: "apple" | "google" }) {
 // One screen, in Price Watch's format: an icon tile drawing its icon, the headline's letters
 // springing up, a line under it. It enters from below at `at` and leaves upward at `leaveAt`.
 function FeatureScreen({ title, sub, icon, color, at, leaveAt, logoTile = false, titleColor = COLORS.inkEmphasis }: { title: string; sub?: string; icon?: string[]; color: string; at: number; leaveAt?: number; logoTile?: boolean; titleColor?: string }) {
+  // The faster the pace, the tighter its own timings, so it finishes building in time.
+  const pace = leaveAt === undefined ? 1 : Math.min(1, (leaveAt + 6 - at) / 34);
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const sp = (a: number, config: { stiffness: number; damping: number }) => spring({ frame: frame - a, fps, config: { mass: 1, ...config } });
@@ -158,8 +161,8 @@ function FeatureScreen({ title, sub, icon, color, at, leaveAt, logoTile = false,
   const leave = leaveAt === undefined ? 0 : interpolate(frame, [leaveAt, leaveAt + 12], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
   if (leave >= 1) return null;
   const tile = sp(at + 2, { stiffness: 170, damping: 11 });
-  const draw = interpolate(frame, [at + 6, at + 24], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  const subIn = sp(at + 10, { stiffness: 150, damping: 15 });
+  const draw = interpolate(frame, [at + 4 * pace, at + 4 * pace + 18 * pace], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const subIn = sp(at + 8 * pace, { stiffness: 170, damping: 16 });
   const y = (1 - enter) * RISE_PX - leave * RISE_PX;
   const letters = title.split("");
   return (
@@ -177,7 +180,7 @@ function FeatureScreen({ title, sub, icon, color, at, leaveAt, logoTile = false,
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, top: HEAD_Y - 90, display: "flex", justifyContent: "center" }}>
         {letters.map((ch, i) => {
-          const s2 = sp(at + 3 + i * 1.5, { stiffness: 190, damping: 11 });
+          const s2 = sp(at + 2 + i * 1.5 * pace, { stiffness: 200, damping: 12 });
           return (
             <span key={i} style={{ display: "inline-block", fontSize: 132, fontWeight: 700, letterSpacing: -4, color: titleColor, whiteSpace: "pre", opacity: interpolate(s2, [0, 0.4], [0, 1], clamp), transform: `translateY(${(1 - s2) * 80}px) rotate(${(1 - Math.min(1, s2)) * 12}deg)` }}>
               {ch}
