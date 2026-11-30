@@ -24,11 +24,16 @@ const STORE_ICON = 64;
 // The black reaches past the section's edges so it fills the frame at PROMO_SCALE.
 const BLEED = { x: Math.ceil(((1 / PROMO_SCALE - 1) * 1080) / 2) + 2, y: Math.ceil(((1 / PROMO_SCALE - 1) * 1920) / 2) + 2 };
 
-// The Google Play triangle as one white shape.
+// The Google Play mark in one colour: its four facets in white with thin black seams, so
+// it reads as Google Play (a plain triangle reads as a generic play button).
 function PlayMark({ size }: { size: number }) {
+  const seam = { stroke: "#000", strokeWidth: 1.1, strokeLinejoin: "round" as const };
   return (
     <svg width={size} height={size} viewBox="0 0 24 24">
-      <path d="M3.6 1.8c.4-.2.9-.2 1.4.1l15.1 8.6c1.1.6 1.1 2.4 0 3L5 22.1c-.5.3-1 .3-1.4.1-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z" fill="#fff" />
+      <path d="M3.6 1.8 13.4 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z" fill="#fff" {...seam} />
+      <path d="M3.6 1.8c.4-.2.9-.2 1.4.1l11.7 6.7L13.4 12z" fill="#fff" {...seam} />
+      <path d="M13.4 12l3.3 3.4L5 22.1c-.5.3-1 .3-1.4.1z" fill="#fff" {...seam} />
+      <path d="M16.7 8.6l3.4 1.9c1.1.6 1.1 2.4 0 3l-3.4 1.9L13.4 12z" fill="#fff" {...seam} />
     </svg>
   );
 }
