@@ -15,7 +15,7 @@ import { Box, BOX_Y, captionTop, MEAL_BOX, Plate } from "./Meal";
 // 5. the coin shrinks and rises; an orange piggy bank silhouette pops in below;
 // 6. the coin turns edge-on and drops into the slot; the piggy squashes and wobbles.
 
-export const SAVINGS_FRAMES = 528;
+export const SAVINGS_FRAMES = 514;
 
 const CX = 540;
 const GREEN = COLORS.primary;
@@ -25,7 +25,7 @@ const BG = COLORS.background;
 const ASSEMBLE_AT = 4; // arcs collapse into a dot
 const ORBIT_AT = 24; // the dot starts going round
 const LAPS = 3; // two laps, then a third that traces the circle
-const FULL_AT = ORBIT_AT + 150; // circle closed: a slow, calm orbit
+const FULL_AT = ORBIT_AT + 136; // circle closed: a calm orbit (150 frames sped up 10%)
 const EXIT_AT = 30; // box and card leave while the dot goes round
 const SPIN_AT = FULL_AT + 6;
 const SETTLE_AT = SPIN_AT + 120; // a slow, calm tumble
