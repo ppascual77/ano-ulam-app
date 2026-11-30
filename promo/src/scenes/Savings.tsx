@@ -15,7 +15,7 @@ import { Box, BOX_Y, captionTop, MEAL_BOX, Plate } from "./Meal";
 // 5. the coin shrinks and rises; an orange piggy bank silhouette pops in below;
 // 6. the coin turns edge-on and drops into the slot; the piggy squashes and wobbles.
 
-export const SAVINGS_FRAMES = 484;
+export const SAVINGS_FRAMES = 528;
 
 const CX = 540;
 const GREEN = COLORS.primary;
@@ -28,7 +28,7 @@ const LAPS = 3; // two laps, then a third that traces the circle
 const FULL_AT = ORBIT_AT + 150; // circle closed: a slow, calm orbit
 const EXIT_AT = 30; // box and card leave while the dot goes round
 const SPIN_AT = FULL_AT + 6;
-const SETTLE_AT = SPIN_AT + 76;
+const SETTLE_AT = SPIN_AT + 120; // a slow, calm tumble
 const CHECK_AT = SETTLE_AT + 2;
 const FLIP_AT = SETTLE_AT + 40;
 const FLIP_FRAMES = 30;
@@ -95,11 +95,13 @@ export const Savings = () => {
   const closePulse = frame >= FULL_AT ? 1 + 0.06 * Math.sin(Math.min(1, sp(FULL_AT, { stiffness: 170, damping: 12 })) * Math.PI) : 1;
 
   // 2. Tumble (decelerating to flat: ends on a multiple of π), while everything else leaves.
-  const spinT = interpolate(frame, [SPIN_AT, SETTLE_AT], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  const phi = spinT * Math.PI * 6;
-  const tilt = interpolate(spinT, [0, 0.15, 1], [0, 38, 0]);
-  const speed = Math.abs(interpolate(frame + 1, [SPIN_AT, SETTLE_AT], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }) - spinT) * Math.PI * 6;
-  const ring2 = interpolate(frame, [SPIN_AT, SPIN_AT + 10, SETTLE_AT - 26, SETTLE_AT], [0, 0.6, 0.6, 0], clamp);
+  const spinEase = Easing.inOut(Easing.sin);
+  const TURNS = 4; // in half-turns: two full turns (ends on a multiple of π, so it lies flat)
+  const spinT = interpolate(frame, [SPIN_AT, SETTLE_AT], [0, 1], { ...clamp, easing: spinEase });
+  const phi = spinT * Math.PI * TURNS;
+  const tilt = interpolate(spinT, [0, 0.2, 1], [0, 24, 0]);
+  const speed = Math.abs(interpolate(frame + 1, [SPIN_AT, SETTLE_AT], [0, 1], { ...clamp, easing: spinEase }) - spinT) * Math.PI * TURNS;
+  const ring2 = interpolate(frame, [SPIN_AT, SPIN_AT + 20, SETTLE_AT - 36, SETTLE_AT], [0, 0.35, 0.35, 0], clamp);
   const bump = frame >= SETTLE_AT ? 1 + 0.05 * Math.sin(Math.min(1, sp(SETTLE_AT, { stiffness: 170, damping: 12 })) * Math.PI) : 1;
   const exit = interpolate(frame, [EXIT_AT, EXIT_AT + 22], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
 
@@ -189,7 +191,7 @@ export const Savings = () => {
             ) : frame < SPIN_AT ? (
               <circle cx={CX} cy={BOX_Y} r={RING_R * closePulse} fill="none" stroke={GREEN} strokeWidth={RING_W} />
             ) : (
-              <g style={{ filter: `blur(${Math.min(2.5, speed * 2.2)}px)` }} transform={`translate(${CX} ${BOX_Y}) scale(${bump}) translate(${-CX} ${-BOX_Y})`}>
+              <g style={{ filter: `blur(${Math.min(1.2, speed * 1.4)}px)` }} transform={`translate(${CX} ${BOX_Y}) scale(${bump}) translate(${-CX} ${-BOX_Y})`}>
                 <ellipse cx={CX} cy={BOX_Y} rx={Math.max(3, RING_R * Math.abs(Math.cos(phi)))} ry={RING_R} transform={`rotate(${tilt} ${CX} ${BOX_Y})`} fill="none" stroke={GREEN} strokeWidth={RING_W} />
                 <ellipse
                   cx={CX}
