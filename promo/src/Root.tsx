@@ -16,7 +16,7 @@ import { Sources, SOURCES_FRAMES } from "./scenes/Sources";
 import { Verified, VERIFIED_FRAMES } from "./scenes/Verified";
 import { SaveMeal, SAVE_FRAMES } from "./scenes/SaveMeal";
 import { Ingredients, INGREDIENTS_FRAMES } from "./scenes/Ingredients";
-import { Cook, COOK_FRAMES } from "./scenes/Cook";
+import { Deck, DECK_FRAMES } from "./scenes/Deck";
 import { FPS, HEIGHT, WIDTH } from "./theme";
 
 // Every scene starts from the exact shape the one before it ends on, so the
@@ -57,13 +57,13 @@ const MealMacros = () => (
   </Series>
 );
 
-const IngredientsCook = () => (
+const IngredientsDeck = () => (
   <Series>
     <Series.Sequence durationInFrames={INGREDIENTS_FRAMES}>
       <Ingredients />
     </Series.Sequence>
-    <Series.Sequence durationInFrames={COOK_FRAMES}>
-      <Cook />
+    <Series.Sequence durationInFrames={DECK_FRAMES}>
+      <Deck />
     </Series.Sequence>
   </Series>
 );
@@ -81,8 +81,8 @@ export const Root = () => (
     <Composition id="Verified" component={Verified} durationInFrames={VERIFIED_FRAMES} {...video} />
     <Composition id="SaveMeal" component={SaveMeal} durationInFrames={SAVE_FRAMES} {...video} />
     <Composition id="Ingredients" component={Ingredients} durationInFrames={INGREDIENTS_FRAMES} {...video} />
-    <Composition id="Cook" component={Cook} durationInFrames={COOK_FRAMES} {...video} />
-    <Composition id="IngredientsCook" component={IngredientsCook} durationInFrames={INGREDIENTS_FRAMES + COOK_FRAMES} {...video} />
+    <Composition id="Deck" component={Deck} durationInFrames={DECK_FRAMES} {...video} />
+    <Composition id="IngredientsDeck" component={IngredientsDeck} durationInFrames={INGREDIENTS_FRAMES + DECK_FRAMES} {...video} />
     {SCENES.map(({ id, component, frames }) => (
       <Composition key={id} id={id} component={component} durationInFrames={id === "Beat1" ? Math.round(4 * FPS) : frames} {...video} />
     ))}
