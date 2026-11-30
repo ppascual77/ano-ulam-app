@@ -5,8 +5,8 @@ import { clamp } from "../kit";
 import { COLORS, PROMO_SCALE } from "../theme";
 
 // The last beat, straight from the AnoUlam end card: only the background goes dark.
-// The logo and name stay exactly where they were (same size, same push-in); the green
-// tile and the store badges go, the logo and name turn white, and the app's own doodle
+// The logo stays exactly where it was (same size, same push-in); the green tile, the
+// name and the store badges go, and the app's own doodle
 // confetti (frontend/components/ui/Confetti.tsx + doodles.tsx) bursts from the dot of the
 // logo's question mark.
 
@@ -95,7 +95,6 @@ export const BlackEnd = () => {
       {/* the end card's layout, as it was: same push-in */}
       <div style={{ position: "absolute", inset: 0, transform: `scale(${PUSH})`, transformOrigin: "540px 1100px", fontFamily: "Inter" }}>
         <Img src={logoWhite} style={{ position: "absolute", left: LOGO.left, top: LOGO.top, width: LOGO_W, height: LOGO_H }} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: HEAD_Y - 90, display: "flex", justifyContent: "center", fontSize: 132, fontWeight: 700, letterSpacing: -4, color: COLORS.white }}>AnoUlam</div>
 
         {/* the app's doodle confetti, from the logo's dot */}
         {frame >= BURST_AT &&
