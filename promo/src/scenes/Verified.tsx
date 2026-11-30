@@ -10,7 +10,7 @@ import { PIG, PiggySilhouette } from "./Savings";
 // drawing it, while the outline slowly turns on its own. When it closes, the badge fills
 // and its check draws.
 
-export const VERIFIED_FRAMES = 290;
+export const VERIFIED_FRAMES = 355;
 
 const BLUE = COLORS.verified;
 const ORANGE = COLORS.accent;
@@ -27,7 +27,7 @@ const PULL_AT = 24; // pulled up to the badge's centre, fading orange -> blue
 const FADE_FRAMES = 26;
 const DOT_AT = PULL_AT + 28; // then shrinks straight into the dot
 const TRACE_AT = DOT_AT + 18;
-const TRACE_FRAMES = 130;
+const TRACE_FRAMES = 195; // slow, leaving room for the narration
 const FILL_AT = TRACE_AT + TRACE_FRAMES;
 const CHECK_AT = FILL_AT + 14;
 
