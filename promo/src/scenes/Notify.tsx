@@ -32,11 +32,14 @@ const BOARD = { w: 960, h: 600, top: 650 };
 const ROLL_AT = 378;
 
 // SAMPLE meal names and prices (the wording follows the app's real pushes).
+// Best buys arrives first, so the others push it down to the lowest slot, nearest the middle.
 const NOTES = [
-  { title: "5 new meals this week 🍲", body: "Sinigang, Tinola, Pinakbet and more. See what to cook." },
-  { title: "Your recipe is live! 🎉", body: "Kare-Kare is now on AnoUlam for everyone to cook." },
   { title: "This week's best buys 🛒", body: "Kamatis ₱20/kg less · Galunggong ₱20/kg less · Sibuyas ₱15/kg less than last week at NCR markets." },
+  { title: "Your recipe is live! 🎉", body: "Kare-Kare is now on AnoUlam for everyone to cook." },
+  { title: "5 new meals this week 🍲", body: "Sinigang, Tinola, Pinakbet and more. See what to cook." },
 ];
+const PRICE = 0; // the best-buys notification: the one that gets tapped
+const PRICE_SLOT = NOTES.length - 1; // where it ends up
 const DROPS = [
   { name: "Kamatis", from: 80, to: 60 },
   { name: "Galunggong", from: 220, to: 200 },
@@ -184,7 +187,7 @@ export const Notify = () => {
       {/* notifications */}
       {NOTES.map((n, k) => {
         if (frame < BORN[k]) return null;
-        const isLast = k === NOTES.length - 1;
+        const isPrice = k === PRICE;
         // Slot: newest on top; older ones move down as each new one arrives.
         let slot = 0;
         for (let j = k + 1; j < NOTES.length; j++) slot += Math.min(1, sp(BORN[j] - 6, { stiffness: 130, damping: 17 }));
@@ -201,19 +204,19 @@ export const Notify = () => {
         const contentIn = interpolate(expand, [0.5, 1], [0, 1], clamp);
         let contentOpacity = contentIn;
         if (frame >= OPEN_AT - 2) {
-          if (isLast) {
+          if (isPrice) {
             w = interpolate(open, [0, 1], [NOTE.w, BOARD.w]);
             h = interpolate(open, [0, 1], [NOTE.h, BOARD.h]);
-            top = interpolate(open, [0, 1], [slotTop(0), BOARD.top]);
+            top = interpolate(open, [0, 1], [slotTop(PRICE_SLOT), BOARD.top]);
             radius = interpolate(open, [0, 1], [NOTE.radius, 48], clamp);
             bg = interpolateColors(frame, [OPEN_AT, OPEN_AT + 18], [BLACK, COLORS.brandGreenDark]);
             contentOpacity = 1 - interpolate(frame, [OPEN_AT, OPEN_AT + 8], [0, 1], clamp);
           } else {
             opacity *= 1 - othersOut;
-            dy = othersOut * 160;
+            dy = -othersOut * 160; // the others are above it: they slide up and away
           }
         }
-        if (isLast && frame >= TAP_AT) scale *= 1 - press * 0.04;
+        if (isPrice && frame >= TAP_AT) scale *= 1 - press * 0.04;
         return (
           <div
             key={n.title}
@@ -229,7 +232,7 @@ export const Notify = () => {
               transform: `scale(${scale})`,
               boxShadow: "0 24px 50px rgba(0,0,0,0.22)",
               overflow: "hidden",
-              zIndex: 10 + k,
+              zIndex: isPrice && frame >= OPEN_AT - 2 ? 40 : 10 + k,
             }}
           >
             {contentOpacity > 0 && (
@@ -238,7 +241,7 @@ export const Notify = () => {
               </div>
             )}
             {/* the board, inside the opened card */}
-            {isLast && frame >= OPEN_AT + 12 && (
+            {isPrice && frame >= OPEN_AT + 12 && (
               <div style={{ position: "absolute", left: 0, top: 0, width: BOARD.w, height: BOARD.h, padding: "36px 44px 14px", boxSizing: "border-box", opacity: interpolate(boardIn, [0, 0.5], [0, 1], clamp) }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, fontWeight: 700, letterSpacing: 4, color: "rgba(255,255,255,0.5)" }}>
                   <span>DROPPED · NCR TODAY</span>
@@ -281,13 +284,13 @@ export const Notify = () => {
         );
       })}
 
-      {/* fingertip on the best-buys notification */}
+      {/* fingertip on the best-buys notification (now the lowest one) */}
       {frame >= FINGER_AT && fingerOut < 1 && (
         <div
           style={{
             position: "absolute",
             left: 540 + 120 - 46,
-            top: slotTop(0) + NOTE.h / 2 - 46 + (1 - finger) * 40,
+            top: slotTop(PRICE_SLOT) + NOTE.h / 2 - 46 + (1 - finger) * 40,
             width: 92,
             height: 92,
             borderRadius: 46,

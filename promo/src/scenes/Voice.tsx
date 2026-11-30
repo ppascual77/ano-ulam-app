@@ -88,7 +88,11 @@ const THUMPS = (() => {
   }
   return keys;
 })();
-export const voiceAt = (t: number) => {
+// The app's thumps, softened for the video (about a third as big): it breathes with the
+// voice rather than pumping.
+const THUMP_SOFTEN = 0.33;
+export const voiceAt = (t: number) => 1 + (rawVoiceAt(t) - 1) * THUMP_SOFTEN;
+const rawVoiceAt = (t: number) => {
   if (t <= 0) return 1;
   for (let i = 1; i < THUMPS.length; i++) {
     const a = THUMPS[i - 1];
