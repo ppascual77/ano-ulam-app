@@ -36,6 +36,7 @@ import { useIntroOnce } from "@/frontend/core/preferences/store/useSeenIntrosSto
 import { DateSelector, GroceryCard, HeroCarousel, PlanFocusRow, dateRange, RegenerateDayButton, SummaryRow, useMeasuredWidth, type PlanFocus } from "../components/PlanParts";
 import { SwapMealSheet } from "../components/PlannerSheets";
 import { ProFeatureSheet, type ProFeatureKey } from "@/frontend/core/pro/components/ProFeatureSheet";
+import { track } from "@/frontend/core/analytics/analytics";
 
 // Meal Planner: setup (budget, people, optional macro goal) -> a short
 // timed "Planning your week" checklist -> a 5-day plan from today, from the
@@ -174,6 +175,7 @@ export default function MealPlannerScreen() {
     selectDay(0);
     store.setStage("generating");
     if (next) void persist(next);
+    track("plan_built", { days: planLength, servings: store.servings, goal: !!targets, regenerate: seed !== 0, found: !!next });
   };
 
   // The meal's rice in this plan rides along to its details ("Served with

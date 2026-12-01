@@ -9,6 +9,7 @@ import { useIsPro, useProStore } from "@/frontend/core/pro/store/useProStore";
 import { SAVED_MEALS_LIMIT, savedKeyOf, savedMealsLimit, type SavedMeal } from "../types";
 import { announceRemoved, announceSaveError, announceSaved } from "../store/useSaveFeedbackStore";
 import { useLoginGateStore } from "@/frontend/features/auth/store/useLoginGateStore";
+import { track } from "@/frontend/core/analytics/analytics";
 
 // Only free accounts ever hit it in practice (Pro's cap is a technical one).
 export const SAVED_LIMIT_MESSAGE = `You've reached the free limit of ${SAVED_MEALS_LIMIT} saved meals. Remove one, or go Pro for unlimited.`;
@@ -90,6 +91,7 @@ export function useSavedMealActions() {
       const entry = await saveMeal(meal, servings);
       write(read().map((e) => (e.meal_catalog_id === key ? entry : e)));
       bumpSaveCount(meal, 1);
+      if (!quiet) track("meal_saved", {});
       return null;
     } catch (error) {
       write(read().filter((e) => e.meal_catalog_id !== key));

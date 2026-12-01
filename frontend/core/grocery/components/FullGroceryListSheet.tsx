@@ -24,6 +24,7 @@ import { GROCERY_SECTIONS, GROCERY_SECTION_LABELS, type GrocerySectionKey } from
 import { GroceryRow, formatPeso } from "./GroceryRow";
 import { coveringName, groupGroceryItems } from "../utils/groupGroceryItems";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
+import { track } from "@/frontend/core/analytics/analytics";
 
 const EASE = Easing.out(Easing.cubic);
 // A row arriving (a meal saved, an item moved to "To buy", an item
@@ -342,6 +343,7 @@ export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initial
       return;
     }
     tick(item);
+    track("grocery_item_ticked", {});
     setSettling((prev) => new Set(prev).add(item.id));
     timers.current.push(
       setTimeout(() => {

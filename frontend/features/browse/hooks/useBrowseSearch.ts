@@ -6,6 +6,7 @@ import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { FREE_DAILY_SEARCHES, GUEST_DAILY_SEARCHES, dailyLimitFor } from "@/frontend/core/pro/proContent";
 import { useDailyLimit } from "@/frontend/core/pro/dailyLimits";
 import { EMPTY_FILTERS, hasQueryFilters, type MealFilters } from "../utils/filters";
+import { track } from "@/frontend/core/analytics/analytics";
 
 const DEBOUNCE_MS = 400;
 
@@ -112,6 +113,11 @@ export function useBrowseSearch({ isGuest, isPro }: { isGuest: boolean; isPro: b
       if (id !== requestId.current) return;
       setLimitReached(false);
       setResults(next);
+      track("search", {
+        has_query: trimmed !== "",
+        filter_count: [applied.proteinTypes, applied.dietaryTags, applied.tags, applied.restaurants].reduce((n, list) => n + (list?.length ?? 0), 0) + (applied.priceRange ? 1 : 0),
+        result_count: next.length,
+      });
       setLoading(false);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);

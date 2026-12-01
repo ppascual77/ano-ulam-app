@@ -42,6 +42,7 @@ import { StepsStep } from "../components/StepsStep";
 import { ReviewStep } from "../components/ReviewStep";
 import { RecipePreviewSheet } from "../components/RecipePreviewSheet";
 import { RecipeCostSummary } from "../components/RecipeCostSummary";
+import { track } from "@/frontend/core/analytics/analytics";
 
 const STEPS = ["Details", "Ingredients", "Steps", "Review"];
 const LAST = STEPS.length - 1;
@@ -171,6 +172,11 @@ export default function AddRecipeScreen() {
       return submitRecipe(toSubmission(draft, cover), posterId, p);
     },
     onSuccess: () => {
+      track("recipe_submitted", {
+        ingredient_count: draft.ingredients.length,
+        step_count: draft.steps.filter((s) => s.trim() !== "").length,
+        has_photo: !!draft.coverPhotoUri,
+      });
       progress.current = {};
       clear();
       queryClient.invalidateQueries({ queryKey: ["admin", "recipes"] });
