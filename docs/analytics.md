@@ -4,7 +4,8 @@ What to measure once real users are on the app, and the events that needs. Start
 
 **PostHog is in the app** (added 2026-11-14, `posthog-react-native` 4.85.1, the same tool as the
 web app): `frontend/core/analytics/analytics.ts` logs exactly the events below, nothing
-automatic (no screen views, autocaptured taps or GeoIP), plus session replay (added 2026-11-20,
+automatic (no screen views, autocaptured taps or GeoIP); the Pro funnel events and, since
+2026-12-02, the core usage events, plus session replay (added 2026-11-20,
 see below). It's off until
 `EXPO_PUBLIC_POSTHOG_KEY` is set (`.env` and EAS), and off in development unless
 `EXPO_PUBLIC_POSTHOG_IN_DEV=1`. `EXPO_PUBLIC_POSTHOG_HOST` defaults to the US cloud
@@ -61,6 +62,21 @@ matters), and, if built, whether a blurred preview of the locked meals lifts tap
 | `push_permission` | Notification permission changes (quiet at sign-in, banners via "Notify me" or Settings, refused) | `state` (quiet, granted, denied), `source` (sign_in, recipe_submitted, settings) |
 | `push_opened` | A push is tapped | `type` (recipe_approved, price_drop, weekly_best_buys, new_meals) |
 | `pro_mismatch` | An alarm, not a metric: RevenueCat says subscribed, but 10+ minutes after the purchase or renewal the database's `users.pro_until` isn't running (once per account per launch, `useProStore`) | `plan`, `status`, `minutes_since_purchase`, `db` (none: never written, ended: not renewed) |
+
+### Core usage (added 2026-12-02, IMP-17)
+
+What people actually do in the app, so retention and the Pro questions above can be read against
+real use. Counts and on/off only: no meal names, search text, recipe text or post text.
+
+| Event | When | Properties |
+| --- | --- | --- |
+| `search` | A Browse search returns (400 ms after typing or a filter change stops, counted like the daily limit) | `has_query`, `filter_count`, `result_count` |
+| `meal_saved` | A meal is saved (not an Undo putting one back) | (the common ones below) |
+| `plan_built` | The planner builds a plan (Generate or Regenerate) | `days`, `servings`, `goal` (aimed at a nutrition goal), `regenerate`, `found` (false: no plan fit the budget) |
+| `recipe_submitted` | Add a Recipe is submitted for review | `ingredient_count`, `step_count`, `has_photo` |
+| `cook_mode_started` | Cook mode opens | `narration` (speaker on as it opened), `has_audio` (the meal has narration) |
+| `grocery_item_ticked` | A grocery item is ticked as bought (it goes into the pantry) | (the common ones below) |
+| `food_post_created` | A new Food Post is shared (not an edit) | `has_photo` |
 
 **The `pro_mismatch` alarm** (added 2026-11-22). The database's limits (saved meals, daily
 searches, narration) read `users.pro_until`, which only the `revenuecat-webhook` edge function

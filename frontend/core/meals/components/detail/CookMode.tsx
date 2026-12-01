@@ -694,6 +694,10 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   useEffect(() => {
     if (limitOpen) track("limit_sheet_shown", { kind: "narration" });
   }, [limitOpen]);
+  // Once per open: whether the speaker setting was on as it opened.
+  useEffect(() => {
+    track("cook_mode_started", { narration: !!urls && narrateSetting, has_audio: !!urls });
+  }, []);
   const askAllowance = async () => {
     const ok = await daily.use(mealId ?? mealName);
     setAllowed(ok);

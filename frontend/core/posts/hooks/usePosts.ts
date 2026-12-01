@@ -20,6 +20,7 @@ import { proKeys } from "@/frontend/core/pro/queryKeys";
 import { blockUser } from "@/api/blocks";
 import { useProStore } from "@/frontend/core/pro/store/useProStore";
 import { refreshProRewards } from "@/frontend/core/pro/hooks/useRewardAtStake";
+import { track } from "@/frontend/core/analytics/analytics";
 
 type Pages = InfiniteData<FoodPost[], number>;
 
@@ -181,7 +182,10 @@ export function useSavePost() {
   const viewerId = session?.user.id ?? null;
   return async (input: PostInput, editing: FoodPost | null) => {
     if (editing) await updatePost(editing, input);
-    else await createPost(input);
+    else {
+      await createPost(input);
+      track("food_post_created", { has_photo: !!input.image_uri });
+    }
     await queryClient.resetQueries({ queryKey: postKeys.all(viewerId) });
     if (!editing && viewerId) void queryClient.invalidateQueries({ queryKey: postKeys.count(viewerId) });
     // A first photo post earns Pro days (granted by the database): pick up
