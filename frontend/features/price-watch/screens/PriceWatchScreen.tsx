@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { View, type ScrollViewInstance } from "react-native";
 // Gesture handler's ScrollView (and RefreshControl), not React Native's: the
@@ -21,6 +21,7 @@ import { BestValueMealsSection } from "@/frontend/core/meals/components/BestValu
 import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDetailSheet";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { usePriceItems } from "@/frontend/core/prices/hooks/usePriceItems";
+import { usePriceWatchTarget } from "@/frontend/core/prices/store/usePriceWatchTarget";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useIntroOnce } from "@/frontend/core/preferences/store/useSeenIntrosStore";
 import { pickFreshPicks, pickPriceRises, type PriceCategory, type PriceItem } from "@/frontend/core/prices/utils/prices";
@@ -76,7 +77,17 @@ export default function PriceWatchScreen() {
   const [pendingMeal, setPendingMeal] = useState<MealType | null>(null);
   const [meal, setMeal] = useState<MealType | null>(null);
 
+  // "Open in Price Watch" from an ingredient's price trend in Meal Details:
+  // open that commodity's detail once the list has it.
+  const targetId = usePriceWatchTarget((st) => st.commodityId);
+
   const all = items.data ?? [];
+  useEffect(() => {
+    if (!targetId || !items.data) return;
+    usePriceWatchTarget.getState().clear();
+    const target = items.data.find((i) => i.id === targetId);
+    if (target) setSelected(target);
+  }, [targetId, items.data]);
   const picks = useMemo(() => pickFreshPicks(all, FRESH_PICKS_COUNT), [all]);
   const rises = useMemo(() => pickPriceRises(all, BOARD_ROWS), [all]);
   // Latest DA publish date across all commodities, for the source chip.

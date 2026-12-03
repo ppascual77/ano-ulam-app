@@ -1,8 +1,8 @@
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { formatPeso, formatShortDate, trendOf, unitSuffix, type PriceItem } from "@/frontend/core/prices/utils/prices";
-import { PriceSparkline } from "./PriceSparkline";
-import { TREND_TEXT } from "./TrendIcon";
+import { PriceSparkline } from "@/frontend/core/prices/components/PriceSparkline";
+import { TREND_TEXT } from "@/frontend/core/prices/components/TrendIcon";
 
 const TREND_BG = { down: "bg-trend-down/10", up: "bg-trend-up/10", flat: "bg-trend-flat/15" } as const;
 
