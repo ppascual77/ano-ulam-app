@@ -76,7 +76,7 @@ type Events = {
   recipe_submitted: { ingredient_count: number; step_count: number; has_photo: boolean };
   cook_mode_started: { narration: boolean; has_audio: boolean };
   // A step timer started: by a tap, or by hands-free after the step was read.
-  cook_timer_started: { auto: boolean; seconds: number };
+  cook_timer_started: { seconds: number };
   grocery_item_ticked: Record<string, never>;
   food_post_created: { has_photo: boolean };
 };

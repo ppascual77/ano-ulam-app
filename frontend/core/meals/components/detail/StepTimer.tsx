@@ -583,16 +583,3 @@ export function TimerBanner({
     </Animated.View>
   );
 }
-
-/** Hands-free started a timer: a moment's note under the progress bar. */
-export function TimerToast({ message }: { message: string | null }) {
-  if (!message) return null;
-  return (
-    <Animated.View key={message} entering={FadeInDown.duration(220)} exiting={FadeOut.duration(200)} pointerEvents="none" className="absolute left-0 right-0 z-10 items-center" style={{ top: 0 }}>
-      <View className="flex-row items-center gap-1.5 rounded-full bg-primary px-3.5 py-2">
-        <Timer color={colors.white} size={14} strokeWidth={2.4} />
-        <Text className="font-inter-semibold text-small text-white">{message}</Text>
-      </View>
-    </Animated.View>
-  );
-}
