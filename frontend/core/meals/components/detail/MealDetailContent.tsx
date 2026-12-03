@@ -54,6 +54,7 @@ import {
   useBurstOnActivate,
 } from "@/frontend/components/ui";
 import { CookModeHost, type CookModeHandle } from "./CookMode";
+import { useCookResume } from "../../store/useCookResume";
 import { findStepTimes, splitByTimes } from "../../utils/stepTimers";
 import { MealShareCapture } from "./MealShareCard";
 import { canShareImages } from "../../nativeFeatures";
@@ -474,6 +475,20 @@ export function MealDetailContent({
   // Cook mode keeps its own open state (CookModeHost), so Start cooking
   // doesn't re-render this whole page before it can slide up.
   const cookMode = useRef<CookModeHandle>(null);
+  // A tapped timer notification for this meal opens cook mode on its step
+  // (useCookResume), once the steps are here to cook from.
+  const canCook = !preview && !!meal.procedure && meal.procedure.length > 0;
+  const cookKey = meal.id ?? meal.name;
+  const resumeStep = useCookResume((s) => (s.pending?.mealKey === cookKey ? s.pending.step : null));
+  useEffect(() => {
+    if (!canCook) return;
+    return useCookResume.getState().registerDetails(cookKey);
+  }, [canCook, cookKey]);
+  useEffect(() => {
+    if (!canCook || resumeStep == null) return;
+    useCookResume.getState().take();
+    cookMode.current?.open(Math.min(resumeStep, (meal.procedure?.length ?? 1) - 1));
+  }, [canCook, resumeStep]);
   const [sharing, setSharing] = useState(false);
   const canShare = canShareImages && !preview && !isAdmin && meal.status !== "pending" && meal.status !== "rejected" && meal.status !== "draft";
   // The photo's bookmark: the same save as the footer button, wherever it
