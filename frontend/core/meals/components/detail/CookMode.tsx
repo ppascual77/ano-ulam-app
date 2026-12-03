@@ -1015,8 +1015,10 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   //   last, the 5 second fill -> next step.
   // A timer counts as finished once it's up, stopped with "Yes, it's done",
   // or stopped with its ✕; remembered, since the banner's Done takes a
-  // finished timer away. "Not yet" holds that timer for a tap. Hands-free
-  // off: timers start only from a tap, and nothing moves on by itself.
+  // finished timer away. Its time's up banner left alone goes by itself as
+  // hands-free moves on; extra time instead makes the flow wait for it
+  // again. "Not yet" holds that timer for a tap. Hands-free off: timers
+  // start only from a tap, and nothing moves on by itself.
   const [handsFree, setHandsFree] = useState(true);
   const stepIds = (pages[index]?.times ?? []).map((_, i) => `${mealKey}#${index}#${i}`);
   const stepStates = useCookTimers(useShallow((s) => stepIds.map((id) => (s.timers[id] ? timerState(s.timers[id]) : null))));
@@ -1033,7 +1035,10 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
     });
     if (add.length) setFinishedIds((prev) => new Set([...prev, ...add]));
   }, [stepStates.join(","), index]);
-  const isFinished = (i: number) => finishedIds.has(stepIds[i]) || stepStates[i] === "done" || stepStates[i] === "early";
+  // Running or paused again (extra time from the banner) means not finished,
+  // whatever came before: hands-free waits for it once more.
+  const isFinished = (i: number) =>
+    stepStates[i] !== "running" && stepStates[i] !== "paused" && (finishedIds.has(stepIds[i]) || stepStates[i] === "done" || stepStates[i] === "early");
   /** The step's first timer not yet finished; -1 once they all are. */
   const pendingTimer = stepIds.findIndex((_, i) => !isFinished(i));
   const waitingOnTimer = pendingTimer !== -1;
@@ -1066,6 +1071,25 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
     }, TIMER_LEAD_IN_MS);
     return () => clearTimeout(timer);
   }, [handsFree, narration.finished, index, pendingTimer, pendingState, heldIds]);
+
+  // Hands-free, time's up on this step and nothing tapped: no extra time
+  // wanted, so the banner goes as hands-free moves on (the same moment as
+  // the next timer or the next step). Extra time makes it run again and
+  // cancels this.
+  const ringingHere = useCookTimers(
+    useShallow((s) =>
+      Object.values(s.timers)
+        .filter((t) => t.mealKey === mealKey && t.step === index && t.done && t.ringing)
+        .map((t) => t.id),
+    ),
+  );
+  useEffect(() => {
+    if (!handsFree || ringingHere.length === 0) return;
+    const timer = setTimeout(() => {
+      for (const id of ringingHere) timerStore.stop(id);
+    }, AUTO_NEXT_FILL_MS + AUTO_NEXT_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [handsFree, ringingHere.join(",")]);
 
   const toggleHandsFree = () => {
     void Haptics.selectionAsync();
