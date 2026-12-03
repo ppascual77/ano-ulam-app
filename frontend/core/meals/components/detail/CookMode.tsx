@@ -44,6 +44,7 @@ import { CookedCelebration } from "./CookedCelebration";
 import { timerState, useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
 import { useShallow } from "zustand/react/shallow";
 import { AwayTimers, StepTimers, TimerBanner } from "./StepTimer";
+import { useTimerVoice } from "../../hooks/useTimerVoice";
 
 const EASE = Easing.out(Easing.cubic);
 
@@ -762,6 +763,10 @@ export function CookModeHost({ ref, ...props }: Omit<CookModeProps, "onClose"> &
 // Step timers (free for everyone): finishing while cook mode is open but not
 // looking (in the background) counts as unseen past this; its alert rang.
 const TIMER_SEEN_GRACE_MS = 3000;
+// Hands-free, between a step's timers: the next one starts after this.
+const TIMER_LEAD_IN_MS = 5000;
+// "Time's up" is said once the chime's two notes have rung.
+const CHIME_THEN_VOICE_MS = 1200;
 
 export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, initialStep = 0, image, onClose }: CookModeProps) {
   // The screen stays on while cooking. Loaded lazily: expo-keep-awake throws
@@ -931,13 +936,18 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   const openedAt = useRef(Date.now());
   const timersStarted = useRef(0);
   const [celebrating, setCelebrating] = useState(false);
-  // Timers only ever start from a tap on the step's timer.
-  const startTimer = (spec: TimerSpec) => {
+  // A tap on the step's timer, or hands-free (`auto`, see below).
+  const startTimer = (spec: TimerSpec, auto = false) => {
     timersStarted.current += 1;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (!auto) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     timerStore.start(spec);
-    track("cook_timer_started", { seconds: spec.seconds });
+    track("cook_timer_started", { auto, seconds: spec.seconds });
   };
+  // Spoken cues (the speaker on): time's up, the doneness check, and
+  // hands-free starting timers. A ref for the twice-a-second check below.
+  const say = useTimerVoice(narration.on);
+  const sayRef = useRef(say);
+  sayRef.current = say;
   useEffect(() => {
     timerStore.setOpenMeal(mealKey);
     return () => timerStore.setOpenMeal(null);
@@ -964,10 +974,15 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
         timerStore.finish(t.id, silent);
         if (!silent) rang = true;
       }
-      if (checking && !rang) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (checking && !rang) {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        sayRef.current("check");
+      }
       if (!rang) return;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void chime.seekTo(0).then(() => chime.play()).catch(() => {});
+      // Over the chime's tail, not on top of its notes.
+      sayRef.current("timesUp", CHIME_THEN_VOICE_MS);
     };
     check();
     const timer = setInterval(check, 500);
@@ -992,27 +1007,66 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   // Hands-free: once a step's reading ends, Next step fills up over 5
   // seconds, holds a second, then moves on by itself. On every time cook
   // mode opens; switching it off lasts only until it's closed.
-  // A step with a time waits for its timer: no moving on until the timer
-  // the cook started is up (or stopped with "Yes, it's done"). Never
-  // started, it waits for a tap on Next step. Remembered per step, since
-  // the banner's Done takes a finished timer away.
-  const stepTimerStates = useCookTimers(
-    useShallow((s) =>
-      Object.values(s.timers)
-        .filter((t) => t.mealKey === mealKey && t.step === index)
-        .map(timerState),
-    ),
-  );
-  const [timerDoneSteps, setTimerDoneSteps] = useState<ReadonlySet<number>>(() => new Set());
-  const timerUpHere = stepTimerStates.some((s) => s === "done" || s === "early");
-  useEffect(() => {
-    if (timerUpHere && !timerDoneSteps.has(index)) setTimerDoneSteps((prev) => new Set(prev).add(index));
-  }, [timerUpHere, index]);
-  const waitingOnTimer =
-    (pages[index]?.times.length ?? 0) > 0 &&
-    (stepTimerStates.some((s) => s === "running" || s === "paused") || !(timerUpHere || timerDoneSteps.has(index)));
-
+  //
+  // A step with times runs its timers first, one after another:
+  //   read aloud -> timer 1 starts ("Starting your timer...") -> time's up
+  //   -> 5 seconds' lead-in on timer 2 ("Next timer starts in five
+  //   seconds", Start now / Not yet) -> timer 2 starts -> ... -> after the
+  //   last, the 5 second fill -> next step.
+  // A timer counts as finished once it's up, stopped with "Yes, it's done",
+  // or stopped with its ✕; remembered, since the banner's Done takes a
+  // finished timer away. "Not yet" holds that timer for a tap. Hands-free
+  // off: timers start only from a tap, and nothing moves on by itself.
   const [handsFree, setHandsFree] = useState(true);
+  const stepIds = (pages[index]?.times ?? []).map((_, i) => `${mealKey}#${index}#${i}`);
+  const stepStates = useCookTimers(useShallow((s) => stepIds.map((id) => (s.timers[id] ? timerState(s.timers[id]) : null))));
+  const [finishedIds, setFinishedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [heldIds, setHeldIds] = useState<ReadonlySet<string>>(() => new Set());
+  const seenIds = useRef(new Set<string>());
+  useEffect(() => {
+    const add: string[] = [];
+    stepIds.forEach((id, i) => {
+      const state = stepStates[i];
+      if (state) seenIds.current.add(id);
+      if (finishedIds.has(id)) return;
+      if (state === "done" || state === "early" || (state == null && seenIds.current.has(id))) add.push(id);
+    });
+    if (add.length) setFinishedIds((prev) => new Set([...prev, ...add]));
+  }, [stepStates.join(","), index]);
+  const isFinished = (i: number) => finishedIds.has(stepIds[i]) || stepStates[i] === "done" || stepStates[i] === "early";
+  /** The step's first timer not yet finished; -1 once they all are. */
+  const pendingTimer = stepIds.findIndex((_, i) => !isFinished(i));
+  const waitingOnTimer = pendingTimer !== -1;
+  const holdTimer = (id: string) => {
+    void Haptics.selectionAsync();
+    setHeldIds((prev) => new Set(prev).add(id));
+  };
+
+  const [leadIn, setLeadIn] = useState<{ id: string; i: number; startsAt: number } | null>(null);
+  const pendingState = pendingTimer === -1 ? null : stepStates[pendingTimer];
+  useEffect(() => {
+    const idle = !handsFree || !narration.finished || pendingTimer === -1 || pendingState != null || heldIds.has(stepIds[pendingTimer]);
+    if (idle) {
+      setLeadIn(null);
+      return;
+    }
+    const spec = specFor(index, pendingTimer);
+    // The step's first timer: straight away, the step was just read.
+    if (pendingTimer === 0) {
+      startTimer(spec, true);
+      say("start");
+      return;
+    }
+    // The ones after: a lead-in, so there's time for whatever comes between.
+    setLeadIn({ id: spec.id, i: pendingTimer, startsAt: Date.now() + TIMER_LEAD_IN_MS });
+    say("nextSoon");
+    const timer = setTimeout(() => {
+      startTimer(spec, true);
+      say("startNext");
+    }, TIMER_LEAD_IN_MS);
+    return () => clearTimeout(timer);
+  }, [handsFree, narration.finished, index, pendingTimer, pendingState, heldIds]);
+
   const toggleHandsFree = () => {
     void Haptics.selectionAsync();
     setHandsFree((v) => !v);
@@ -1236,7 +1290,8 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
                   <StepTimers
                     times={item.times}
                     specFor={(t) => specFor(i, t)}
-                    onStart={startTimer}
+                    onStart={(spec) => startTimer(spec)}
+                    leadIn={i === index && leadIn ? { index: leadIn.i, startsAt: leadIn.startsAt, onNotYet: () => holdTimer(leadIn.id) } : null}
                     reduceMotion={reduceMotion}
                   />
                 ) : undefined
