@@ -2,8 +2,9 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 import { listenForPushTaps } from "../push";
 import { track } from "@/frontend/core/analytics/analytics";
+import { useCookTimers } from "@/frontend/core/meals/store/useCookTimers";
 
-// Where a tapped push lands. Price pushes (the Pro daily drop alert, the
+// Where a tapped push lands. A cook timer's alert goes to its step. Price pushes (the Pro daily drop alert, the
 // Saturday best buys) open Price Watch; Sunday's new meals open Home; "Your
 // recipe is live" just opens the
 // app, where the reward celebration plays. Rendered once in the root layout,
@@ -13,7 +14,11 @@ export function PushTapRouter() {
     () =>
       listenForPushTaps((data) => {
         track("push_opened", { type: typeof data.type === "string" ? data.type : "unknown" });
-        if (data.type === "price_drop" || data.type === "weekly_best_buys") {
+        if (data.type === "cook_timer") {
+          // A step timer's "time's up": its cook mode, if it's still open,
+          // goes to that step (closed, the app just opens).
+          if (typeof data.mealKey === "string" && typeof data.step === "number") useCookTimers.getState().requestJump(data.mealKey, data.step);
+        } else if (data.type === "price_drop" || data.type === "weekly_best_buys") {
           // A beat, so a cold start's navigator is mounted first.
           setTimeout(() => router.navigate("/price-watch"), 300);
         } else if (data.type === "new_meals") {

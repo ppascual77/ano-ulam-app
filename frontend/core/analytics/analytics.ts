@@ -66,7 +66,7 @@ type Events = {
   trial_started: { plan: string; source: ProSource };
   purchase_completed: { plan: string; source: ProSource };
   app_opened: Record<string, never>;
-  push_permission: { state: "quiet" | "granted" | "denied"; source: "sign_in" | "recipe_submitted" | "settings" | "android_prompt" };
+  push_permission: { state: "quiet" | "granted" | "denied"; source: "sign_in" | "recipe_submitted" | "settings" | "android_prompt" | "cook_timer" };
   push_opened: { type: string };
   pro_mismatch: { plan: string; status: string; minutes_since_purchase: number; db: "none" | "ended" };
   // Core usage (IMP-17). Counts and on/off only: never what was typed or named.
@@ -75,6 +75,8 @@ type Events = {
   plan_built: { days: number; servings: number; goal: boolean; regenerate: boolean; found: boolean };
   recipe_submitted: { ingredient_count: number; step_count: number; has_photo: boolean };
   cook_mode_started: { narration: boolean; has_audio: boolean };
+  // A step timer started: by a tap, or by hands-free after the step was read.
+  cook_timer_started: { auto: boolean; seconds: number };
   grocery_item_ticked: Record<string, never>;
   food_post_created: { has_photo: boolean };
 };

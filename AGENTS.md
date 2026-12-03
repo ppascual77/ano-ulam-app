@@ -103,7 +103,9 @@ Supabase project config don't get tangled with UI code.
   (`.github/workflows/da-daily-prices.yml`, it fetches DA's PDFs because DA throttles Supabase's
   servers; each run also re-picks every DA-linked ingredient's price and recomputes the meals using them, with the same math as the app from `supabase/functions/_shared/pricing.ts`), and the Price Watch pushes are `pg_cron` jobs in the database (`cron.job`). Push
   notifications are sent from the database too (`pg_net` to Expo's push service, tokens in
-  `push_tokens`); the app only asks permission and saves the token (`frontend/core/notifications`).
+  `push_tokens`); the app only asks permission and saves the token (`frontend/core/notifications`). The one
+  notification the app schedules itself is a Cook Mode step timer's "time's up" (a local notification,
+  `useCookTimers`), kept quiet while its own Cook Mode is open in front, which rings it itself.
 
   | Web app (`ano-ulam-reference`)        | This repo                 | Runs where |
   | ------------------------------------- | ------------------------- | ---------- |

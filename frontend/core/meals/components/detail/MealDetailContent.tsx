@@ -54,6 +54,7 @@ import {
   useBurstOnActivate,
 } from "@/frontend/components/ui";
 import { CookModeHost, type CookModeHandle } from "./CookMode";
+import { findStepTimes, splitByTimes } from "../../utils/stepTimers";
 import { MealShareCapture } from "./MealShareCard";
 import { canShareImages } from "../../nativeFeatures";
 import { colors } from "@/frontend/constants/theme";
@@ -1035,8 +1036,26 @@ export function MealDetailContent({
                   {/* Read mid-cook, so large and high-contrast. Plain Text, not
                       AppText: a variant's own text-body would fight
                       text-body-lg over the font size. */}
+                  {/* A time in the step ("simmer for 5 minutes") is a link:
+                      it opens cook mode on this step, where its timer is. */}
                   <Text className={`flex-1 pt-1 font-inter-regular text-body-lg text-ink ${last ? "pb-3" : "pb-7"}`}>
-                    {step}
+                    {preview
+                      ? step
+                      : splitByTimes(step, findStepTimes(step)).map((part, k) =>
+                          part.time == null ? (
+                            part.text
+                          ) : (
+                            <Text
+                              key={k}
+                              onPress={() => cookMode.current?.open(i)}
+                              accessibilityRole="link"
+                              accessibilityHint="Opens cook mode on this step, with its timer"
+                              className="font-inter-semibold text-primary underline"
+                            >
+                              {part.text}
+                            </Text>
+                          ),
+                        )}
                   </Text>
                 </View>
               );
