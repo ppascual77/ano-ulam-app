@@ -1,5 +1,5 @@
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { FlatList, Pressable, ScrollView, View, useWindowDimensions, type FlatListInstance, type LayoutChangeEvent, type ViewInstance } from "react-native";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { AppState, FlatList, Pressable, ScrollView, View, useWindowDimensions, type FlatListInstance, type LayoutChangeEvent, type ViewInstance } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { StatusBar } from "expo-status-bar";
 import { canKeepAwake } from "../../nativeFeatures";
@@ -20,7 +20,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { ChevronLeft, ChevronRight, ChevronUp, Hand, Lock, RotateCcw, ShoppingBasket, Volume2, VolumeX, X } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, ChevronUp, Hand, Lock, RotateCcw, ShoppingBasket, Timer, Volume2, VolumeX, X } from "lucide-react-native";
 import { router } from "expo-router";
 import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
@@ -38,6 +38,10 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { capitalize } from "../../utils/dietary";
 import { cookIngredientGroups, findMentions, shortMealName, splitStep, type StepSegment } from "../../utils/cookStep";
 import type { IngredientType } from "../../mealTypes";
+import { findStepTimes, type StepTime } from "../../utils/stepTimers";
+import { useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
+import { useShallow } from "zustand/react/shallow";
+import { AwayTimers, StepTimers, TimerBanner, TimerToast } from "./StepTimer";
 
 const EASE = Easing.out(Easing.cubic);
 
@@ -59,32 +63,47 @@ function ProgressSegment({ filled }: { filled: boolean }) {
 // piece (so a highlight can be drawn and animated behind it); words that run
 // together ("garlic,") stay one unit so they wrap together, and the space
 // inside a multi-word ingredient ("soy sauce") keeps the highlight going.
-type Piece = { text: string; highlighted: boolean };
+// A time the step mentions ("around 1 minute") is underlined, dotted in
+// orange, with a small timer before it: the timer under the step is for it.
+type Piece = { text: string; highlighted: boolean; timed?: boolean; clock?: boolean };
+type Span = { start: number; end: number };
 
-function toUnits(segments: StepSegment[]): Piece[][] {
+function toUnits(segments: StepSegment[], times: Span[] = []): Piece[][] {
   const units: Piece[][] = [[]];
   const add = (piece: Piece) => {
     const unit = units[units.length - 1];
     const prev = unit[unit.length - 1];
-    if (prev && prev.highlighted === piece.highlighted) prev.text += piece.text;
+    if (prev && !piece.clock && prev.highlighted === piece.highlighted && !!prev.timed === !!piece.timed) prev.text += piece.text;
     else unit.push({ ...piece });
   };
+  const inTime = (at: number) => times.some((t) => at >= t.start && at < t.end);
+  let pos = 0;
   for (const segment of segments) {
     const parts = segment.text.split(/(\s+)/);
     parts.forEach((part, k) => {
       if (!part) return;
       if (/^\s+$/.test(part)) {
-        // Between two words of the same ingredient: the highlight continues.
-        if (segment.keys && k > 0 && k < parts.length - 1) add({ text: " ", highlighted: true });
-        else add({ text: " ", highlighted: false });
+        // Between two words of the same ingredient: the highlight continues
+        // (and inside a time, its underline).
+        const timed = inTime(pos) && inTime(pos + part.length);
+        if (segment.keys && k > 0 && k < parts.length - 1) add({ text: " ", highlighted: true, timed });
+        else add({ text: " ", highlighted: false, timed });
         units.push([]);
       } else {
-        add({ text: part, highlighted: !!segment.keys });
+        // A word cut where a time starts or ends ("minutes." -> "minutes", ".").
+        const cuts = [pos, ...times.flatMap((t) => [t.start, t.end]).filter((c) => c > pos && c < pos + part.length), pos + part.length].sort((a, b) => a - b);
+        for (let c = 0; c < cuts.length - 1; c++) {
+          const [a, b] = [cuts[c], cuts[c + 1]];
+          if (b > a) add({ text: part.slice(a - pos, b - pos), highlighted: !!segment.keys, timed: inTime(a), clock: times.some((t) => t.start === a) });
+        }
       }
+      pos += part.length;
     });
   }
   return units.filter((unit) => unit.length > 0);
 }
+
+const TIMED_TEXT = { textDecorationLine: "underline", textDecorationStyle: "dotted", textDecorationColor: colors.accent } as const;
 
 // Highlights sweep in from the right, all of a step's at once, on a smooth
 // ease-in-out bezier (no overshoot); with Reduce motion they fade in.
@@ -167,8 +186,14 @@ function StepText({
   from,
   total,
   period,
+  times,
+  iconSize,
 }: {
   segments: StepSegment[];
+  /** The times in this text, to underline. */
+  times: Span[];
+  /** The timer glyph before a time, about the text's cap height. */
+  iconSize: number;
   textClass: string;
   progress: SharedValue<number>;
   reduceMotion: boolean;
@@ -182,7 +207,7 @@ function StepText({
    *  `show` (hidden while the loader's dot is on its way to it). */
   period?: { ref: Ref<ViewInstance>; show: boolean; onGlyph: (glyph: PeriodGlyph) => void };
 }) {
-  const units = toUnits(segments);
+  const units = toUnits(segments, times);
   // The final "." comes off the last word; the dot is drawn after it.
   if (period && units.length > 0) {
     const lastUnit = units[units.length - 1];
@@ -198,18 +223,28 @@ function StepText({
         at += length;
         const word = (
           <ReadWord key={u} read={read} start={start} end={at / total}>
-            {unit.map((piece, p) =>
-              piece.highlighted ? (
+            {unit.map((piece, p) => {
+              const style = piece.timed ? TIMED_TEXT : undefined;
+              const text = piece.highlighted ? (
                 <View key={p}>
                   <Highlight progress={progress} reduceMotion={reduceMotion} />
-                  <Text className={`${textClass} text-ink-emphasis`}>{piece.text}</Text>
+                  <Text className={`${textClass} text-ink-emphasis`} style={style}>
+                    {piece.text}
+                  </Text>
                 </View>
               ) : (
-                <Text key={p} className={textClass}>
+                <Text key={p} className={textClass} style={style}>
                   {piece.text}
                 </Text>
-              ),
-            )}
+              );
+              if (!piece.clock) return text;
+              return [
+                <View key={`${p}c`} style={{ alignSelf: "center", marginRight: 3 }}>
+                  <Timer color={colors.accent} size={iconSize} strokeWidth={2.4} />
+                </View>,
+                text,
+              ];
+            })}
           </ReadWord>
         );
         if (!period || u !== units.length - 1) return word;
@@ -292,7 +327,40 @@ function FlyingDot({ from, to, landSize, onLanded }: { from: Point; to: Point | 
   );
 }
 
-type Page = { lead: StepSegment[]; detail: StepSegment[] | null };
+type Page = {
+  lead: StepSegment[];
+  detail: StepSegment[] | null;
+  /** The times in the lead and the detail (positions in each), and all of
+   *  them in order with what each is for ("Carrots"), for the timers. */
+  leadTimes: StepTime[];
+  detailTimes: StepTime[];
+  times: StepTime[];
+  labels: (string | null)[];
+};
+
+const joined = (segments: StepSegment[]) => segments.map((s) => s.text).join("");
+
+/** What a time is for: the ingredient the same sentence names, the last one
+ *  before the time ("Drop in the carrot slices for 1 minute" -> "Carrot"),
+ *  else the first after it. null when the sentence names none. */
+function timeLabels(segments: StepSegment[], times: StepTime[]): (string | null)[] {
+  const text = joined(segments);
+  let at = 0;
+  const named = segments.flatMap((s) => {
+    const span = { start: at, end: at + s.text.length, text: s.text.trim() };
+    at = span.end;
+    return s.keys ? [span] : [];
+  });
+  return times.map((t) => {
+    const before = text.slice(0, t.start);
+    const from = Math.max(...[...before.matchAll(/[.!?]\s/g)].map((m) => m.index! + m[0].length), 0);
+    const next = text.slice(t.end).search(/[.!?](\s|$)/);
+    const to = next < 0 ? text.length : t.end + next;
+    const inSentence = named.filter((n) => n.start >= from && n.end <= to);
+    const pick = inSentence.filter((n) => n.end <= t.start).pop() ?? inSentence.find((n) => n.start >= t.end);
+    return pick ? capitalize(pick.text) : null;
+  });
+}
 
 const segmentsLength = (segments: StepSegment[] | null) => (segments ?? []).reduce((n, s) => n + s.text.length, 0);
 
@@ -331,8 +399,11 @@ function StepPage({
   read,
   loading,
   orbSpace,
+  timers,
 }: {
   page: Page;
+  /** The step's timers, under its text once it's in. */
+  timers?: ReactNode;
   number: number;
   active: boolean;
   width: number;
@@ -432,6 +503,8 @@ function StepPage({
           <Animated.View key="text" entering={active ? FadeIn.duration(200) : undefined}>
             <StepText
               segments={page.lead}
+              times={page.leadTimes}
+              iconSize={20}
               textClass="font-inter-bold text-heading leading-8 text-ink-emphasis"
               progress={progress}
               reduceMotion={reduceMotion}
@@ -443,6 +516,8 @@ function StepPage({
             {page.detail && (
               <StepText
                 segments={page.detail}
+                times={page.detailTimes}
+                iconSize={16}
                 textClass="font-inter-regular text-subheading leading-7 text-ink"
                 progress={progress}
                 reduceMotion={reduceMotion}
@@ -451,6 +526,7 @@ function StepPage({
                 total={total}
               />
             )}
+            {timers}
           </Animated.View>
         )}
         {phase === "flight" && flight && (
@@ -483,6 +559,8 @@ type CookModeProps = {
   /** Unlock Pro from the narration limit sheet: cook mode closes first,
    *  then this opens the Pro page (meal details' own, see onLockedPro). */
   onOpenPro?: () => void;
+  /** Opens on this step (a time tapped in the meal's step list). */
+  initialStep?: number;
   onClose: () => void;
 };
 
@@ -621,14 +699,24 @@ function useStepNarration(urls: string[] | null, index: number, ready: boolean, 
   };
 }
 
-export type CookModeHandle = { open: () => void };
+export type CookModeHandle = { open: (step?: number) => void };
 
 /** Cook mode with its own open/closed state, opened through `ref.open()`:
  *  tapping Start cooking re-renders only this, not the whole meal page it
  *  sits in (that re-render held the slide-up back). */
 export function CookModeHost({ ref, ...props }: Omit<CookModeProps, "onClose"> & { ref: Ref<CookModeHandle> }) {
   const [open, setOpen] = useState(false);
-  useImperativeHandle(ref, () => ({ open: () => setOpen(true) }), []);
+  const [initialStep, setInitialStep] = useState(0);
+  useImperativeHandle(
+    ref,
+    () => ({
+      open: (step = 0) => {
+        setInitialStep(step);
+        setOpen(true);
+      },
+    }),
+    [],
+  );
   // A meal opened from an older snapshot (a saved meal from before
   // narration) has no audio: use the meal's current narration, but only if
   // it was made for these same steps.
@@ -649,10 +737,15 @@ export function CookModeHost({ ref, ...props }: Omit<CookModeProps, "onClose"> &
     };
   }, [needsLookup, props.mealId]);
   if (!open) return null;
-  return <CookMode {...props} stepAudio={props.stepAudio?.length ? props.stepAudio : liveAudio} onClose={() => setOpen(false)} />;
+  return <CookMode {...props} initialStep={initialStep} stepAudio={props.stepAudio?.length ? props.stepAudio : liveAudio} onClose={() => setOpen(false)} />;
 }
 
-export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, onClose }: CookModeProps) {
+// Step timers (free for everyone): finishing while cook mode is open but not
+// looking (in the background) counts as unseen past this; its alert rang.
+const TIMER_SEEN_GRACE_MS = 3000;
+const TIMER_TOAST_MS = 2000;
+
+export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, initialStep = 0, onClose }: CookModeProps) {
   // The screen stays on while cooking. Loaded lazily: expo-keep-awake throws
   // on import in a build without it (see nativeFeatures.ts).
   useEffect(() => {
@@ -664,7 +757,7 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(Math.max(0, Math.min(steps.length - 1, initialStep)));
   // Opens at once with skeleton bars; the steps' real text (an animated
   // view per word, for the read-along) is built once the slide-up is over,
   // so it never holds the slide back.
@@ -805,12 +898,98 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
     const pages = steps.map((step) => {
       const { lead, detail } = splitStep(step);
       const { parts, mentioned } = findMentions(detail ? [lead, detail] : [lead], terms, qtyByKey);
-      return { lead: parts[0], detail: parts[1] ?? null, mentioned };
+      const leadTimes = findStepTimes(joined(parts[0]));
+      const detailTimes = parts[1] ? findStepTimes(joined(parts[1])) : [];
+      const labels = [...timeLabels(parts[0], leadTimes), ...(parts[1] ? timeLabels(parts[1], detailTimes) : [])];
+      return { lead: parts[0], detail: parts[1] ?? null, mentioned, leadTimes, detailTimes, times: [...leadTimes, ...detailTimes], labels };
     });
     return { groups, pages };
   }, [steps, ingredients]);
   const itemCount = groups.reduce((n, g) => n + g.items.length, 0);
   const mentioned = pages[index]?.mentioned ?? new Set<string>();
+
+  // ---- Step timers ----
+  // Times in a step offer a timer (StepTimers, under the step's text).
+  // Timers live in a store and keep running after cook mode closes; while
+  // it's open it rings them itself (chime, success haptic, banner) and
+  // their lock-screen alerts stay quiet.
+  const mealKey = mealId ?? mealName;
+  const shortName = shortMealName(mealName);
+  const timerStore = useCookTimers(
+    useShallow((s) => ({ start: s.start, finish: s.finish, setOpenMeal: s.setOpenMeal, clearJump: s.clearJump })),
+  );
+  const specFor = (step: number, i: number): TimerSpec => {
+    const time = pages[step].times[i];
+    return {
+      id: `${mealKey}#${step}#${i}`,
+      mealKey,
+      mealName: shortName,
+      step,
+      label: pages[step].labels[i] ?? `Step ${step + 1}`,
+      short: time.short,
+      extra: time.extraSeconds,
+      seconds: time.seconds,
+    };
+  };
+  const startTimer = (spec: TimerSpec, auto: boolean) => {
+    if (!auto) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    timerStore.start(spec);
+    track("cook_timer_started", { auto, seconds: spec.seconds });
+  };
+  useEffect(() => {
+    timerStore.setOpenMeal(mealKey);
+    return () => timerStore.setOpenMeal(null);
+  }, [mealKey]);
+  // Time's up: checked twice a second. One that ended while nobody was
+  // looking (cook mode in the background) shows done without ringing again.
+  const chime = useAudioPlayer(require("@/assets/sounds/timer-chime.wav"));
+  useEffect(() => {
+    const check = () => {
+      if (AppState.currentState !== "active") return;
+      const now = Date.now();
+      let rang = false;
+      for (const t of Object.values(useCookTimers.getState().timers)) {
+        if (t.mealKey !== mealKey || t.endAt == null || t.endAt > now) continue;
+        const silent = now - t.endAt > TIMER_SEEN_GRACE_MS;
+        timerStore.finish(t.id, silent);
+        if (!silent) rang = true;
+      }
+      if (!rang) return;
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void chime.seekTo(0).then(() => chime.play()).catch(() => {});
+    };
+    check();
+    const timer = setInterval(check, 500);
+    return () => clearInterval(timer);
+  }, [mealKey]);
+  // The banner: the oldest timer still ringing.
+  const ringing = useCookTimers(
+    useShallow((s) =>
+      Object.values(s.timers)
+        .filter((t) => t.mealKey === mealKey && t.ringing)
+        .sort((a, b) => (a.doneAt ?? 0) - (b.doneAt ?? 0)),
+    ),
+  );
+  const bannerTimer: CookTimer | null = ringing[0] ?? null;
+  // Hands-free: once a step has been read, its first time's timer starts by
+  // itself (once per step per open), with a moment's note.
+  const autoStarted = useRef(new Set<number>());
+  const [timerToast, setTimerToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!narration.finished || !handsFree || autoStarted.current.has(index)) return;
+    const page = pages[index];
+    if (!page || page.times.length === 0) return;
+    autoStarted.current.add(index);
+    const spec = specFor(index, 0);
+    if (useCookTimers.getState().timers[spec.id]) return;
+    startTimer(spec, true);
+    setTimerToast(`${spec.short} timer started`);
+  }, [narration.finished, handsFree, index]);
+  useEffect(() => {
+    if (!timerToast) return;
+    const timer = setTimeout(() => setTimerToast(null), TIMER_TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [timerToast]);
 
   // A light tick each time the step changes (swipe or button).
   const first = useRef(true);
@@ -839,6 +1018,13 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
     list.current?.scrollToIndex({ index: target, animated: !reduceMotion });
     changeStep(target);
   };
+
+  const jump = useCookTimers((s) => s.jump);
+  useEffect(() => {
+    if (!jump) return;
+    timerStore.clearJump();
+    if (jump.mealKey === mealKey) goTo(jump.step);
+  }, [jump]);
 
   const openList = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -956,6 +1142,8 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
           <ProgressSegment key={i} filled={i <= index} />
         ))}
       </View>
+      {/* Timers running on other steps; the step on screen shows its own. */}
+      <AwayTimers mealKey={mealKey} step={index} onGo={goTo} reduceMotion={reduceMotion} />
 
       <View className="flex-1">
         <FlatList
@@ -969,6 +1157,7 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
           onMomentumScrollEnd={(e) => changeStep(Math.round(e.nativeEvent.contentOffset.x / width))}
           className="flex-1"
           extraData={`${index}:${narration.on}:${narration.loading}:${ready}:${checkingAllowance}`}
+          initialScrollIndex={index > 0 ? index : undefined}
           // Only the step on screen and its neighbours are built.
           initialNumToRender={1}
           maxToRenderPerBatch={1}
@@ -983,9 +1172,20 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
               read={i === index ? narration.read : narration.on ? unread : plain}
               loading={!ready || (i === index && (narration.loading || checkingAllowance))}
               orbSpace={narration.on}
+              timers={
+                item.times.length > 0 ? (
+                  <StepTimers
+                    times={item.times}
+                    specFor={(t) => specFor(i, t)}
+                    onStart={(spec) => startTimer(spec, false)}
+                    reduceMotion={reduceMotion}
+                  />
+                ) : undefined
+              }
             />
           )}
         />
+        <TimerToast message={timerToast} />
         {/* The voice, in the empty space under the step: a dot at rest that
             scribbles itself out while a step is read. Only there while the
             steps are read aloud (narration.on: the meal has narration, the
@@ -1079,6 +1279,8 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
           </Animated.View>
         </View>
       </View>
+
+      <TimerBanner timer={bannerTimer} currentStep={index} top={insets.top + 8} onGo={goTo} reduceMotion={reduceMotion} />
 
       {/* The full list in recipe order, nothing moved or filtered out.
           Lines the step's text names share its highlight; that says what

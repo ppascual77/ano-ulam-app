@@ -31,15 +31,21 @@ const Notifications: NotificationsModule | null = (() => {
   }
 })();
 
+// Notifications the app already shows itself while it's open (a cook timer
+// ringing in the cook mode it belongs to: it has its own banner and chime).
+// Set by the code that shows them (useCookTimers).
+let shownInApp: (data: Record<string, unknown>) => boolean = () => false;
+export function setShownInApp(test: (data: Record<string, unknown>) => boolean) {
+  shownInApp = test;
+}
+
 // Shown as a banner even while the app is open (the reward celebration plays
-// on the next foreground either way).
+// on the next foreground either way), unless the app is showing it itself.
 Notifications?.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+  handleNotification: async (notification) => {
+    const show = !shownInApp(notification.request.content.data ?? {});
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+  },
 });
 
 // Android: pushes need a notification channel, and on Android 13+ the
@@ -58,6 +64,27 @@ async function ensureAndroidChannel() {
     channelReady = true;
   } catch (err) {
     if (__DEV__) console.warn("[push] creating the Android channel failed:", err);
+  }
+}
+
+// Cook mode's timers ring on their own channel, at high importance so they
+// show over whatever is on screen (people can turn them down separately in
+// Android's settings without losing the other notifications).
+const TIMER_CHANNEL = "timers";
+let timerChannelReady = false;
+async function ensureTimerChannel() {
+  if (Platform.OS !== "android" || !Notifications || timerChannelReady) return;
+  try {
+    await Notifications.setNotificationChannelAsync(TIMER_CHANNEL, {
+      name: "Cooking timers",
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: "default",
+      vibrationPattern: [0, 250, 150, 250],
+      lightColor: "#E36B17",
+    });
+    timerChannelReady = true;
+  } catch (err) {
+    if (__DEV__) console.warn("[push] creating the timers channel failed:", err);
   }
 }
 
@@ -138,6 +165,49 @@ export async function syncPushToken() {
     if (permission === "quiet") track("push_permission", { state: "quiet", source: "sign_in" });
   }
   if (canReceivePush(permission)) await saveToken();
+}
+
+/** Before a cook timer is scheduled: banners and sound, asking once (iOS's
+ *  prompt, or Android 13+'s) when undecided or quiet. Local notifications
+ *  only: no token is saved. True when the timer can ring on the lock screen. */
+export async function allowTimerAlerts(): Promise<boolean> {
+  if (!Notifications) return false;
+  await ensureTimerChannel();
+  let permission = await getPushPermission();
+  if (permission === "undetermined" || permission === "quiet") {
+    permission = toPermission(await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } }));
+    if (permission === "granted" || permission === "denied") track("push_permission", { state: permission, source: "cook_timer" });
+  }
+  return permission === "granted";
+}
+
+/** A cook timer's "time's up", `seconds` from now. Returns its id (to
+ *  cancel it on pause or stop), or null when it couldn't be scheduled. */
+export async function scheduleTimerAlert(alert: {
+  title: string;
+  body: string;
+  seconds: number;
+  data: Record<string, unknown>;
+}): Promise<string | null> {
+  if (!Notifications) return null;
+  try {
+    await ensureTimerChannel();
+    return await Notifications.scheduleNotificationAsync({
+      content: { title: alert.title, body: alert.body, data: alert.data, sound: "default" },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: Math.max(1, Math.round(alert.seconds)),
+        channelId: TIMER_CHANNEL,
+      },
+    });
+  } catch (err) {
+    if (__DEV__) console.warn("[push] scheduling a timer failed:", err);
+    return null;
+  }
+}
+
+export function cancelTimerAlert(id: string) {
+  void Notifications?.cancelScheduledNotificationAsync(id).catch(() => {});
 }
 
 /** Before logging out: this phone stops getting the account's pushes. */
