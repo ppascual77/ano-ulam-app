@@ -41,9 +41,9 @@ import type { IngredientType } from "../../mealTypes";
 import { checkBefore, findDonenessCue, findStepTimes, type DonenessCue, type StepTime } from "../../utils/stepTimers";
 import type { ImageSource } from "expo-image";
 import { CookedCelebration } from "./CookedCelebration";
-import { useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
+import { timerState, useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
 import { useShallow } from "zustand/react/shallow";
-import { AwayTimers, StepTimers, TimerBanner, TimerToast } from "./StepTimer";
+import { AwayTimers, StepTimers, TimerBanner } from "./StepTimer";
 
 const EASE = Easing.out(Easing.cubic);
 
@@ -762,7 +762,6 @@ export function CookModeHost({ ref, ...props }: Omit<CookModeProps, "onClose"> &
 // Step timers (free for everyone): finishing while cook mode is open but not
 // looking (in the background) counts as unseen past this; its alert rang.
 const TIMER_SEEN_GRACE_MS = 3000;
-const TIMER_TOAST_MS = 2000;
 
 export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, initialStep = 0, image, onClose }: CookModeProps) {
   // The screen stays on while cooking. Loaded lazily: expo-keep-awake throws
@@ -868,47 +867,6 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   const unread = useSharedValue(0);
   const plain = useSharedValue(1);
 
-  // Hands-free: once a step's reading ends, Next step fills up over 5
-  // seconds, holds a second, then moves on by itself. On every time cook
-  // mode opens; switching it off lasts only until it's closed.
-  const [handsFree, setHandsFree] = useState(true);
-  const toggleHandsFree = () => {
-    void Haptics.selectionAsync();
-    setHandsFree((v) => !v);
-  };
-  const autoFill = useSharedValue(0);
-  // Once full: the button presses itself, dipping a little and coming back
-  // like a finger tapped it (with a light tap), saying "here we go". Eased,
-  // no bounce; just the tap with Reduce motion.
-  const nudge = useSharedValue(1);
-  const countingDown = narration.finished && handsFree && !last;
-  useEffect(() => {
-    cancelAnimation(autoFill);
-    cancelAnimation(nudge);
-    autoFill.value = 0;
-    nudge.value = 1;
-    if (!countingDown) return;
-    autoFill.value = withTiming(1, { duration: AUTO_NEXT_FILL_MS, easing: Easing.linear });
-    const full = setTimeout(() => {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      if (reduceMotion) return;
-      nudge.value = withSequence(
-        withTiming(PRESS_SCALE, { duration: PRESS_DOWN_MS, easing: Easing.out(Easing.quad) }),
-        withTiming(1, { duration: PRESS_UP_MS, easing: Easing.inOut(Easing.quad) }),
-      );
-    }, AUTO_NEXT_FILL_MS);
-    const advance = setTimeout(() => goTo(index + 1), AUTO_NEXT_FILL_MS + AUTO_NEXT_HOLD_MS);
-    return () => {
-      clearTimeout(full);
-      clearTimeout(advance);
-    };
-  }, [countingDown, index]);
-  const nudgeStyle = useAnimatedStyle(() => ({ transform: [{ scale: nudge.value }] }));
-  const replay = () => {
-    void Haptics.selectionAsync();
-    narration.replay();
-  };
-
   // Each step split into its headline and the rest, with the ingredient
   // words found once up front.
   const { groups, pages } = useMemo(() => {
@@ -973,11 +931,12 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   const openedAt = useRef(Date.now());
   const timersStarted = useRef(0);
   const [celebrating, setCelebrating] = useState(false);
-  const startTimer = (spec: TimerSpec, auto: boolean) => {
+  // Timers only ever start from a tap on the step's timer.
+  const startTimer = (spec: TimerSpec) => {
     timersStarted.current += 1;
-    if (!auto) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     timerStore.start(spec);
-    track("cook_timer_started", { auto, seconds: spec.seconds });
+    track("cook_timer_started", { seconds: spec.seconds });
   };
   useEffect(() => {
     timerStore.setOpenMeal(mealKey);
@@ -1023,32 +982,73 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
     ),
   );
   const bannerTimer: CookTimer | null = ringing[0] ?? null;
-  // Hands-free: once a step has been read, its first time's timer starts by
-  // itself (once per step per open), with a moment's note.
-  const autoStarted = useRef(new Set<number>());
-  const [timerToast, setTimerToast] = useState<string | null>(null);
-  useEffect(() => {
-    if (!narration.finished || !handsFree || autoStarted.current.has(index)) return;
-    const page = pages[index];
-    if (!page || page.times.length === 0) return;
-    autoStarted.current.add(index);
-    const spec = specFor(index, 0);
-    if (useCookTimers.getState().timers[spec.id]) return;
-    startTimer(spec, true);
-    setTimerToast(`${spec.short} timer started`);
-  }, [narration.finished, handsFree, index]);
-  useEffect(() => {
-    if (!timerToast) return;
-    const timer = setTimeout(() => setTimerToast(null), TIMER_TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [timerToast]);
-
   // A timer stopped with "Yes, it's done" goes once cook mode moves on.
   useEffect(() => {
     for (const t of Object.values(useCookTimers.getState().timers)) {
       if (t.mealKey === mealKey && t.early != null && t.step !== index) timerStore.stop(t.id);
     }
   }, [index]);
+
+  // Hands-free: once a step's reading ends, Next step fills up over 5
+  // seconds, holds a second, then moves on by itself. On every time cook
+  // mode opens; switching it off lasts only until it's closed.
+  // A step with a time waits for its timer: no moving on until the timer
+  // the cook started is up (or stopped with "Yes, it's done"). Never
+  // started, it waits for a tap on Next step. Remembered per step, since
+  // the banner's Done takes a finished timer away.
+  const stepTimerStates = useCookTimers(
+    useShallow((s) =>
+      Object.values(s.timers)
+        .filter((t) => t.mealKey === mealKey && t.step === index)
+        .map(timerState),
+    ),
+  );
+  const [timerDoneSteps, setTimerDoneSteps] = useState<ReadonlySet<number>>(() => new Set());
+  const timerUpHere = stepTimerStates.some((s) => s === "done" || s === "early");
+  useEffect(() => {
+    if (timerUpHere && !timerDoneSteps.has(index)) setTimerDoneSteps((prev) => new Set(prev).add(index));
+  }, [timerUpHere, index]);
+  const waitingOnTimer =
+    (pages[index]?.times.length ?? 0) > 0 &&
+    (stepTimerStates.some((s) => s === "running" || s === "paused") || !(timerUpHere || timerDoneSteps.has(index)));
+
+  const [handsFree, setHandsFree] = useState(true);
+  const toggleHandsFree = () => {
+    void Haptics.selectionAsync();
+    setHandsFree((v) => !v);
+  };
+  const autoFill = useSharedValue(0);
+  // Once full: the button presses itself, dipping a little and coming back
+  // like a finger tapped it (with a light tap), saying "here we go". Eased,
+  // no bounce; just the tap with Reduce motion.
+  const nudge = useSharedValue(1);
+  const countingDown = narration.finished && handsFree && !last && !waitingOnTimer;
+  useEffect(() => {
+    cancelAnimation(autoFill);
+    cancelAnimation(nudge);
+    autoFill.value = 0;
+    nudge.value = 1;
+    if (!countingDown) return;
+    autoFill.value = withTiming(1, { duration: AUTO_NEXT_FILL_MS, easing: Easing.linear });
+    const full = setTimeout(() => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (reduceMotion) return;
+      nudge.value = withSequence(
+        withTiming(PRESS_SCALE, { duration: PRESS_DOWN_MS, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: PRESS_UP_MS, easing: Easing.inOut(Easing.quad) }),
+      );
+    }, AUTO_NEXT_FILL_MS);
+    const advance = setTimeout(() => goTo(index + 1), AUTO_NEXT_FILL_MS + AUTO_NEXT_HOLD_MS);
+    return () => {
+      clearTimeout(full);
+      clearTimeout(advance);
+    };
+  }, [countingDown, index]);
+  const nudgeStyle = useAnimatedStyle(() => ({ transform: [{ scale: nudge.value }] }));
+  const replay = () => {
+    void Haptics.selectionAsync();
+    narration.replay();
+  };
 
   // A light tick each time the step changes (swipe or button).
   const first = useRef(true);
@@ -1236,7 +1236,7 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
                   <StepTimers
                     times={item.times}
                     specFor={(t) => specFor(i, t)}
-                    onStart={(spec) => startTimer(spec, false)}
+                    onStart={startTimer}
                     reduceMotion={reduceMotion}
                   />
                 ) : undefined
@@ -1244,7 +1244,6 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
             />
           )}
         />
-        <TimerToast message={timerToast} />
         {/* The voice, in the empty space under the step: a dot at rest that
             scribbles itself out while a step is read. Only there while the
             steps are read aloud (narration.on: the meal has narration, the
