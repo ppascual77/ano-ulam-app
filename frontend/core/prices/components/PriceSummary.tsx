@@ -1,7 +1,9 @@
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import Animated, { FadeInDown } from "react-native-reanimated";
+import { ArrowLeft } from "lucide-react-native";
 import { AppText, DotLabel } from "@/frontend/components/ui";
+import { colors } from "@/frontend/constants/theme";
 import { useCountTo } from "@/frontend/core/prices/hooks/useCountTo";
 import { formatPeso, formatShortDate, trendOf, unitLabel, type PriceItem } from "@/frontend/core/prices/utils/prices";
 import { priceWatchCategories } from "@/frontend/features/price-watch/constants/categories";
@@ -32,7 +34,16 @@ export const enterPriceBlock = (step: number) => FadeInDown.delay(step * STAGGER
 // in clear chunks: price, trend, nutrition.
 export const PRICE_CARD = "rounded-3xl border border-ink-emphasis/10 bg-white p-4";
 
-export function PriceSummary({ item }: { item: PriceItem }) {
+type PriceSummaryProps = {
+  item: PriceItem;
+  /** A back arrow beside the name, like every other page's header (the
+   *  ingredient price trend sheet, back to its ingredient). */
+  onBack?: () => void;
+  /** The back arrow's screen reader label. */
+  backLabel?: string;
+};
+
+export function PriceSummary({ item, onBack, backLabel = "Back" }: PriceSummaryProps) {
   const from = item.weekAgoPrice ?? item.latestPrice;
   const price = useCountTo(from, item.latestPrice, COUNT_DELAY_MS, COUNT_MS);
   // Whole pesos while counting when both ends are whole, so no cents flash by.
@@ -45,19 +56,43 @@ export function PriceSummary({ item }: { item: PriceItem }) {
     <>
       {/* What it is. */}
       <Animated.View entering={enterPriceBlock(0)} className="mb-1">
-        {/* Category on the left, how fresh the price is on the right
-            ("Last reported" once DA stopped listing it). */}
-        <View className="mb-1 flex-row items-center justify-between">
-          <DotLabel>{category}</DotLabel>
-          <Text className="font-inter-regular text-small text-ink-subtle">
-            {item.stale ? "Last reported " : "As of "}
-            <Text className="font-inter-semibold text-accent">{formatShortDate(item.latestDate)}</Text>
-          </Text>
-        </View>
-        <AppText variant="sectionTitle" dot>
-          {item.name}
-        </AppText>
-        {!!item.specification && <AppText variant="caption">{item.specification}</AppText>}
+        {onBack ? (
+          // With a way back: the page header every screen uses, the arrow
+          // beside the dotted title, and what it is and how fresh under it.
+          <View className="flex-row items-start gap-3">
+            <Pressable onPress={onBack} hitSlop={10} className="h-8 justify-center" accessibilityRole="button" accessibilityLabel={backLabel}>
+              <ArrowLeft color={colors.ink.emphasis} size={20} />
+            </Pressable>
+            <View className="flex-1">
+              <AppText variant="sectionTitle" dot>
+                {item.name}
+              </AppText>
+              <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">
+                {item.specification ? `${category} · ${item.specification}` : category}
+              </Text>
+              <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">
+                {item.stale ? "Last reported " : "As of "}
+                <Text className="font-inter-semibold text-accent">{formatShortDate(item.latestDate)}</Text>
+              </Text>
+            </View>
+          </View>
+        ) : (
+          <>
+            {/* Category on the left, how fresh the price is on the right
+                ("Last reported" once DA stopped listing it). */}
+            <View className="mb-1 flex-row items-center justify-between">
+              <DotLabel>{category}</DotLabel>
+              <Text className="font-inter-regular text-small text-ink-subtle">
+                {item.stale ? "Last reported " : "As of "}
+                <Text className="font-inter-semibold text-accent">{formatShortDate(item.latestDate)}</Text>
+              </Text>
+            </View>
+            <AppText variant="sectionTitle" dot>
+              {item.name}
+            </AppText>
+            {!!item.specification && <AppText variant="caption">{item.specification}</AppText>}
+          </>
+        )}
       </Animated.View>
 
       {/* What it costs: today's price, then how it moved vs last week. */}

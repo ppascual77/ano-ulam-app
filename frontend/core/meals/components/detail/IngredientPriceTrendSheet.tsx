@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import Animated from "react-native-reanimated";
-import { ArrowUpRight, ChevronLeft, Lightbulb } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import { ArrowUpRight, BellRing, ChevronRight, Lightbulb } from "lucide-react-native";
 import { BottomSheet, DotLabel } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
+import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
+import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { PriceAlertBell } from "@/frontend/core/prices/components/PriceAlertBell";
 import { PRICE_CARD, PriceSummary, enterPriceBlock } from "@/frontend/core/prices/components/PriceSummary";
+import { TREND_BG, TREND_TEXT, TrendIcon } from "@/frontend/core/prices/components/TrendIcon";
 import type { IngredientPriceTrend } from "@/frontend/core/prices/hooks/useIngredientPriceTrend";
-import { formatPeso, formatShortDate, unitSuffix } from "@/frontend/core/prices/utils/prices";
+import { formatPeso, formatShortDate, trendOf, unitSuffix } from "@/frontend/core/prices/utils/prices";
 import { capitalize } from "../../utils/dietary";
 
 type IngredientPriceTrendSheetProps = {
@@ -32,15 +36,89 @@ type IngredientPriceTrendSheetProps = {
 
 const peso2 = (n: number) => `₱${n.toFixed(2)}`;
 
-/** "₱6.60 less than last week (₱109.20)", in the trend color. */
-function CostDelta({ today, weekAgo }: { today: number; weekAgo: number }) {
+/** "In your <meal>": what this ingredient costs the meal today, how that
+ *  moved since last week (a trend pill, like the price card above it), and
+ *  the 30-day low when there is one. */
+function MealCostCard({ today, weekAgo, qty, mealName, lowNote }: { today: number; weekAgo: number; qty: string; mealName?: string; lowNote: string | null }) {
   const diff = Math.round((today - weekAgo) * 100) / 100;
-  if (diff === 0) return <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">Same as last week</Text>;
+  const trend = trendOf(diff);
   return (
-    <Text className={`mt-0.5 font-inter-bold text-small ${diff < 0 ? "text-trend-down" : "text-trend-up"}`}>
-      {peso2(Math.abs(diff))} {diff < 0 ? "less" : "more"}
-      <Text className="font-inter-regular text-ink-subtle">{` than last week (${peso2(weekAgo)})`}</Text>
-    </Text>
+    <View className="rounded-3xl bg-tinted-bg p-4">
+      <DotLabel>{mealName ? `In your ${mealName}` : "In this meal"}</DotLabel>
+
+      <View className="mt-3 flex-row items-end justify-between gap-3">
+        <View className="flex-1">
+          <Text className="font-inter-semibold text-body text-ink-emphasis">{qty}</Text>
+          <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">at today&apos;s price</Text>
+        </View>
+        <Text className="font-inter-extrabold text-heading tracking-display text-primary" style={{ fontVariant: ["tabular-nums"] }}>
+          {peso2(today)}
+        </Text>
+      </View>
+
+      <View className="mt-3 flex-row items-center justify-between gap-3 border-t border-primary/15 pt-3">
+        <View className={`flex-row items-center gap-1 rounded-full px-3 py-1.5 ${TREND_BG[trend]}`}>
+          <TrendIcon pct={diff} />
+          <Text className={`font-inter-bold text-small ${TREND_TEXT[trend]}`}>
+            {diff === 0 ? "Same as last week" : `${peso2(Math.abs(diff))} ${diff < 0 ? "less" : "more"}`}
+          </Text>
+        </View>
+        {diff !== 0 && (
+          <Text className="font-inter-regular text-small text-ink-subtle">
+            Last week <Text className="font-inter-semibold text-ink">{peso2(weekAgo)}</Text>
+          </Text>
+        )}
+      </View>
+
+      {lowNote && (
+        <View className="mt-3 flex-row items-center gap-2.5 rounded-2xl bg-white px-3 py-2.5">
+          <View className="h-7 w-7 items-center justify-center rounded-full bg-primary/10">
+            <Lightbulb color={colors.primary} size={14} />
+          </View>
+          <Text className="flex-1 font-inter-regular text-small text-ink">{lowNote}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Price drop alerts. Free: an orange Pro strip, like the other Pro
+ *  invitations, opening the alerts feature sheet. Pro: the on/off bell. */
+function AlertsRow({ onLocked }: { onLocked: () => void }) {
+  const isPro = useIsPro();
+  if (!isPro) {
+    return (
+      <Pressable
+        onPress={() => {
+          void Haptics.selectionAsync();
+          onLocked();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Price drop alerts, a Pro feature. A push the day market prices drop."
+        className="flex-row items-center gap-3 rounded-2xl bg-accent/10 px-4 py-3 active:opacity-70"
+      >
+        <View className="h-9 w-9 items-center justify-center rounded-full bg-accent">
+          <BellRing color={colors.white} size={18} />
+        </View>
+        <View className="flex-1">
+          <View className="flex-row items-center gap-2">
+            <Text className="font-inter-semibold text-body text-ink-emphasis">Price drop alerts</Text>
+            <ProBadge />
+          </View>
+          <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">A push the day market prices drop</Text>
+        </View>
+        <ChevronRight color={colors.accent} size={18} />
+      </Pressable>
+    );
+  }
+  return (
+    <View className={`${PRICE_CARD} flex-row items-center gap-3 py-3`}>
+      <View className="flex-1">
+        <Text className="font-inter-semibold text-body text-ink-emphasis">Price drop alerts</Text>
+        <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">A push the day market prices drop</Text>
+      </View>
+      <PriceAlertBell onLocked={onLocked} />
+    </View>
   );
 }
 
@@ -54,38 +132,14 @@ function TrendBody({ trend, ingredientName, qty, mealName, onClose, onOpenPriceW
 
   return (
     <View className="pb-8">
-      {/* Back to the ingredient it came from, which is still open under it. */}
-      <Pressable
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel={`Back to ${ingredientName}`}
-        hitSlop={8}
-        className="ml-3 mt-3 flex-row items-center gap-0.5 self-start rounded-xl px-1.5 py-1 active:bg-primary/5"
-      >
-        <ChevronLeft color={colors.primary} size={18} />
-        <Text className="font-inter-semibold text-body text-primary">{capitalize(ingredientName)}</Text>
-      </Pressable>
-
-      <View className="gap-4 px-5 pt-3">
-        <PriceSummary item={item} />
+      <View className="gap-4 px-5 pt-5">
+        {/* Back to the ingredient it came from, which is still open under it. */}
+        <PriceSummary item={item} onBack={onClose} backLabel={`Back to ${capitalize(ingredientName)}`} />
 
         {/* What the change means for this meal, when DA prices it. */}
         {mealCost ? (
-          <Animated.View entering={enterPriceBlock(3)} className="rounded-3xl bg-tinted-bg p-4">
-            <DotLabel className="mb-2">{mealName ? `In your ${mealName}` : "In this meal"}</DotLabel>
-            <View className="flex-row items-baseline justify-between gap-3">
-              <Text className="flex-1 font-inter-regular text-body text-ink">{qty} at today&apos;s price</Text>
-              <Text className="font-inter-extrabold text-heading tracking-display text-primary" style={{ fontVariant: ["tabular-nums"] }}>
-                {peso2(mealCost.today)}
-              </Text>
-            </View>
-            <CostDelta today={mealCost.today} weekAgo={mealCost.weekAgo} />
-            {lowNote && (
-              <View className="mt-3 flex-row gap-2 border-t border-primary/15 pt-3">
-                <Lightbulb color={colors.primary} size={16} />
-                <Text className="flex-1 font-inter-regular text-small text-ink">{lowNote}</Text>
-              </View>
-            )}
+          <Animated.View entering={enterPriceBlock(3)}>
+            <MealCostCard today={mealCost.today} weekAgo={mealCost.weekAgo} qty={qty} mealName={mealName} lowNote={lowNote} />
           </Animated.View>
         ) : (
           lowNote && (
@@ -97,12 +151,8 @@ function TrendBody({ trend, ingredientName, qty, mealName, onClose, onOpenPriceW
         )}
 
         {onLockedAlerts && (
-          <Animated.View entering={enterPriceBlock(4)} className={`${PRICE_CARD} flex-row items-center gap-3 py-3`}>
-            <View className="flex-1">
-              <Text className="font-inter-semibold text-body text-ink-emphasis">Price drop alerts</Text>
-              <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">A push the day market prices drop</Text>
-            </View>
-            <PriceAlertBell onLocked={onLockedAlerts} />
+          <Animated.View entering={enterPriceBlock(4)}>
+            <AlertsRow onLocked={onLockedAlerts} />
           </Animated.View>
         )}
 
