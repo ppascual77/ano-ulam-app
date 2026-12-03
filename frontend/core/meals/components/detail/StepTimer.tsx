@@ -6,7 +6,6 @@ import Animated, {
   FadeInDown,
   FadeOut,
   FadeOutUp,
-  SlideInUp,
   cancelAnimation,
   useAnimatedProps,
   useAnimatedStyle,
@@ -44,6 +43,21 @@ import { timeLeft, timerState, useCookTimers, type CookTimer, type TimerSpec } f
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const EASE = Easing.out(Easing.cubic);
+
+// "Time's up" comes in like the app's notifications (Toast): a 12px drop
+// and fade on a plain ease-out, no spring.
+const BANNER_IN_MS = 220;
+const BANNER_IN_OFFSET = 12;
+const bannerIn = () => {
+  "worklet";
+  return {
+    initialValues: { opacity: 0, transform: [{ translateY: -BANNER_IN_OFFSET }] },
+    animations: {
+      opacity: withTiming(1, { duration: BANNER_IN_MS, easing: EASE }),
+      transform: [{ translateY: withTiming(0, { duration: BANNER_IN_MS, easing: EASE }) }],
+    },
+  };
+};
 
 // Raw values for animated styles and the SVG (classes can't reach them).
 const hexRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
@@ -514,7 +528,7 @@ function AwayPill({ timer, onPress, reduceMotion }: { timer: CookTimer; onPress:
   const done = state === "done";
   const left = formatClock(timeLeft(timer));
   return (
-    <Animated.View entering={reduceMotion ? FadeIn.duration(200) : FadeInDown.springify().damping(14)} exiting={FadeOut.duration(150)}>
+    <Animated.View entering={reduceMotion ? FadeIn.duration(200) : FadeInDown.duration(320).easing(EASE)} exiting={FadeOut.duration(150)}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -577,8 +591,8 @@ export function TimerBanner({
   return (
     <Animated.View
       key={timer.id}
-      entering={reduceMotion ? FadeIn.duration(200) : SlideInUp.springify().damping(18)}
-      exiting={reduceMotion ? FadeOut.duration(150) : FadeOutUp.duration(200)}
+      entering={reduceMotion ? FadeIn.duration(200) : bannerIn}
+      exiting={reduceMotion ? FadeOut.duration(150) : FadeOutUp.duration(180)}
       className="absolute left-3 right-3 z-20 rounded-3xl border border-ink-emphasis/10 bg-white p-3"
       style={{ top, shadowColor: colors.black, shadowOpacity: 0.18, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 }}
       accessibilityLiveRegion="assertive"
