@@ -1,11 +1,13 @@
 import { create } from "zustand";
 import { AppState } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { restoreTimers, type SavedTimers } from "../utils/restoreTimers";
 import { allowTimerAlerts, cancelTimerAlert, scheduleTimerAlert, setShownInApp } from "@/frontend/core/notifications/push";
 
 // Cook mode's step timers. A store, not cook mode's own state: timers keep
 // running after cook mode closes (the lock-screen alert still rings, and
-// opening cook mode again shows them where they were). In memory only: a
-// timer doesn't outlive the app, but its scheduled alert does.
+// opening cook mode again shows them where they were). Kept on the phone,
+// so they also come back after the app is closed (see the end of the file).
 //
 // Each run schedules a local notification for its end time, cancelled on
 // pause or stop and rescheduled on resume or extra time. While the timer's
@@ -273,6 +275,32 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
     requestJump: (mealKey, step) => set({ jump: { mealKey, step } }),
     clearJump: () => set({ jump: null }),
   };
+});
+
+// ---- Kept on the phone ----
+// Timers survive the app being closed (swiped away, or shut by the phone):
+// saved on every change, loaded at launch. One that ended while the app was
+// closed comes back done, quietly (its lock-screen alert already rang).
+// Ones long over are dropped, and everything once it's a day old.
+const STORAGE_KEY = "cook-timers/v1";
+let loaded = false;
+void AsyncStorage.getItem(STORAGE_KEY)
+  .then((raw) => {
+    const restored = restoreTimers(raw ? (JSON.parse(raw) as SavedTimers) : null);
+    // Anything started in the moment before loading finished wins.
+    useCookTimers.setState((s) => ({ timers: { ...restored, ...s.timers } }));
+  })
+  .catch(() => {})
+  .finally(() => {
+    loaded = true;
+  });
+
+let lastSaved: Record<string, CookTimer> | null = null;
+useCookTimers.subscribe((s) => {
+  if (!loaded || s.timers === lastSaved) return;
+  lastSaved = s.timers;
+  const saved: SavedTimers = { savedAt: Date.now(), timers: s.timers };
+  void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(saved)).catch(() => {});
 });
 
 // A timer's alert stays quiet while its own cook mode is open in front:
