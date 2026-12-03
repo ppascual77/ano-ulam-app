@@ -39,8 +39,6 @@ import { capitalize } from "../../utils/dietary";
 import { cookIngredientGroups, findMentions, shortMealName, splitStep, type StepSegment } from "../../utils/cookStep";
 import type { IngredientType } from "../../mealTypes";
 import { checkBefore, findDonenessCue, findStepTimes, type DonenessCue, type StepTime } from "../../utils/stepTimers";
-import type { ImageSource } from "expo-image";
-import { CookedCelebration } from "./CookedCelebration";
 import { timerState, useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
 import { useShallow } from "zustand/react/shallow";
 import { AwayTimers, StepTimers, TimerBanner } from "./StepTimer";
@@ -579,8 +577,6 @@ type CookModeProps = {
   onOpenPro?: () => void;
   /** Opens on this step (a time tapped in the meal's step list). */
   initialStep?: number;
-  /** The meal's photo, for the "Cooked it." plate. */
-  image?: ImageSource | number | null;
   onClose: () => void;
 };
 
@@ -794,7 +790,7 @@ const orbPopOut = () => {
   };
 };
 
-export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, initialStep = 0, image, onClose }: CookModeProps) {
+export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, initialStep = 0, onClose }: CookModeProps) {
   // The screen stays on while cooking. Loaded lazily: expo-keep-awake throws
   // on import in a build without it (see nativeFeatures.ts).
   useEffect(() => {
@@ -958,13 +954,8 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
       })(),
     };
   };
-  // For "Cooked it.": how long cook mode was open and how many timers ran.
-  const openedAt = useRef(Date.now());
-  const timersStarted = useRef(0);
-  const [celebrating, setCelebrating] = useState(false);
   // A tap on the step's timer, or hands-free (`auto`, see below).
   const startTimer = (spec: TimerSpec, auto = false) => {
-    timersStarted.current += 1;
     if (!auto) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     timerStore.start(spec);
     track("cook_timer_started", { auto, seconds: spec.seconds });
@@ -1424,7 +1415,7 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
           )}
           <Animated.View className="flex-1" layout={reduceMotion ? undefined : LinearTransition.duration(280).easing(EASE)}>
             {last ? (
-              <Button label="Done" variant={narration.on && !narration.finished ? "outline" : "primary"} onPress={() => setCelebrating(true)} />
+              <Button label="Done" variant={narration.on && !narration.finished ? "outline" : "primary"} onPress={onClose} />
             ) : narration.on ? (
               // Narrating: a bordered Next step, so the reading leads; it
               // fills up once the reading ends (hands-free).
@@ -1453,22 +1444,6 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
       </View>
 
       <TimerBanner timer={bannerTimer} currentStep={index} top={insets.top + 8} onGo={goTo} reduceMotion={reduceMotion} />
-
-      {/* Done on the last step: a moment to enjoy it (nothing is saved). */}
-      {celebrating && (
-        <View className="absolute inset-0 z-30 bg-white" style={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }}>
-          <CookedCelebration
-            mealName={shortName}
-            servings={servings}
-            image={image}
-            minutes={Math.max(1, Math.round((Date.now() - openedAt.current) / 60000))}
-            steps={steps.length}
-            timers={timersStarted.current}
-            reduceMotion={reduceMotion}
-            onClose={onClose}
-          />
-        </View>
-      )}
 
       {/* The full list in recipe order, nothing moved or filtered out.
           Lines the step's text names share its highlight; that says what

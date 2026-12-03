@@ -1187,7 +1187,6 @@ export function MealDetailContent({
           mealName={meal.name}
           steps={meal.procedure}
           stepAudio={meal.procedure_audio}
-          image={resolveMealImage(meal)}
           ingredients={cookIngredients}
           servings={servings}
         />
