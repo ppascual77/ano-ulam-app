@@ -126,6 +126,14 @@ Supabase project config don't get tangled with UI code.
   config only, no app code). `withOptionalPortrait.js` marks the portrait screen as an optional
   Android feature, since Play refuses to review a release that requires it. Changing a plugin
   means a new build.
+- `modules/`: local Expo native modules (Swift + Kotlin with a JS wrapper), linked
+  automatically. `live-timer/` puts cook timers on the lock screen (iOS Live Activity, Android
+  running notification); its JS calls do nothing in builds without it, so OTAs stay safe.
+  Changing native code means a new build.
+- `targets/`: extra iOS targets made at prebuild by `@bacons/apple-targets` (needs
+  `ios.appleTeamId` in `app.json`). `live-timer/` is the Live Activity widget (SwiftUI); its
+  `LiveTimerAttributes.swift` must match the copy in `modules/live-timer/ios/`. Changing a target
+  means a new build. Plan and behavior: `docs/live-activity-plan.md`.
 - `@/*` path alias resolves to the project root (see `tsconfig.json`) — prefer
   `@/frontend/features/home/screens/HomeScreen` (or `@/api/meals`, `@/lib/supabase`) over
   relative `../../` imports for anything outside the current file's own folder.

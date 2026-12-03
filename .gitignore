@@ -46,3 +46,6 @@ yarn-error.*
 
 # /seed-meal sessions (meal being built, generated images)
 .claude/seed-sessions/
+
+# Local native modules: Gradle output from compiling them
+modules/*/android/build/
