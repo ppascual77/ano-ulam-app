@@ -435,12 +435,11 @@ function CheckCard({ timer, reduceMotion }: { timer: CookTimer; reduceMotion: bo
     <Animated.View
       entering={reduceMotion ? FadeIn.duration(200) : FadeInDown.duration(320).easing(EASE)}
       exiting={FadeOut.duration(150)}
-      className="mt-2.5 rounded-2xl border border-ink-emphasis/10 bg-white p-3"
-      style={{ shadowColor: colors.black, shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}
+      className="mt-2.5 rounded-2xl bg-ink-emphasis/5 p-3"
       accessibilityLiveRegion="polite"
     >
       <View className="flex-row items-start gap-2.5">
-        <View className="h-8 w-8 items-center justify-center rounded-full bg-tinted-bg">
+        <View className="h-8 w-8 items-center justify-center rounded-full bg-white">
           <Eye color={colors.primary} size={16} strokeWidth={2.2} />
         </View>
         <View className="flex-1">
