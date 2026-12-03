@@ -37,6 +37,7 @@ import { ProAdHost } from "@/frontend/core/pro/components/ProAdHost";
 import { adTouchEnd, adTouchStart } from "@/frontend/core/pro/store/useProAdStore";
 import { usePushTokenSync } from "@/frontend/core/notifications/hooks/usePushPermission";
 import { PushTapRouter } from "@/frontend/core/notifications/components/PushTapRouter";
+import { GlobalCookResume } from "@/frontend/core/meals/components/detail/GlobalCookResume";
 import { AndroidPushAsk } from "@/frontend/core/notifications/components/AndroidPushAsk";
 import { identifyUser, resetUser, track } from "@/frontend/core/analytics/analytics";
 import { SaveLimitSheet } from "@/frontend/core/saved/components/SaveLimitSheet";
@@ -260,6 +261,8 @@ export default function RootLayout() {
               <PendingSaveReplay />
               {/* A Pro reward landing (first photo post, first approved recipe). */}
               <RewardCelebration />
+              {/* A tapped cook timer notification: the meal and its cook mode, from anywhere. */}
+              <GlobalCookResume />
               {/* Now and then, for free users: one Pro feature. */}
               <ProAdHost />
               {/* A tapped price push opens Price Watch. */}
