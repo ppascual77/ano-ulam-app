@@ -95,11 +95,6 @@ export const timeLeft = (t: CookTimer, now = Date.now()) => (t.endAt != null ? M
 export type TimerState = "running" | "paused" | "done" | "early";
 export const timerState = (t: CookTimer): TimerState => (t.early != null ? "early" : t.done ? "done" : t.endAt != null ? "running" : "paused");
 
-/** Where the check point sits along the timer's run (0 to 1), while it's
- *  still to come or open. */
-export const checkMark = (t: CookTimer): number | null =>
-  t.check && t.check.state !== "answered" && t.total > t.check.before ? 1 - t.check.before / t.total : null;
-
 // The alert for a run, kept only if that run is still the current one when
 // scheduling finishes (a quick pause or stop can come first).
 function scheduleAlert(timer: CookTimer, seconds: number) {

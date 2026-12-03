@@ -17,14 +17,14 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { Bell, Check, Eye, Pause, Play, Timer, X } from "lucide-react-native";
 import { useShallow } from "zustand/react/shallow";
 import { Text } from "@/frontend/components/ui/Text";
 import { Button } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { extraLabel, formatClock, type StepTime } from "../../utils/stepTimers";
-import { checkMark, timeLeft, timerState, useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
+import { timeLeft, timerState, useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
 
 // Cook mode's step timers, one capsule everywhere (the mock Patrick approved,
 // 2026-12-03):
@@ -36,15 +36,13 @@ import { checkMark, timeLeft, timerState, useCookTimers, type CookTimer, type Ti
 //   done      the line closes the loop, holds a beat, then the capsule turns
 //             solid orange (keeping the width it ran at), the bell swings
 //             twice and it pulses 3 times. Extra time is in the banner.
-//   check     (a step that says how to tell it's done) a green dot on the
-//             border marks the check point; when the line reaches it the dot
-//             pops and a card asks the step's question under the timer
+//   check     (a step that says how to tell it's done) a little before the
+//             end, a quiet line under the timer asks the step's question
 //   early     "Yes, it's done": a quiet green "Done early", no ring
 // The same capsule, smaller, sits under the progress bar for timers running
 // on other steps.
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const EASE = Easing.out(Easing.cubic);
 
 // Raw values for animated styles and the SVG (classes can't reach them).
@@ -102,18 +100,12 @@ function TimerEdge({
   progress,
   state,
   strokeWidth,
-  mark,
-  markOpen,
 }: {
   width: number;
   height: number;
   progress: SharedValue<number>;
   state: "running" | "paused" | "done";
   strokeWidth: number;
-  /** The check point along the run (0 to 1), or null. */
-  mark: number | null;
-  /** The line has reached it: the dot pops once. */
-  markOpen: boolean;
 }) {
   const inset = strokeWidth / 2 + 0.25;
   const w = width - inset * 2;
@@ -132,26 +124,7 @@ function TimerEdge({
     fade.value = state === "done" ? withDelay(FLOOD_DELAY, withTiming(0, { duration: 250 })) : 1;
   }, [state]);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
-  const pop = useSharedValue(1);
-  useEffect(() => {
-    if (markOpen) pop.value = withSequence(withTiming(2.1, { duration: 160, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 260, easing: EASE }));
-  }, [markOpen]);
-  const dotProps = useAnimatedProps(() => ({ r: 3.6 * pop.value }));
   if (width <= 0) return null;
-  // Where the check point falls on the path: top edge, right curve, bottom
-  // edge, left curve, in drawing order.
-  let dot: [number, number] | null = null;
-  if (mark != null) {
-    const flat = Math.max(w - 2 * r, 0);
-    let at = mark * length;
-    if (at <= flat) dot = [inset + r + at, inset];
-    else if ((at -= flat) <= Math.PI * r) dot = [inset + w - r + r * Math.cos(-Math.PI / 2 + at / r), inset + r + r * Math.sin(-Math.PI / 2 + at / r)];
-    else if ((at -= Math.PI * r) <= flat) dot = [inset + w - r - at, inset + h];
-    else {
-      at -= flat;
-      dot = [inset + r + r * Math.cos(Math.PI / 2 + at / r), inset + r + r * Math.sin(Math.PI / 2 + at / r)];
-    }
-  }
   return (
     <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0, width, height }, fadeStyle]}>
       <Svg width={width} height={height}>
@@ -165,7 +138,6 @@ function TimerEdge({
           strokeDasharray={[length, length]}
           animatedProps={line}
         />
-        {dot && <AnimatedCircle cx={dot[0]} cy={dot[1]} fill={colors.primary} stroke={colors.white} strokeWidth={1.5} animatedProps={dotProps} />}
       </Svg>
     </Animated.View>
   );
@@ -260,8 +232,6 @@ function CapsuleShell({
             progress={progress}
             state={state}
             strokeWidth={strokeWidth}
-            mark={checkMark(timer)}
-            markOpen={timer.check?.state === "open"}
           />
         )}
         {children}
