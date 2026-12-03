@@ -768,6 +768,32 @@ const TIMER_LEAD_IN_MS = 5000;
 // "Time's up" is said once the chime's two notes have rung.
 const CHIME_THEN_VOICE_MS = 1200;
 
+// The voice orb pops in and out: grows from 60% while fading in, shrinks
+// back while fading out. Eased, never past full size.
+const ORB_POP_MS = 260;
+const ORB_POP_FROM = 0.6;
+const ORB_HIDE_DELAY_MS = 400;
+const orbPopIn = () => {
+  "worklet";
+  return {
+    initialValues: { opacity: 0, transform: [{ scale: ORB_POP_FROM }] },
+    animations: {
+      opacity: withTiming(1, { duration: ORB_POP_MS, easing: EASE }),
+      transform: [{ scale: withTiming(1, { duration: ORB_POP_MS, easing: EASE }) }],
+    },
+  };
+};
+const orbPopOut = () => {
+  "worklet";
+  return {
+    initialValues: { opacity: 1, transform: [{ scale: 1 }] },
+    animations: {
+      opacity: withTiming(0, { duration: ORB_POP_MS - 60, easing: Easing.in(Easing.cubic) }),
+      transform: [{ scale: withTiming(ORB_POP_FROM, { duration: ORB_POP_MS - 60, easing: Easing.in(Easing.cubic) }) }],
+    },
+  };
+};
+
 export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, initialStep = 0, image, onClose }: CookModeProps) {
   // The screen stays on while cooking. Loaded lazily: expo-keep-awake throws
   // on import in a build without it (see nativeFeatures.ts).
@@ -1123,6 +1149,15 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
     };
   }, [countingDown, index]);
   const nudgeStyle = useAnimatedStyle(() => ({ transform: [{ scale: nudge.value }] }));
+
+  // The voice orb: shown while the voice talks. Hidden a beat after it
+  // stops, so a moment's gap (the next recording starting) doesn't blink it.
+  const [orbShown, setOrbShown] = useState(false);
+  useEffect(() => {
+    if (narration.speaking) return setOrbShown(true);
+    const timer = setTimeout(() => setOrbShown(false), ORB_HIDE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [narration.speaking]);
   const replay = () => {
     void Haptics.selectionAsync();
     narration.replay();
@@ -1323,16 +1358,16 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
             />
           )}
         />
-        {/* The voice, in the empty space under the step: a dot at rest that
-            scribbles itself out while a step is read. Only there while the
-            steps are read aloud (narration.on: the meal has narration, the
-            speaker is on, and Pro or today's free narrated meal), and fades
-            out when the speaker is turned off. The steps leave room for it
-            (orbSpace). */}
-        {narration.on && (
+        {/* The voice, in the empty space under the step: it scribbles
+            itself out while a step is read. Only there while the voice is
+            actually talking: it pops in as a step starts being read and
+            pops out once it's done (eased scale and fade, no overshoot;
+            a plain fade with Reduce motion). The steps leave room for it
+            whenever the speaker is on (orbSpace), so nothing shifts. */}
+        {orbShown && (
           <Animated.View
-            entering={FadeIn.duration(220).easing(EASE)}
-            exiting={FadeOut.duration(260).easing(EASE)}
+            entering={reduceMotion ? FadeIn.duration(200) : orbPopIn}
+            exiting={reduceMotion ? FadeOut.duration(200) : orbPopOut}
             className="pointer-events-none absolute bottom-6 left-0 right-0 items-center"
           >
             <VoiceOrb speaking={narration.speaking && !reduceMotion} color={colors.accent} />
