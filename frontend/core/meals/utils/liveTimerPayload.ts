@@ -30,6 +30,9 @@ export function liveTimerPayloads(timers: Record<string, CookTimer>): Record<str
     out[mealKey] = {
       label: t.label,
       context: `${t.mealName} · Step ${t.step + 1}`,
+      headline: t.headline || t.label,
+      mealName: t.mealName,
+      stepCount: t.steps ?? 0,
       step: t.step,
       endAt: t.done ? null : t.endAt,
       total: t.total,

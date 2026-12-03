@@ -8,6 +8,9 @@ import ExpoModulesCore
 struct TimerPayload: Record {
   @Field var label: String = ""
   @Field var context: String = ""
+  @Field var headline: String = ""
+  @Field var mealName: String = ""
+  @Field var stepCount: Int = 0
   @Field var step: Int = 0
   /** Running: when it ends, ms since 1970. nil while paused. */
   @Field var endAt: Double? = nil
@@ -22,6 +25,9 @@ struct TimerPayload: Record {
     LiveTimerAttributes.ContentState(
       label: label,
       context: context,
+      headline: headline.isEmpty ? label : headline,
+      mealName: mealName,
+      stepCount: stepCount,
       step: step,
       endAt: endAt.map { $0 / 1000 },
       total: total,

@@ -33,6 +33,11 @@ private func clock(_ seconds: Double) -> String {
   return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
 }
 
+/** "Step 3 of 6" ("Step 3" when the step count is unknown). */
+private func stepLine(_ state: LiveTimerAttributes.ContentState) -> String {
+  state.stepCount > 0 ? "Step \(state.step + 1) of \(state.stepCount)" : "Step \(state.step + 1)"
+}
+
 /** The run as a date range, never backwards (a range whose start is after
  *  its end would crash the view). */
 private func runRange(_ state: LiveTimerAttributes.ContentState) -> ClosedRange<Date>? {
@@ -112,15 +117,15 @@ private struct LockScreenView: View {
           .scaledToFit()
           .frame(width: 24, height: 34)
         VStack(alignment: .leading, spacing: 2) {
-          Text(status.ended ? "Time's up" : status.paused ? "Paused" : state.context)
+          Text(status.ended ? "Time's up · \(state.mealName)" : status.paused ? "Paused · \(state.mealName)" : "\(stepLine(state)) · \(state.mealName)")
             .font(.caption)
             .fontWeight(.semibold)
             .foregroundColor(status.ended ? orange : subtle)
             .lineLimit(1)
-          Text(state.label)
+          Text(state.headline)
             .font(.headline)
             .foregroundColor(ink)
-            .lineLimit(1)
+            .lineLimit(2)
         }
         Spacer(minLength: 8)
         Countdown(state: state, status: status, size: 34)
@@ -165,16 +170,11 @@ struct LiveTimerWidget: Widget {
               .resizable()
               .scaledToFit()
               .frame(width: 18, height: 26)
-            VStack(alignment: .leading, spacing: 1) {
-              Text(state.label)
-                .font(.headline)
-                .foregroundColor(.white)
-                .lineLimit(1)
-              Text(status.ended ? "Time's up" : status.paused ? "Paused" : state.context)
-                .font(.caption2)
-                .foregroundColor(status.ended ? orange : .white.opacity(0.7))
-                .lineLimit(1)
-            }
+            Text(status.ended ? "Time's up" : status.paused ? "Paused" : stepLine(state))
+              .font(.caption)
+              .fontWeight(.semibold)
+              .foregroundColor(status.ended ? orange : .white.opacity(0.75))
+              .lineLimit(1)
           }
           .padding(.leading, 4)
         }
@@ -185,6 +185,18 @@ struct LiveTimerWidget: Widget {
         }
         DynamicIslandExpandedRegion(.bottom) {
           VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(state.headline)
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .foregroundColor(.white)
+                .lineLimit(2)
+              Text(state.mealName)
+                .font(.caption)
+                .foregroundColor(.white.opacity(0.6))
+                .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             RunBar(state: state, status: status)
             if let question = state.question, !status.ended {
               HStack(spacing: 6) {

@@ -944,6 +944,8 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
       mealName: shortName,
       step,
       label: pages[step].labels[i] ?? `Step ${step + 1}`,
+      headline: splitStep(steps[step]).lead.replace(/[.!?]+$/, ""),
+      steps: steps.length,
       short: time.short,
       extra: time.extraSeconds,
       seconds: time.seconds,

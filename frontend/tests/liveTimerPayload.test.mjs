@@ -13,6 +13,8 @@ const timer = (over = {}) => ({
   step: 2,
   label: "Chicken",
   short: "10 min",
+  headline: "Sauté the chicken until golden",
+  steps: 6,
   total: 600,
   extra: 60,
   endAt: NOW + 300_000,
@@ -34,6 +36,9 @@ test("a running timer: its step, label, end time and run length", () => {
   assert.deepEqual(out.adobo, {
     label: "Chicken",
     context: "Adobo · Step 3",
+    headline: "Sauté the chicken until golden",
+    mealName: "Adobo",
+    stepCount: 6,
     step: 2,
     endAt: NOW + 300_000,
     total: 600,
@@ -80,4 +85,10 @@ test("the doneness question shows while it runs", () => {
 test("each meal gets its own", () => {
   const out = liveTimerPayloads(all(timer(), timer({ id: "sinigang#1#0", mealKey: "sinigang", mealName: "Sinigang" })));
   assert.deepEqual(Object.keys(out).sort(), ["adobo", "sinigang"]);
+});
+
+test("a timer saved before headlines: the label stands in, no step count", () => {
+  const out = liveTimerPayloads(all(timer({ headline: undefined, steps: undefined })));
+  assert.equal(out.adobo.headline, "Chicken");
+  assert.equal(out.adobo.stepCount, 0);
 });

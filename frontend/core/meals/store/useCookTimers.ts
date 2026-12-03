@@ -32,6 +32,11 @@ export type CookTimer = {
   label: string;
   /** "1 min": the time the step asked for. */
   short: string;
+  /** The step's headline ("Sauté the shrimp until pink"), for the
+   *  lock-screen timer. Missing on timers saved before 2026-12-04. */
+  headline?: string;
+  /** How many steps the meal has ("Step 3 of 6"). Same. */
+  steps?: number;
   /** This run's length, in seconds (extra time starts a new run). */
   total: number;
   /** What it offers when it rings, in seconds. */
@@ -58,7 +63,7 @@ export type CookTimer = {
   early: number | null;
 };
 
-export type TimerSpec = Pick<CookTimer, "id" | "mealKey" | "mealName" | "step" | "label" | "short" | "extra"> & {
+export type TimerSpec = Pick<CookTimer, "id" | "mealKey" | "mealName" | "step" | "label" | "short" | "extra" | "headline" | "steps"> & {
   seconds: number;
   /** The step's doneness cue, with when to check (see checkBefore). */
   check: { question: string; before: number } | null;

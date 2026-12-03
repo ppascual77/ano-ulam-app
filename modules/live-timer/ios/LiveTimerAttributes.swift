@@ -10,6 +10,12 @@ struct LiveTimerAttributes: ActivityAttributes {
     var label: String
     /** "Adobo · Step 3" */
     var context: String
+    /** The step's headline ("Sauté the shrimp until pink"). */
+    var headline: String
+    /** "Sipo Eggs" */
+    var mealName: String
+    /** How many steps the meal has; 0 when unknown. */
+    var stepCount: Int
     /** The timer's step (0-based), for the tap back into cook mode. */
     var step: Int
     /** Running: when it ends, seconds since 1970. nil while paused. */

@@ -10,6 +10,13 @@ export type LiveTimerPayload = {
   label: string;
   /** "Adobo · Step 3" */
   context: string;
+  /** The step's headline ("Sauté the shrimp until pink"); the label when
+   *  the timer has none. */
+  headline: string;
+  /** "Sipo Eggs" */
+  mealName: string;
+  /** How many steps the meal has; 0 when unknown. */
+  stepCount: number;
   /** 0-based, for the tap back into cook mode. */
   step: number;
   /** Running: when it ends (ms since 1970). null while paused. */

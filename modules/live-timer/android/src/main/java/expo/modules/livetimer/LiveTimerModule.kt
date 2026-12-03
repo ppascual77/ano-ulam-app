@@ -27,6 +27,9 @@ import expo.modules.kotlin.records.Record
 class TimerPayload : Record {
   @Field val label: String = ""
   @Field val context: String = ""
+  @Field val headline: String = ""
+  @Field val mealName: String = ""
+  @Field val stepCount: Int = 0
   @Field val step: Int = 0
   /** Running: when it ends, ms since 1970. null while paused. */
   @Field val endAt: Double? = null
@@ -109,12 +112,14 @@ class LiveTimerModule : Module() {
       val now = System.currentTimeMillis()
       val running = !payload.paused && !payload.done && endAt != null && endAt > now
       val more = if (payload.more > 0) (if (payload.more == 1) " · +1 more timer" else " · +${payload.more} more timers") else ""
+      val headline = payload.headline.ifEmpty { payload.label }
+      val stepLine = if (payload.stepCount > 0) "Step ${payload.step + 1} of ${payload.stepCount}" else "Step ${payload.step + 1}"
       val builder = NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(smallIcon())
         .setColor(Color.parseColor(BRAND_GREEN))
-        .setContentTitle(if (payload.paused) "${payload.label} · Paused, ${clock(payload.left)} left" else payload.label)
-        .setContentText(payload.question ?: payload.context)
-        .setSubText(payload.context + more)
+        .setContentTitle(if (payload.paused) "Paused, ${clock(payload.left)} left · $headline" else headline)
+        .setContentText(payload.question ?: "$stepLine · ${payload.mealName}")
+        .setSubText(payload.mealName + more)
         .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
         .setPriority(NotificationCompat.PRIORITY_LOW)
         .setOngoing(true)
