@@ -17,14 +17,14 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { Bell, Check, Eye, Pause, Play, Timer, X } from "lucide-react-native";
 import { useShallow } from "zustand/react/shallow";
 import { Text } from "@/frontend/components/ui/Text";
 import { Button } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { extraLabel, formatClock, type StepTime } from "../../utils/stepTimers";
-import { checkMark, timeLeft, timerState, useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
+import { timeLeft, timerState, useCookTimers, type CookTimer, type TimerSpec } from "../../store/useCookTimers";
 
 // Cook mode's step timers, one capsule everywhere (the mock Patrick approved,
 // 2026-12-03):
@@ -36,15 +36,13 @@ import { checkMark, timeLeft, timerState, useCookTimers, type CookTimer, type Ti
 //   done      the line closes the loop, holds a beat, then the capsule turns
 //             solid orange (keeping the width it ran at), the bell swings
 //             twice and it pulses 3 times. Extra time is in the banner.
-//   check     (a step that says how to tell it's done) a green dot on the
-//             border marks the check point; when the line reaches it the dot
-//             pops and a card asks the step's question under the timer
+//   check     (a step that says how to tell it's done) a little before the
+//             end, a quiet line under the timer asks the step's question
 //   early     "Yes, it's done": a quiet green "Done early", no ring
 // The same capsule, smaller, sits under the progress bar for timers running
 // on other steps.
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const EASE = Easing.out(Easing.cubic);
 
 // Raw values for animated styles and the SVG (classes can't reach them).
@@ -102,18 +100,12 @@ function TimerEdge({
   progress,
   state,
   strokeWidth,
-  mark,
-  markOpen,
 }: {
   width: number;
   height: number;
   progress: SharedValue<number>;
   state: "running" | "paused" | "done";
   strokeWidth: number;
-  /** The check point along the run (0 to 1), or null. */
-  mark: number | null;
-  /** The line has reached it: the dot pops once. */
-  markOpen: boolean;
 }) {
   const inset = strokeWidth / 2 + 0.25;
   const w = width - inset * 2;
@@ -132,26 +124,7 @@ function TimerEdge({
     fade.value = state === "done" ? withDelay(FLOOD_DELAY, withTiming(0, { duration: 250 })) : 1;
   }, [state]);
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
-  const pop = useSharedValue(1);
-  useEffect(() => {
-    if (markOpen) pop.value = withSequence(withTiming(2.1, { duration: 160, easing: Easing.out(Easing.quad) }), withTiming(1, { duration: 260, easing: EASE }));
-  }, [markOpen]);
-  const dotProps = useAnimatedProps(() => ({ r: 3.6 * pop.value }));
   if (width <= 0) return null;
-  // Where the check point falls on the path: top edge, right curve, bottom
-  // edge, left curve, in drawing order.
-  let dot: [number, number] | null = null;
-  if (mark != null) {
-    const flat = Math.max(w - 2 * r, 0);
-    let at = mark * length;
-    if (at <= flat) dot = [inset + r + at, inset];
-    else if ((at -= flat) <= Math.PI * r) dot = [inset + w - r + r * Math.cos(-Math.PI / 2 + at / r), inset + r + r * Math.sin(-Math.PI / 2 + at / r)];
-    else if ((at -= Math.PI * r) <= flat) dot = [inset + w - r - at, inset + h];
-    else {
-      at -= flat;
-      dot = [inset + r + r * Math.cos(Math.PI / 2 + at / r), inset + r + r * Math.sin(Math.PI / 2 + at / r)];
-    }
-  }
   return (
     <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0, width, height }, fadeStyle]}>
       <Svg width={width} height={height}>
@@ -165,7 +138,6 @@ function TimerEdge({
           strokeDasharray={[length, length]}
           animatedProps={line}
         />
-        {dot && <AnimatedCircle cx={dot[0]} cy={dot[1]} fill={colors.primary} stroke={colors.white} strokeWidth={1.5} animatedProps={dotProps} />}
       </Svg>
     </Animated.View>
   );
@@ -260,8 +232,6 @@ function CapsuleShell({
             progress={progress}
             state={state}
             strokeWidth={strokeWidth}
-            mark={checkMark(timer)}
-            markOpen={timer.check?.state === "open"}
           />
         )}
         {children}
@@ -314,21 +284,68 @@ function IconButton({ onPress, label, children }: { onPress: () => void; label: 
 
 const CHIP_HEIGHT = 44;
 
+/** Hands-free's lead-in on the next timer: its Start fills up over the
+ *  seconds left ("Starts in 4"), a tap starts it now, ✕ is "Not yet". */
+type LeadIn = { startsAt: number; onNotYet: () => void };
+
+function LeadInChip({ time, leadIn, onStart, reduceMotion }: { time: StepTime; leadIn: LeadIn; onStart: () => void; reduceMotion: boolean }) {
+  useClock(true);
+  const fill = useSharedValue(0);
+  useEffect(() => {
+    const left = Math.max(0, leadIn.startsAt - Date.now());
+    fill.value = 0;
+    fill.value = withTiming(1, { duration: left, easing: Easing.linear });
+    return () => cancelAnimation(fill);
+  }, [leadIn.startsAt]);
+  const fillStyle = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
+  const seconds = Math.max(1, Math.ceil((leadIn.startsAt - Date.now()) / 1000));
+  return (
+    <Animated.View
+      entering={reduceMotion ? FadeIn.duration(200) : FadeIn.duration(250)}
+      className="h-11 flex-row items-center gap-2.5 self-start rounded-full border-2 border-primary/20 bg-white pl-3.5 pr-1"
+    >
+      <Timer color={colors.primary} size={18} strokeWidth={2.4} />
+      <Text className="font-inter-bold text-body-lg text-ink-emphasis">{time.short}</Text>
+      <Pressable
+        onPress={onStart}
+        accessibilityRole="button"
+        accessibilityLabel={`${time.short} timer starts in ${seconds} seconds. Start it now`}
+        className="ml-0.5 h-9 flex-row items-center overflow-hidden rounded-full bg-primary/40 active:opacity-80"
+      >
+        <Animated.View pointerEvents="none" className="absolute bottom-0 left-0 top-0 bg-primary" style={fillStyle} />
+        <View className="flex-row items-center gap-1.5 pl-3 pr-3.5">
+          <Play color={colors.white} fill={colors.white} size={11} />
+          <Text className="font-inter-semibold text-small text-white" style={{ fontVariant: ["tabular-nums"] }}>
+            {`Starts in ${seconds}`}
+          </Text>
+        </View>
+      </Pressable>
+      <IconButton onPress={leadIn.onNotYet} label="Not yet, start it later myself">
+        <X color={colors.ink.emphasis} size={16} strokeWidth={2.6} />
+      </IconButton>
+    </Animated.View>
+  );
+}
+
 /** One time in the step: ready to start, or the timer itself. */
 function StepTimerChip({
   time,
   timer,
   onStart,
+  leadIn,
   reduceMotion,
 }: {
   time: StepTime;
   timer: CookTimer | undefined;
   onStart: () => void;
+  leadIn: LeadIn | null;
   reduceMotion: boolean;
 }) {
   const { pause, resume, stop } = useCookTimers(useShallow((s) => ({ pause: s.pause, resume: s.resume, stop: s.stop })));
   const state = timer ? timerState(timer) : null;
   useClock(state === "running");
+
+  if (!timer && leadIn) return <LeadInChip time={time} leadIn={leadIn} onStart={onStart} reduceMotion={reduceMotion} />;
 
   if (!timer) {
     return (
@@ -418,12 +435,11 @@ function CheckCard({ timer, reduceMotion }: { timer: CookTimer; reduceMotion: bo
     <Animated.View
       entering={reduceMotion ? FadeIn.duration(200) : FadeInDown.duration(320).easing(EASE)}
       exiting={FadeOut.duration(150)}
-      className="mt-2.5 rounded-2xl border border-ink-emphasis/10 bg-white p-3"
-      style={{ shadowColor: colors.black, shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}
+      className="mt-2.5 rounded-2xl bg-ink-emphasis/5 p-3"
       accessibilityLiveRegion="polite"
     >
       <View className="flex-row items-start gap-2.5">
-        <View className="h-8 w-8 items-center justify-center rounded-full bg-tinted-bg">
+        <View className="h-8 w-8 items-center justify-center rounded-full bg-white">
           <Eye color={colors.primary} size={16} strokeWidth={2.2} />
         </View>
         <View className="flex-1">
@@ -456,12 +472,15 @@ export function StepTimers({
   times,
   specFor,
   onStart,
+  leadIn,
   reduceMotion,
 }: {
   times: StepTime[];
   /** The timer's id and labels for the step's `i`th time. */
   specFor: (i: number) => TimerSpec;
   onStart: (spec: TimerSpec) => void;
+  /** Hands-free is about to start the `index`th time's timer. */
+  leadIn?: (LeadIn & { index: number }) | null;
   reduceMotion: boolean;
 }) {
   const ids = times.map((_, i) => specFor(i).id);
@@ -474,7 +493,13 @@ export function StepTimers({
         const asking = timer?.check?.state === "open" && !timer.done && timer.early == null;
         return (
           <View key={ids[i]} className={asking ? "w-full" : ""}>
-            <StepTimerChip time={time} timer={timer} onStart={() => onStart(specFor(i))} reduceMotion={reduceMotion} />
+            <StepTimerChip
+              time={time}
+              timer={timer}
+              onStart={() => onStart(specFor(i))}
+              leadIn={leadIn && leadIn.index === i ? leadIn : null}
+              reduceMotion={reduceMotion}
+            />
             {asking && <CheckCard timer={timer} reduceMotion={reduceMotion} />}
           </View>
         );
