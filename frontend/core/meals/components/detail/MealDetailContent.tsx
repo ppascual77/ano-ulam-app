@@ -1050,7 +1050,7 @@ export function MealDetailContent({
                               onPress={() => cookMode.current?.open(i)}
                               accessibilityRole="link"
                               accessibilityHint="Opens cook mode on this step, with its timer"
-                              className="font-inter-semibold text-primary underline"
+                              className="font-inter-semibold text-primary"
                             >
                               {part.text}
                             </Text>
