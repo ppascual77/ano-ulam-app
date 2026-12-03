@@ -20,6 +20,8 @@ import type { IngredientType, MealType } from "../../mealTypes";
 import { openProfile } from "@/frontend/core/users/openProfile";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { trackProPageOpened } from "@/frontend/core/analytics/analytics";
+import { router } from "expo-router";
+import { usePriceWatchTarget } from "@/frontend/core/prices/store/usePriceWatchTarget";
 
 // The meal detail is full screen; the ingredient sheet tops out at 75% of
 // it, so it reads as a sheet on top rather than a second full screen.
@@ -101,6 +103,14 @@ export function MealDetailSheet({
   const profileAfterClose = useRef<string | null>(null);
   const openPosterProfile = (posterId: string) => {
     profileAfterClose.current = posterId;
+    onClose();
+  };
+  // Same for "Open in Price Watch" from an ingredient's price trend: close,
+  // then switch tabs with that commodity's detail queued.
+  const priceWatchAfterClose = useRef<string | null>(null);
+  const openInPriceWatch = (commodityId: string) => {
+    priceWatchAfterClose.current = commodityId;
+    setSelectedIngredient(null);
     onClose();
   };
   const savedMeals = useSavedMealActions();
@@ -235,6 +245,12 @@ export function MealDetailSheet({
         const posterId = profileAfterClose.current;
         profileAfterClose.current = null;
         if (posterId) openProfile(posterId, meId);
+        const commodityId = priceWatchAfterClose.current;
+        priceWatchAfterClose.current = null;
+        if (commodityId) {
+          usePriceWatchTarget.getState().open(commodityId);
+          router.navigate("/price-watch");
+        }
         onClosed?.();
       }}
       fullScreen
@@ -248,6 +264,9 @@ export function MealDetailSheet({
             onClose={() => setSelectedIngredient(null)}
             maxHeightPercent={INGREDIENT_SHEET_HEIGHT_PERCENT}
             onLockedPro={() => setFeatureSheet("micronutrients")}
+            mealName={renderedMeal?.name}
+            onOpenPriceWatch={openInPriceWatch}
+            onLockedAlerts={() => setFeatureSheet("alerts")}
           />
           <PriceInfoSheet info={priceInfo} onClose={() => setPriceInfo(null)} maxHeightPercent={INGREDIENT_SHEET_HEIGHT_PERCENT} />
           <ConfirmSheet

@@ -64,6 +64,8 @@ async function loadPriceItems(): Promise<PriceItem[]> {
 
 // Every DA commodity with a price, for Price Watch and Home's best value
 // meals. ~200 rows, so filtering, search and sorting happen client-side.
-export function usePriceItems() {
-  return useQuery({ queryKey: priceKeys.items, queryFn: loadPriceItems, staleTime: 10 * 60 * 1000 });
+// `enabled: false` skips the fetch (an ingredient with no DA link) but still
+// reads what's cached.
+export function usePriceItems({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: priceKeys.items, queryFn: loadPriceItems, staleTime: 10 * 60 * 1000, enabled });
 }

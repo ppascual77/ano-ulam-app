@@ -15,7 +15,7 @@ import { AppText, CarouselIndicator } from "@/frontend/components/ui";
 import type { PriceItem } from "@/frontend/core/prices/utils/prices";
 import { FRESH_PICK_CARD_HEIGHT, FreshPickCard } from "./FreshPickCard";
 import { BOARD_ROWS, FreshPicksBoard } from "./FreshPicksBoard";
-import { PriceAlertBell } from "./PriceAlertBell";
+import { PriceAlertBell } from "@/frontend/core/prices/components/PriceAlertBell";
 
 // Card slides after the board: picks #4 to #7.
 const PICK_CARDS = 4;

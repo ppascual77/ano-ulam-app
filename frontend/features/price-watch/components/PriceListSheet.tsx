@@ -8,7 +8,7 @@ import { colors } from "@/frontend/constants/theme";
 import { formatPeso, matchesPriceSearch, unitSuffix, type PriceCategory, type PriceItem } from "@/frontend/core/prices/utils/prices";
 import { priceWatchCategories } from "../constants/categories";
 import { ChangePill, PriceRow } from "./PriceRow";
-import { PriceSparkline } from "./PriceSparkline";
+import { PriceSparkline } from "@/frontend/core/prices/components/PriceSparkline";
 
 type Sort = "drop" | "price" | "az";
 const SORTS: { id: Sort; label: string }[] = [

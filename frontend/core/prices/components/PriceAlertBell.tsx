@@ -17,7 +17,11 @@ import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 // - Pro: on (a ringing bell, green) or off (a crossed-out bell); a tap turns
 //   the alerts on or off, same as Settings. Pushes switched off for the app
 //   entirely: it says where to turn them on instead.
-export function PriceAlertBell() {
+//
+// `onLocked`: inside another sheet (Meal Details), a free user's tap calls
+// this instead, so the caller opens its own inline Pro sheet: this one's is a
+// native Modal, and two don't stack.
+export function PriceAlertBell({ onLocked }: { onLocked?: () => void } = {}) {
   const isPro = useIsPro();
   const { isSignedIn } = useAuth();
   const settings = useAccountSettings();
@@ -29,7 +33,7 @@ export function PriceAlertBell() {
 
   const press = () => {
     void Haptics.selectionAsync();
-    if (!isPro) return setSheetOpen(true);
+    if (!isPro) return onLocked ? onLocked() : setSheetOpen(true);
     if (!pushOn) {
       return showGlobalToast({ tone: "error", message: "Notifications are off. Turn them on in Settings to get price alerts." });
     }
@@ -61,7 +65,7 @@ export function PriceAlertBell() {
           </View>
         )}
       </Pressable>
-      <ProFeatureSheet feature={sheetOpen ? "alerts" : null} onClose={() => setSheetOpen(false)} />
+      {!onLocked && <ProFeatureSheet feature={sheetOpen ? "alerts" : null} onClose={() => setSheetOpen(false)} />}
     </>
   );
 }

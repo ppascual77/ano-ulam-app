@@ -3,7 +3,7 @@ import { Text } from "@/frontend/components/ui/Text";
 import { formatPeso, trendOf, unitSuffix, type PriceItem } from "@/frontend/core/prices/utils/prices";
 import { FRESH_PICK_CARD_HEIGHT } from "./FreshPickCard";
 import { RollingPrice } from "./RollingPrice";
-import { TREND_TEXT, TrendIcon } from "./TrendIcon";
+import { TREND_TEXT, TrendIcon } from "@/frontend/core/prices/components/TrendIcon";
 
 // Each row starts rolling a beat after the one above.
 const ROW_DELAY_MS = 220;
