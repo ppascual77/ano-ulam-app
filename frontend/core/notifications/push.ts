@@ -71,6 +71,9 @@ async function ensureAndroidChannel() {
 // show over whatever is on screen (people can turn them down separately in
 // Android's settings without losing the other notifications).
 const TIMER_CHANNEL = "timers";
+// The doneness check ("Check the pork") is a buzz without a sound: its own
+// channel, since Android sets sound per channel.
+const CHECK_CHANNEL = "timer-checks";
 let timerChannelReady = false;
 async function ensureTimerChannel() {
   if (Platform.OS !== "android" || !Notifications || timerChannelReady) return;
@@ -81,6 +84,13 @@ async function ensureTimerChannel() {
       sound: "default",
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#E36B17",
+    });
+    await Notifications.setNotificationChannelAsync(CHECK_CHANNEL, {
+      name: "Cooking timer checks",
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: null,
+      vibrationPattern: [0, 200],
+      lightColor: "#286046",
     });
     timerChannelReady = true;
   } catch (err) {
@@ -188,16 +198,18 @@ export async function scheduleTimerAlert(alert: {
   body: string;
   seconds: number;
   data: Record<string, unknown>;
+  /** No sound, just a buzz (the doneness check). */
+  quiet?: boolean;
 }): Promise<string | null> {
   if (!Notifications) return null;
   try {
     await ensureTimerChannel();
     return await Notifications.scheduleNotificationAsync({
-      content: { title: alert.title, body: alert.body, data: alert.data, sound: "default" },
+      content: { title: alert.title, body: alert.body, data: alert.data, sound: alert.quiet ? false : "default" },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: Math.max(1, Math.round(alert.seconds)),
-        channelId: TIMER_CHANNEL,
+        channelId: alert.quiet ? CHECK_CHANNEL : TIMER_CHANNEL,
       },
     });
   } catch (err) {

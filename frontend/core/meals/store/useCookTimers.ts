@@ -11,6 +11,12 @@ import { allowTimerAlerts, cancelTimerAlert, scheduleTimerAlert, setShownInApp }
 // pause or stop and rescheduled on resume or extra time. While the timer's
 // own cook mode is open and the app is in front, that notification stays
 // quiet (setShownInApp): cook mode rings it itself (chime, haptic, banner).
+//
+// Doneness checks: a timer whose step says how to tell it's done ("until no
+// longer pink") gets a check point a little before the end (checkBefore).
+// There cook mode opens a card asking the step's question, and a second,
+// soundless notification covers a locked phone. "Yes, it's done" stops the
+// timer early, quietly; "Not yet" lets it run on.
 
 export type CookTimer = {
   id: string;
@@ -39,9 +45,21 @@ export type CookTimer = {
   /** The scheduled alert, and which run it was scheduled for. */
   alertId: string | null;
   run: number;
+  /** The doneness check, when the step gives a cue: asked `before` seconds
+   *  before the end. "pending" until then, "open" while its card shows,
+   *  "answered" once "Not yet" is tapped (or time's up). */
+  check: { question: string; before: number; state: "pending" | "open" | "answered" } | null;
+  checkAlertId: string | null;
+  /** Stopped with "Yes, it's done": after this many seconds. Quiet, and
+   *  gone once cook mode moves to another step. */
+  early: number | null;
 };
 
-export type TimerSpec = Pick<CookTimer, "id" | "mealKey" | "mealName" | "step" | "label" | "short" | "extra"> & { seconds: number };
+export type TimerSpec = Pick<CookTimer, "id" | "mealKey" | "mealName" | "step" | "label" | "short" | "extra"> & {
+  seconds: number;
+  /** The step's doneness cue, with when to check (see checkBefore). */
+  check: { question: string; before: number } | null;
+};
 
 type CookTimersState = {
   timers: Record<string, CookTimer>;
@@ -58,6 +76,12 @@ type CookTimersState = {
   finish: (id: string, silent: boolean) => void;
   /** The banner's Done, or the timer's ✕: gone. */
   stop: (id: string) => void;
+  /** Check time: its card opens. */
+  openCheck: (id: string) => void;
+  /** "Not yet": the card closes and the timer runs on. */
+  answerCheck: (id: string) => void;
+  /** "Yes, it's done": stopped early, no ring. */
+  doneEarly: (id: string) => void;
   setOpenMeal: (mealKey: string | null) => void;
   requestJump: (mealKey: string, step: number) => void;
   clearJump: () => void;
@@ -66,8 +90,13 @@ type CookTimersState = {
 /** Seconds left on a timer now. */
 export const timeLeft = (t: CookTimer, now = Date.now()) => (t.endAt != null ? Math.max(0, (t.endAt - now) / 1000) : t.left);
 
-export type TimerState = "running" | "paused" | "done";
-export const timerState = (t: CookTimer): TimerState => (t.done ? "done" : t.endAt != null ? "running" : "paused");
+export type TimerState = "running" | "paused" | "done" | "early";
+export const timerState = (t: CookTimer): TimerState => (t.early != null ? "early" : t.done ? "done" : t.endAt != null ? "running" : "paused");
+
+/** Where the check point sits along the timer's run (0 to 1), while it's
+ *  still to come or open. */
+export const checkMark = (t: CookTimer): number | null =>
+  t.check && t.check.state !== "answered" && t.total > t.check.before ? 1 - t.check.before / t.total : null;
 
 // The alert for a run, kept only if that run is still the current one when
 // scheduling finishes (a quick pause or stop can come first).
@@ -91,8 +120,33 @@ function scheduleAlert(timer: CookTimer, seconds: number) {
     .catch(() => {});
 }
 
+// The check's quiet notification, if the check is still to come.
+function scheduleCheckAlert(timer: CookTimer, secondsLeft: number) {
+  const check = timer.check;
+  if (!check || check.state !== "pending" || secondsLeft <= check.before + 1) return;
+  const run = timer.run;
+  void allowTimerAlerts()
+    .then(() =>
+      scheduleTimerAlert({
+        title: `Check the ${timer.label.toLowerCase()}`,
+        body: `${check.question} ${check.before >= 60 ? `${check.before / 60} min` : `${check.before} sec`} left on your Step ${timer.step + 1} timer.`,
+        seconds: secondsLeft - check.before,
+        data: { type: "cook_timer_check", mealKey: timer.mealKey, step: timer.step, timerId: timer.id },
+        quiet: true,
+      }),
+    )
+    .then((checkAlertId) => {
+      if (!checkAlertId) return;
+      const current = useCookTimers.getState().timers[timer.id];
+      if (!current || current.run !== run || current.endAt == null || current.check?.state !== "pending") return cancelTimerAlert(checkAlertId);
+      useCookTimers.setState((s) => ({ timers: { ...s.timers, [timer.id]: { ...current, checkAlertId } } }));
+    })
+    .catch(() => {});
+}
+
 function dropAlert(timer: CookTimer | undefined) {
   if (timer?.alertId) cancelTimerAlert(timer.alertId);
+  if (timer?.checkAlertId) cancelTimerAlert(timer.checkAlertId);
 }
 
 export const useCookTimers = create<CookTimersState>((set, get) => {
@@ -109,10 +163,13 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
       ringing: false,
       doneAt: null,
       alertId: null,
+      checkAlertId: null,
+      early: null,
       run: base.run + 1,
     };
     put(timer);
     scheduleAlert(timer, seconds);
+    scheduleCheckAlert(timer, seconds);
   };
 
   return {
@@ -120,9 +177,22 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
     openMeal: null,
     jump: null,
     start: (spec) => {
-      const { seconds, ...rest } = spec;
+      const { seconds, check, ...rest } = spec;
       runFor(
-        { ...rest, total: seconds, endAt: null, left: seconds, done: false, ringing: false, doneAt: null, alertId: null, run: get().timers[spec.id]?.run ?? 0 },
+        {
+          ...rest,
+          total: seconds,
+          endAt: null,
+          left: seconds,
+          done: false,
+          ringing: false,
+          doneAt: null,
+          alertId: null,
+          run: get().timers[spec.id]?.run ?? 0,
+          check: check ? { ...check, state: "pending" } : null,
+          checkAlertId: null,
+          early: null,
+        },
         seconds,
       );
     },
@@ -130,7 +200,7 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
       const t = get().timers[id];
       if (!t || t.endAt == null) return;
       dropAlert(t);
-      put({ ...t, left: timeLeft(t), endAt: null, alertId: null, run: t.run + 1 });
+      put({ ...t, left: timeLeft(t), endAt: null, alertId: null, checkAlertId: null, run: t.run + 1 });
     },
     resume: (id) => {
       const t = get().timers[id];
@@ -140,15 +210,27 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
     addTime: (id, seconds) => {
       const t = get().timers[id];
       if (!t) return;
-      // Done: a new run of just the extra. Still going: added on.
-      if (t.done) runFor(t, seconds);
+      // Done: a new run of just the extra (its check has passed). Still
+      // going: added on.
+      if (t.done) runFor({ ...t, check: t.check && { ...t.check, state: "answered" } }, seconds);
       else runFor(t, timeLeft(t) + seconds, t.total + seconds);
     },
     finish: (id, silent) => {
       const t = get().timers[id];
       if (!t || t.done) return;
-      // Its alert has fired (or is firing now): nothing to cancel.
-      put({ ...t, done: true, ringing: !silent, endAt: null, left: 0, doneAt: Date.now(), alertId: null });
+      // Its alerts have fired (or are firing now): nothing to cancel. An
+      // unanswered check card folds away.
+      put({
+        ...t,
+        done: true,
+        ringing: !silent,
+        endAt: null,
+        left: 0,
+        doneAt: Date.now(),
+        alertId: null,
+        checkAlertId: null,
+        check: t.check && { ...t.check, state: "answered" },
+      });
     },
     stop: (id) => {
       const t = get().timers[id];
@@ -157,6 +239,34 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
       set((s) => {
         const { [id]: _, ...timers } = s.timers;
         return { timers };
+      });
+    },
+    openCheck: (id) => {
+      const t = get().timers[id];
+      if (!t?.check || t.check.state !== "pending") return;
+      // Its quiet notification has fired by now (or is firing).
+      put({ ...t, check: { ...t.check, state: "open" }, checkAlertId: null });
+    },
+    answerCheck: (id) => {
+      const t = get().timers[id];
+      if (!t?.check) return;
+      if (t.checkAlertId) cancelTimerAlert(t.checkAlertId);
+      put({ ...t, check: { ...t.check, state: "answered" }, checkAlertId: null });
+    },
+    doneEarly: (id) => {
+      const t = get().timers[id];
+      if (!t || t.done) return;
+      dropAlert(t);
+      const took = t.total - timeLeft(t);
+      put({
+        ...t,
+        early: took,
+        endAt: null,
+        left: 0,
+        alertId: null,
+        checkAlertId: null,
+        check: t.check && { ...t.check, state: "answered" },
+        run: t.run + 1,
       });
     },
     setOpenMeal: (mealKey) => set({ openMeal: mealKey }),
@@ -169,5 +279,7 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
 // cook mode rings it itself.
 setShownInApp(
   (data) =>
-    data.type === "cook_timer" && AppState.currentState === "active" && data.mealKey === useCookTimers.getState().openMeal,
+    (data.type === "cook_timer" || data.type === "cook_timer_check") &&
+    AppState.currentState === "active" &&
+    data.mealKey === useCookTimers.getState().openMeal,
 );

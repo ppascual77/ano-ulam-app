@@ -155,3 +155,59 @@ export function splitByTimes(text: string, times: Pick<StepTime, "start" | "end"
   if (at < text.length) out.push({ text: text.slice(at), time: null });
   return out;
 }
+
+// ---- Doneness checks ----
+// A time whose step also says how to tell it's done ("cook for 5 to 7
+// minutes, until it's no longer pink in the middle") asks the cook to check
+// a little before time's up, so they can stop early.
+
+/** How to tell a step's time is done, as the step words it. */
+export type DonenessCue = {
+  /** "until it's no longer pink in the middle", as in the step (underlined). */
+  phrase: string;
+  /** "No longer pink in the middle?": the check card's question. */
+  question: string;
+};
+
+// Words that describe how food looks, feels or smells when it's done.
+// "Until combined" / "until smooth" are about mixing, not cooking: no check.
+const CUE_WORDS =
+  /\b(golden|brown(?:ed)?|tender|soft(?:ened)?|translucent|wilt(?:ed|s)?|fragrant|aromatic|thick(?:ens|ened)?|reduc(?:ed|es)|cooked through|done|no longer pink|opaque|crisp(?:y)?|caramel(?:ized|ised)|bubbl(?:y|ing)|melt(?:ed|s)|absorbed|evaporated|charred|puffed|firm|set)\b/i;
+// "until ..." up to the end of its clause.
+const UNTIL = /\buntil\s+([^,.;!?()]{3,70})/gi;
+// Leading words the question drops: "it's no longer pink" -> "no longer pink".
+const LEAD_IN = /^(?:it's|it is|they're|they are|it|they|everything is|all is)\s+/i;
+
+/** Sentence bounds around `at` in `text`. */
+function sentenceAround(text: string, at: number): { start: number; end: number } {
+  const before = text.slice(0, at);
+  const marks = [...before.matchAll(/[.!?]\s+/g)];
+  const start = marks.length ? marks[marks.length - 1].index! + marks[marks.length - 1][0].length : 0;
+  const next = text.slice(at).search(/[.!?](\s|$)/);
+  return { start, end: next < 0 ? text.length : at + next + 1 };
+}
+
+/** The doneness cue for a time: an "until ..." in the time's own sentence
+ *  (after the time) or in the next one. null when the step gives none. */
+export function findDonenessCue(text: string, time: Pick<StepTime, "start" | "end">): DonenessCue | null {
+  const own = sentenceAround(text, time.start);
+  const following = own.end < text.length ? sentenceAround(text, Math.min(text.length - 1, own.end + 1)) : null;
+  const windows = [{ from: time.end, to: own.end }, ...(following ? [{ from: following.start, to: following.end }] : [])];
+  for (const { from, to } of windows) {
+    for (const m of text.slice(from, to).matchAll(UNTIL)) {
+      if (!CUE_WORDS.test(m[1])) continue;
+      const at = from + m.index!;
+      const core = m[1].trim().replace(LEAD_IN, "");
+      return { phrase: text.slice(at, at + m[0].trimEnd().length), question: `${core[0].toUpperCase()}${core.slice(1)}?` };
+    }
+  }
+  return null;
+}
+
+/** When the check comes, in seconds before the end: 1 min for timers of 5
+ *  min or more, 30 s for 1 to 5 min, none under a minute. */
+export function checkBefore(seconds: number): number | null {
+  if (seconds >= 300) return 60;
+  if (seconds >= 60) return 30;
+  return null;
+}
