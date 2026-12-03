@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extraFor, findStepTimes, formatClock, shortDuration, splitByTimes } from "@/frontend/core/meals/utils/stepTimers";
+import { checkBefore, extraFor, findDonenessCue, findStepTimes, formatClock, shortDuration, splitByTimes } from "@/frontend/core/meals/utils/stepTimers";
 
 const one = (text) => {
   const times = findStepTimes(text);
@@ -92,4 +92,31 @@ test("timers: text split around the times, for underlining", () => {
     { text: "3 minutes", time: 0 },
     { text: ", then drain.", time: null },
   ]);
+});
+
+test("checks: a doneness cue after the time, or in the next sentence", () => {
+  const text = "Add the pork and cook for 5 to 7 minutes. Stir now and then, until it's no longer pink in the middle.";
+  const [time] = findStepTimes(text);
+  const cue = findDonenessCue(text, time);
+  assert.equal(cue?.phrase, "until it's no longer pink in the middle");
+  assert.equal(cue?.question, "No longer pink in the middle?");
+  assert.equal(text.indexOf(cue.phrase) > 0, true, "the phrase is the step's own words, for underlining");
+
+  const same = "Sauté the onions for 3 minutes until soft and translucent.";
+  assert.equal(findDonenessCue(same, findStepTimes(same)[0])?.question, "Soft and translucent?");
+  const golden = "Fry the garlic for 1 minute, until golden.";
+  assert.equal(findDonenessCue(golden, findStepTimes(golden)[0])?.question, "Golden?");
+});
+
+test("checks: no cue for mixing words, other sentences, or a cue before the time", () => {
+  const mix = "Whisk for 2 minutes until smooth and combined.";
+  assert.equal(findDonenessCue(mix, findStepTimes(mix)[0]), null);
+  const far = "Boil for 10 minutes. Drain. Fry the garlic until golden.";
+  assert.equal(findDonenessCue(far, findStepTimes(far)[0]), null, "two sentences away");
+  const before = "Cook until golden, then simmer for 10 minutes.";
+  assert.equal(findDonenessCue(before, findStepTimes(before)[0]), null, "the cue belongs to an earlier action");
+});
+
+test("checks: when the check comes", () => {
+  assert.deepEqual([checkBefore(300), checkBefore(420), checkBefore(120), checkBefore(60), checkBefore(45)], [60, 60, 30, 30, null]);
 });
