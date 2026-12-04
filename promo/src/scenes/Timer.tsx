@@ -15,8 +15,8 @@ import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tangl
 // app's: logo + step, the countdown, the step, the meal, a progress bar, the doneness
 // check). Then the user has left the app: the Live Activity grows into a phone, switched
 // off, that lights up on its lock screen, the clock and the same Live Activity. It ticks
-// for two seconds, then everything but the progress bar's line folds away; the line
-// springs to the middle, fills faster and faster, and pulls into a small orange alarm
+// for two seconds, then the camera pushes in on the progress bar while the phone closes
+// in around it, until the line is all that's left in the middle; it fills faster and faster, and pulls into a small orange alarm
 // clock that gives three subtle shakes, lands, rests, and springs up into the Dynamic
 // Island, where the notifications section picks up.
 
@@ -42,9 +42,8 @@ const ISL_TAP_AT = 242;
 const OPEN_AT = ISL_TAP_AT + 4; // a tap on the island expands it into the Live Activity
 const PHONE_AT = 320; // the Live Activity grows into a phone, off
 const ON_AT = 366; // it lights up: the lock screen
-const OUTRO_AT = ON_AT + 14 + 120; // after 2 s of ticking, all but the bar's line folds away
-const CENTER_AT = OUTRO_AT + 14; // the line springs to the middle
-const ACCEL_AT = CENTER_AT + 26; // and fills, faster and faster
+const OUTRO_AT = ON_AT + 14 + 120; // after 2 s of ticking, the camera pushes in on the bar
+const ACCEL_AT = OUTRO_AT + 62; // the line, alone, fills faster and faster
 const FULL_AT = ACCEL_AT + 60;
 const CIRCLE_AT = FULL_AT + 6; // the line pulls into a circle
 const CLOCK_AT = CIRCLE_AT + 16; // the circle becomes an alarm clock
@@ -64,7 +63,8 @@ const LINE = {
   w: BAR_IN_LIVE.w * LOCK_LIVE_SCALE,
   h: BAR_IN_LIVE.h * LOCK_LIVE_SCALE,
 };
-const LINE_W = 640; // the line, alone in the middle
+const LINE_W = 1040; // the line, alone in the middle, once the camera has pushed in
+const ZOOM = LINE_W / LINE.w;
 const LINE_THICK = 14;
 const CLOCK = { d: 150, cy: 960 };
 const LIFT = 14; // how far the clock lifts while it shakes
@@ -174,11 +174,16 @@ export const Timer = () => {
   const clock = sp(ON_AT + 2, { stiffness: 170, damping: 14 });
   const card = sp(ON_AT + 14, { stiffness: 160, damping: 13 });
 
-  // --- 8. All but the bar's line folds away; the line springs to the middle, fills
+  // --- 8. The camera pushes in on the bar and the phone closes in around it; the line fills
   // faster and faster, pulls into a small alarm clock (an orange silhouette) that gives
   // three subtle shakes, lands, rests, and springs up into the island.
-  const fold = sp(OUTRO_AT, { stiffness: 150, damping: 18 }); // the phone, folding away into the line
-  const center = sp(CENTER_AT, { stiffness: 130, damping: 14 });
+  // the camera pushes in on the bar (bar centre -> the middle of the frame, zoomed so the
+  // line spans the frame) while the phone closes in around the bar until it's gone
+  const cam = frame >= OUTRO_AT ? sp(OUTRO_AT, { stiffness: 70, damping: 18 }) : 0;
+  const closeIn = frame >= OUTRO_AT + 22 ? sp(OUTRO_AT + 22, { stiffness: 75, damping: 20 }) : 0;
+  const zoom = 1 + (ZOOM - 1) * cam;
+  const BAR_C = { x: LINE.left + LINE.w / 2, y: LINE.cy };
+  const camShift = { x: (540 - BAR_C.x) * cam, y: (CLOCK.cy - BAR_C.y) * cam };
   const p0 = Math.max((OUTRO_AT - (TAP_AT + 4)) / fps / STEP.seconds, 0.06);
   const fillT = interpolate(frame, [ACCEL_AT, FULL_AT], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
   const lineFill = p0 + (1 - p0) * fillT;
@@ -197,10 +202,10 @@ export const Timer = () => {
   let ly = LINE.cy;
   let lcolor = ORANGE;
   const isLine = frame < CIRCLE_AT; // track + fill; after that a single shape
-  if (frame >= CENTER_AT) {
-    lw = ratio(LINE.w, LINE_W, center);
-    lh = ratio(LINE.h, LINE_THICK, center);
-    ly = interpolate(center, [0, 1], [LINE.cy, CLOCK.cy]);
+  if (frame >= OUTRO_AT) {
+    lw = LINE.w * zoom;
+    lh = interpolate(cam, [0, 1], [LINE.h, LINE_THICK]);
+    ly = BAR_C.y + camShift.y;
   }
   if (frame >= CIRCLE_AT) {
     lw = ratio(LINE_W, LINE_THICK * 3, pull);
@@ -217,9 +222,12 @@ export const Timer = () => {
     ly = interpolate(toTopB, [0, 1], [CLOCK.cy, ISLAND.y]);
     lcolor = interpolateColors(frame, [ISLAND_AT + 2, ISLAND_AT + 9], [ORANGE, BLACK]);
   }
-  const lx = 540 + (LINE.left + LINE.w / 2 - 540) * (frame >= CENTER_AT ? 1 - Math.min(1, center) : 1);
+  const lx = frame < CIRCLE_AT ? BAR_C.x + camShift.x : 540;
   const showLine = frame >= OUTRO_AT;
-  const trackColor = interpolateColors(fold, [0, 1], ["rgba(255,255,255,0.14)", "rgba(43,52,55,0.1)"]);
+  // the track is opaque: dark while the card is still around the line, then light (ink 10%
+  // on the background) once the closing-in window is thinner than the line
+  const windowH = (1 - Math.min(1, closeIn)) * PHONE.h * zoom;
+  const trackColor = interpolateColors(windowH, [0, lh * 2.5], ["#DFE1E3", "#2C2C2D"]);
   const clockParts = frame >= CLOCK_AT + 8 ? Math.max(0, parts - partsOut) : 0;
 
   let y = ORB_Y - hop.height;
@@ -262,9 +270,16 @@ export const Timer = () => {
     y = interpolate(phoneH, [0, 1], [LIVE.top + LIVE.h / 2, PHONE.cy]);
     radius = Math.min(Math.min(w, h) / 2, interpolate(phoneH, [0, 1], [LIVE.radius, PHONE.radius]));
   }
-  const phoneGone = frame >= OUTRO_AT && fold >= 0.999;
-  // the phone folds away into the line (scaling down around it)
-  const foldOrigin = `${LINE.left + LINE.w / 2 - (540 - PHONE.w / 2)}px ${LINE.cy - PHONE_TOP}px`;
+  const phoneGone = frame >= OUTRO_AT && closeIn >= 0.999;
+  // camera and the closing-in window, in the phone's own coordinates
+  const PHONE_LEFT = 540 - PHONE.w / 2;
+  const camOrigin = `${BAR_C.x - PHONE_LEFT}px ${BAR_C.y - PHONE_TOP}px`;
+  const c = Math.min(1, closeIn);
+  const clipT = interpolate(c, [0, 1], [0, BAR_C.y - PHONE_TOP]);
+  const clipB = interpolate(c, [0, 1], [0, PHONE_TOP + PHONE.h - BAR_C.y]);
+  const clipL = interpolate(c, [0.4, 1], [0, LINE.left - PHONE_LEFT], clamp);
+  const clipR = interpolate(c, [0.4, 1], [0, PHONE_LEFT + PHONE.w - (LINE.left + LINE.w)], clamp);
+  const clipRound = interpolate(c, [0, 1], [PHONE.radius, LINE.h / 2]);
 
   const isPhone = frame >= PHONE_AT + 4;
   const screenW = w - 2 * PHONE.bezel;
@@ -293,8 +308,9 @@ export const Timer = () => {
           borderRadius: radius,
           backgroundColor: color,
           opacity: frame < GROW_AT ? dotIn : 1,
-          transform: frame < GROW_AT ? `scale(${0.4 + 0.6 * dotIn})` : frame >= OUTRO_AT ? `scale(${1 - fold})` : undefined,
-          transformOrigin: frame >= OUTRO_AT ? foldOrigin : undefined,
+          transform: frame < GROW_AT ? `scale(${0.4 + 0.6 * dotIn})` : frame >= OUTRO_AT ? `translate(${camShift.x}px, ${camShift.y}px) scale(${zoom})` : undefined,
+          transformOrigin: frame >= OUTRO_AT ? camOrigin : undefined,
+          clipPath: frame >= OUTRO_AT + 22 ? `inset(${clipT}px ${clipR}px ${clipB}px ${clipL}px round ${clipRound}px)` : undefined,
           display: phoneGone ? "none" : undefined,
           boxShadow: frame >= GROW_AT ? "0 24px 60px rgba(43,52,55,0.16)" : undefined,
           overflow: "hidden",
