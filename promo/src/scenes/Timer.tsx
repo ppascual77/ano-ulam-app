@@ -9,17 +9,18 @@ import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tangl
 
 // After the voice orb, one shape the whole way: the orb winds back into its dot, the dot
 // hops and stretches into the step's timer button, a tap starts it counting down, and the
-// running timer springs up to the top, turning black, into the Dynamic Island. The island
-// opens into the Live Activity (like the app's: logo + step, the countdown, the step, the
+// running timer springs up to the top, turning black, into the Dynamic Island: one wider
+// pill, logo left, time right. A tap on it opens into the Live Activity (like the app's: logo + step, the countdown, the step, the
 // meal, a progress bar, the doneness check), then shrinks back into the island, where
 // the notifications section picks up.
 
-export const TIMER_FRAMES = 370;
+export const TIMER_FRAMES = 420;
 
 const ORANGE = COLORS.accent;
 const STEP = { n: 5, of: 5, title: "Simmer 40 minutes", meal: "Pork Adobo", check: "Until the pork is tender", seconds: 40 * 60 }; // SAMPLE
 const BTN = { w: 600, h: 160 };
 const LIVE = { w: 960, h: 360, top: 60, radius: 64 };
+const COMPACT = { w: 600, h: ISLAND.h }; // the island with a timer running: one wider pill, logo left, time right
 
 const OUT_FRAMES = 19; // the orb winds up (VoiceOrb: 320 ms)
 const BOUNCE_AT = 22;
@@ -27,8 +28,12 @@ const GROW_AT = 60; // dot -> button
 const FINGER_AT = 104;
 const TAP_AT = 114;
 const RISE_AT = 172; // the running timer -> the island
-const OPEN_AT = 214; // island -> Live Activity
-const CLOSE_AT = 316; // and back
+const COMPACT_AT = RISE_AT + 22; // its logo and time show
+const ISL_FINGER_AT = 232;
+const ISL_TAP_AT = 242;
+const OPEN_AT = ISL_TAP_AT + 4; // a tap on the island expands it into the Live Activity
+const CLOSE_AT = 346; // and back to the pill
+const NARROW_AT = 384; // then the plain island, for the notifications
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -80,6 +85,17 @@ export const Timer = () => {
   // --- 6. The island opens into the Live Activity and closes back.
   const open = sp(OPEN_AT, { stiffness: 160, damping: 13 });
   const close = sp(CLOSE_AT, { stiffness: 170, damping: 14 });
+  const narrow = sp(NARROW_AT, { stiffness: 150, damping: 14 });
+  const islFinger = sp(ISL_FINGER_AT, { stiffness: 170, damping: 16 });
+  const islFingerOut = interpolate(frame, [ISL_TAP_AT + 10, ISL_TAP_AT + 22], [0, 1], clamp);
+  const islPressDown = interpolate(frame, [ISL_TAP_AT, ISL_TAP_AT + 4], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) });
+  const islPress = frame >= ISL_TAP_AT && frame < OPEN_AT + 8 ? islPressDown * (1 - interpolate(frame, [OPEN_AT, OPEN_AT + 8], [0, 1], clamp)) : 0;
+  // the compact pill's logo and time: in once it's up, out while it's expanded, back after
+  const cIn = frame >= COMPACT_AT ? sp(COMPACT_AT, { stiffness: 170, damping: 12 }) : 0;
+  const cOutOpen = frame >= OPEN_AT ? interpolate(frame, [OPEN_AT, OPEN_AT + 5], [0, 1], clamp) : 0;
+  const cBack = frame >= CLOSE_AT + 8 ? sp(CLOSE_AT + 8, { stiffness: 170, damping: 12 }) : 0;
+  const cOutEnd = frame >= NARROW_AT - 4 ? sp(NARROW_AT - 4, { stiffness: 260, damping: 22 }) : 0;
+  const compact = frame < CLOSE_AT + 8 ? cIn * (1 - cOutOpen) : Math.max(0, cBack - cOutEnd);
 
   let x = 540;
   let y = ORB_Y - hop.height;
@@ -101,7 +117,7 @@ export const Timer = () => {
   }
   if (frame >= RISE_AT) {
     y = interpolate(toTop, [0, 1], [ORB_Y, ISLAND.y]);
-    w = ratio(BTN.w, ISLAND.w, toIsland);
+    w = ratio(BTN.w, COMPACT.w, toIsland);
     h = ratio(BTN.h, ISLAND.h, toIsland);
     color = interpolateColors(frame, [RISE_AT, RISE_AT + 16], [COLORS.inkEmphasis, BLACK]);
     radius = Math.min(w, h) / 2;
@@ -109,11 +125,16 @@ export const Timer = () => {
   let o = 0; // 0 = island, 1 = Live Activity
   if (frame >= OPEN_AT) {
     o = frame < CLOSE_AT ? open : 1 - close;
-    w = ratio(ISLAND.w, LIVE.w, o);
-    h = ratio(ISLAND.h, LIVE.h, o);
+    w = ratio(COMPACT.w, LIVE.w, o);
+    h = ratio(COMPACT.h, LIVE.h, o);
     const top = interpolate(o, [0, 1], [ISLAND.y - ISLAND.h / 2, LIVE.top]);
     y = top + h / 2;
     radius = Math.min(h / 2, interpolate(o, [0, 1], [ISLAND.h / 2, LIVE.radius]));
+  }
+  if (frame >= NARROW_AT) w = ratio(COMPACT.w, ISLAND.w, narrow);
+  if (frame >= ISL_TAP_AT && frame < OPEN_AT + 8) {
+    w *= 1 - islPress * 0.05;
+    h *= 1 - islPress * 0.08;
   }
 
   // The Live Activity's rows spring in one after another, and out together.
@@ -171,6 +192,14 @@ export const Timer = () => {
           </div>
         )}
 
+        {/* compact: logo on the left, the time on the right */}
+        {compact > 0.001 && (
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 34px" }}>
+            <Img src={logoGreen} style={{ height: 44, transform: `scale(${compact})` }} />
+            <span style={{ fontSize: 44, fontWeight: 700, color: ORANGE, fontVariantNumeric: "tabular-nums", transform: `scale(${compact})` }}>{mmss(left)}</span>
+          </div>
+        )}
+
         {/* the Live Activity */}
         {frame >= OPEN_AT + 6 && (
           <div style={{ position: "absolute", left: (w - LIVE.w) / 2, top: 0, width: LIVE.w, height: LIVE.h, padding: "40px 52px", boxSizing: "border-box" }}>
@@ -198,6 +227,11 @@ export const Timer = () => {
           </div>
         )}
       </div>
+
+      {/* fingertip on the island */}
+      {frame >= ISL_FINGER_AT && islFingerOut < 1 && (
+        <div style={{ position: "absolute", left: 540 - 46, top: ISLAND.y - 46 + (1 - islFinger) * 40, width: 92, height: 92, borderRadius: 46, backgroundColor: "rgba(255,255,255,0.3)", border: "4px solid rgba(255,255,255,0.9)", boxShadow: "0 8px 20px rgba(43,52,55,0.3)", opacity: Math.min(1, islFinger) * (1 - islFingerOut), transform: `scale(${1 - islPress * 0.15})` }} />
+      )}
 
       {/* fingertip on the button */}
       {frame >= FINGER_AT && fingerOut < 1 && (
