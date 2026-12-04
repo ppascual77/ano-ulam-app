@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { AbsoluteFill, Easing, Img, interpolate, interpolateColors, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import logoGreen from "../../../assets/icons/logo_clean.png";
 import { useInterFont } from "../fonts";
@@ -8,32 +9,40 @@ import { BLACK, ISLAND } from "./Notify";
 import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tanglePath, THUMP_PEAK_MAX, TURN_FRAMES, voiceAt, VOICE_FRAMES } from "./Voice";
 
 // After the voice orb, one shape the whole way: the orb winds back into its dot, the dot
-// hops and stretches into the step's timer button, and a tap starts it counting down.
-// Then the user leaves the app: the running button grows into a phone, switched off,
-// that lights up on its lock screen, the clock and the timer's Live Activity (like the
+// hops and stretches into the step's timer button, a tap starts it counting down, and the
+// running timer springs up to the top, turning black, into the Dynamic Island: one wider
+// pill, logo left, time right. A tap on it expands it into the Live Activity (like the
 // app's: logo + step, the countdown, the step, the meal, a progress bar, the doneness
-// check). A swipe up, and the phone shrinks into the Dynamic Island, where the
-// notifications section picks up.
+// check). Then the user has left the app: the Live Activity grows into a phone, switched
+// off, that lights up on its lock screen, the clock and the same Live Activity. A swipe
+// up, and the phone shrinks into the island, where the notifications section picks up.
 
-export const TIMER_FRAMES = 380;
+export const TIMER_FRAMES = 520;
 
 const ORANGE = COLORS.accent;
 const STEP = { n: 5, of: 5, title: "Simmer 40 minutes", meal: "Pork Adobo", check: "Until the pork is tender", seconds: 40 * 60 }; // SAMPLE
 const BTN = { w: 600, h: 160 };
+const LIVE = { w: 960, h: 360, top: 60, radius: 64 };
+const COMPACT = { w: 600, h: ISLAND.h }; // the island with a timer running: one wider pill, logo left, time right
 const PHONE = { w: 600, h: 1240, cy: 990, radius: 96, bezel: 14 };
-const LIVE = { w: 960, h: 360 }; // drawn at this size, scaled to fit the lock screen
-const LIVE_SCALE = (PHONE.w - 2 * PHONE.bezel - 48) / LIVE.w;
 const PHONE_TOP = PHONE.cy - PHONE.h / 2;
+const SCREEN = { w: PHONE.w - 2 * PHONE.bezel, h: PHONE.h - 2 * PHONE.bezel };
+const LOCK_LIVE_SCALE = (SCREEN.w - 48) / LIVE.w;
 
 const OUT_FRAMES = 19; // the orb winds up (VoiceOrb: 320 ms)
 const BOUNCE_AT = 22;
 const GROW_AT = 60; // dot -> button
 const FINGER_AT = 104;
 const TAP_AT = 114;
-const PHONE_AT = 162; // the button grows into a phone, off
-const ON_AT = 210; // it lights up: the lock screen
-const SWIPE_AT = 300; // swipe up
-const ISLAND_AT = 318; // the phone shrinks into the island
+const RISE_AT = 172; // the running timer -> the island
+const COMPACT_AT = RISE_AT + 22; // its logo and time show
+const ISL_FINGER_AT = 232;
+const ISL_TAP_AT = 242;
+const OPEN_AT = ISL_TAP_AT + 4; // a tap on the island expands it into the Live Activity
+const PHONE_AT = 320; // the Live Activity grows into a phone, off
+const ON_AT = 366; // it lights up: the lock screen
+const SWIPE_AT = 456; // swipe up
+const ISLAND_AT = 474; // the phone shrinks into the island
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -41,11 +50,11 @@ function Fingertip({ x, y, opacity, scale = 1 }: { x: number; y: number; opacity
   return <div style={{ position: "absolute", left: x - 46, top: y - 46, width: 92, height: 92, borderRadius: 46, backgroundColor: "rgba(255,255,255,0.3)", border: "4px solid rgba(255,255,255,0.9)", boxShadow: "0 8px 20px rgba(43,52,55,0.3)", opacity, transform: `scale(${scale})` }} />;
 }
 
-// The Live Activity, as the app draws it.
-function LiveActivity({ left, progress }: { left: number; progress: number }) {
+// The Live Activity's content, as the app draws it, at LIVE size; `row` animates each line.
+function LiveContent({ left, progress, row = () => ({}) }: { left: number; progress: number; row?: (i: number) => CSSProperties }) {
   return (
-    <div style={{ width: LIVE.w, height: LIVE.h, padding: "40px 52px", boxSizing: "border-box", borderRadius: 64, backgroundColor: BLACK }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+    <div style={{ width: LIVE.w, height: LIVE.h, padding: "40px 52px", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", ...row(0) }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <Img src={logoGreen} style={{ height: 48 }} />
           <span style={{ fontSize: 32, fontWeight: 600, color: "rgba(255,255,255,0.7)" }}>
@@ -54,12 +63,12 @@ function LiveActivity({ left, progress }: { left: number; progress: number }) {
         </div>
         <span style={{ fontSize: 76, fontWeight: 700, color: COLORS.white, fontVariantNumeric: "tabular-nums", letterSpacing: -1 }}>{mmss(left)}</span>
       </div>
-      <div style={{ marginTop: 4, fontSize: 40, fontWeight: 700, color: COLORS.white, whiteSpace: "nowrap" }}>{STEP.title}</div>
-      <div style={{ marginTop: 4, fontSize: 30, fontWeight: 500, color: "rgba(255,255,255,0.55)" }}>{STEP.meal}</div>
-      <div style={{ marginTop: 26, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.14)", overflow: "hidden" }}>
+      <div style={{ marginTop: 4, fontSize: 40, fontWeight: 700, color: COLORS.white, whiteSpace: "nowrap", ...row(1) }}>{STEP.title}</div>
+      <div style={{ marginTop: 4, fontSize: 30, fontWeight: 500, color: "rgba(255,255,255,0.55)", ...row(2) }}>{STEP.meal}</div>
+      <div style={{ marginTop: 26, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.14)", overflow: "hidden", ...row(3) }}>
         <div style={{ width: `${progress * 100}%`, height: "100%", borderRadius: 4, backgroundColor: ORANGE }} />
       </div>
-      <div style={{ marginTop: 26, display: "flex", alignItems: "center", gap: 16 }}>
+      <div style={{ marginTop: 26, display: "flex", alignItems: "center", gap: 16, ...row(4) }}>
         <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
           <circle cx="12" cy="12" r="3" />
@@ -110,22 +119,42 @@ export const Timer = () => {
   const progress = Math.max(ticking / STEP.seconds, running ? 0.06 : 0); // a visible sliver, like the app's bar at the start
   const swap = sp(TAP_AT + 4, { stiffness: 200, damping: 13 }); // the label springs into the countdown
 
-  // --- 5. Leaving the app: the button grows into a phone, off.
-  const labelOut = sp(PHONE_AT - 4, { stiffness: 220, damping: 20 });
+  // --- 5. Up to the top, black, into the island (the wide pill).
+  const toTop = sp(RISE_AT, { stiffness: 110, damping: 14 });
+  const toIsland = sp(RISE_AT + 4, { stiffness: 130, damping: 13 });
+  const labelOut = sp(RISE_AT - 2, { stiffness: 220, damping: 20 });
+  const btnLabel = frame < RISE_AT - 2 ? (frame >= GROW_AT + 12 ? label : 0) : 1 - labelOut;
+  const cIn = frame >= COMPACT_AT ? sp(COMPACT_AT, { stiffness: 170, damping: 12 }) : 0;
+  const compact = cIn * (1 - interpolate(frame, [OPEN_AT, OPEN_AT + 5], [0, 1], clamp));
+
+  // --- 6. A tap on the island expands it into the Live Activity.
+  const islFinger = sp(ISL_FINGER_AT, { stiffness: 170, damping: 16 });
+  const islFingerOut = interpolate(frame, [ISL_TAP_AT + 10, ISL_TAP_AT + 22], [0, 1], clamp);
+  const islPressDown = interpolate(frame, [ISL_TAP_AT, ISL_TAP_AT + 4], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) });
+  const islPress = frame >= ISL_TAP_AT && frame < OPEN_AT + 8 ? islPressDown * (1 - interpolate(frame, [OPEN_AT, OPEN_AT + 8], [0, 1], clamp)) : 0;
+  const open = sp(OPEN_AT, { stiffness: 160, damping: 13 });
+  const rows = [0, 1, 2, 3, 4].map((i) => {
+    if (frame < OPEN_AT + 6) return 0;
+    const inS = sp(OPEN_AT + 6 + i * 3, { stiffness: 170, damping: 14 });
+    const outS = frame >= PHONE_AT - 6 ? sp(PHONE_AT - 6, { stiffness: 260, damping: 22 }) : 0;
+    return Math.max(0, inS - outS);
+  });
+  const row = (i: number): CSSProperties => ({ opacity: interpolate(rows[i], [0, 0.4], [0, 1], clamp), transform: `translateY(${(1 - rows[i]) * 24}px) scale(${0.9 + 0.1 * rows[i]})`, transformOrigin: "left center" });
+
+  // --- 7. Out of the app: the Live Activity grows into a phone, off, which lights up on
+  // its lock screen.
   const phoneW = sp(PHONE_AT, { stiffness: 130, damping: 14 });
   const phoneH = sp(PHONE_AT + 3, { stiffness: 110, damping: 13 });
-
-  // --- 6. It lights up on the lock screen.
   const light = interpolate(frame, [ON_AT, ON_AT + 8], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) });
   const clock = sp(ON_AT + 2, { stiffness: 170, damping: 14 });
   const card = sp(ON_AT + 14, { stiffness: 160, damping: 13 });
 
-  // --- 7. Swipe up: the lock screen slides away, and the phone shrinks into the island.
+  // --- 8. Swipe up: the lock screen slides away, and the phone shrinks into the island.
   const flick = interpolate(frame, [SWIPE_AT - 8, SWIPE_AT + 6], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
   const flickOn = frame >= SWIPE_AT - 14 && frame < SWIPE_AT + 12;
   const slide = sp(SWIPE_AT, { stiffness: 140, damping: 18 });
-  const toTop = sp(ISLAND_AT, { stiffness: 110, damping: 15 });
-  const toIsland = sp(ISLAND_AT, { stiffness: 120, damping: 13 });
+  const backTop = sp(ISLAND_AT, { stiffness: 110, damping: 15 });
+  const backIsland = sp(ISLAND_AT, { stiffness: 120, damping: 13 });
 
   let y = ORB_Y - hop.height;
   let w = ORB_DOT * (1 + pop);
@@ -144,23 +173,37 @@ export const Timer = () => {
     h *= 1 - press * 0.1;
     color = interpolateColors(frame, [TAP_AT + 2, TAP_AT + 14], [COLORS.primary, COLORS.inkEmphasis]);
   }
+  if (frame >= RISE_AT) {
+    y = interpolate(toTop, [0, 1], [ORB_Y, ISLAND.y]);
+    w = ratio(BTN.w, COMPACT.w, toIsland);
+    h = ratio(BTN.h, COMPACT.h, toIsland);
+    color = interpolateColors(frame, [RISE_AT, RISE_AT + 16], [COLORS.inkEmphasis, BLACK]);
+    radius = Math.min(w, h) / 2;
+  }
+  if (frame >= OPEN_AT) {
+    w = ratio(COMPACT.w, LIVE.w, open);
+    h = ratio(COMPACT.h, LIVE.h, open);
+    y = interpolate(open, [0, 1], [ISLAND.y - ISLAND.h / 2, LIVE.top]) + h / 2;
+    radius = Math.min(h / 2, interpolate(open, [0, 1], [ISLAND.h / 2, LIVE.radius]));
+  }
+  if (frame >= ISL_TAP_AT && frame < OPEN_AT + 8) {
+    w *= 1 - islPress * 0.05;
+    h *= 1 - islPress * 0.08;
+  }
   if (frame >= PHONE_AT) {
-    w = ratio(BTN.w, PHONE.w, phoneW);
-    h = ratio(BTN.h, PHONE.h, phoneH);
-    y = interpolate(phoneH, [0, 1], [ORB_Y, PHONE.cy]);
-    color = interpolateColors(frame, [PHONE_AT, PHONE_AT + 14], [COLORS.inkEmphasis, BLACK]);
-    radius = Math.min(Math.min(w, h) / 2, PHONE.radius + (BTN.h / 2 - PHONE.radius) * (1 - Math.min(1, phoneH)));
+    w = ratio(LIVE.w, PHONE.w, phoneW);
+    h = ratio(LIVE.h, PHONE.h, phoneH);
+    y = interpolate(phoneH, [0, 1], [LIVE.top + LIVE.h / 2, PHONE.cy]);
+    radius = Math.min(Math.min(w, h) / 2, interpolate(phoneH, [0, 1], [LIVE.radius, PHONE.radius]));
   }
   if (frame >= ISLAND_AT) {
-    w = ratio(PHONE.w, ISLAND.w, toIsland);
-    h = ratio(PHONE.h, ISLAND.h, toIsland);
-    y = interpolate(toTop, [0, 1], [PHONE.cy, ISLAND.y]);
-    radius = Math.min(Math.min(w, h) / 2, interpolate(toIsland, [0, 1], [PHONE.radius, ISLAND.h / 2]));
+    w = ratio(PHONE.w, ISLAND.w, backIsland);
+    h = ratio(PHONE.h, ISLAND.h, backIsland);
+    y = interpolate(backTop, [0, 1], [PHONE.cy, ISLAND.y]);
+    radius = Math.min(Math.min(w, h) / 2, interpolate(backIsland, [0, 1], [PHONE.radius, ISLAND.h / 2]));
   }
 
-  const btnLabel = frame < PHONE_AT - 4 ? (frame >= GROW_AT + 12 ? label : 0) : 1 - labelOut;
-  const isPhone = frame >= PHONE_AT + 6 && frame < ISLAND_AT + 4;
-  // the screen inside the bezel; the lock screen sits on it at the phone's full size
+  const isPhone = frame >= PHONE_AT + 4 && frame < ISLAND_AT + 4;
   const screenW = w - 2 * PHONE.bezel;
   const screenH = h - 2 * PHONE.bezel;
 
@@ -176,7 +219,7 @@ export const Timer = () => {
         </svg>
       )}
 
-      {/* the one shape: dot -> timer button -> phone -> island */}
+      {/* the one shape: dot -> timer button -> island -> Live Activity -> phone -> island */}
       <div
         style={{
           position: "absolute",
@@ -208,11 +251,26 @@ export const Timer = () => {
           </div>
         )}
 
-        {/* the phone: the screen (off, then the lock screen), the island */}
+        {/* the island's wide pill: logo on the left, the time on the right */}
+        {compact > 0.001 && (
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 34px" }}>
+            <Img src={logoGreen} style={{ height: 44, transform: `scale(${compact})` }} />
+            <span style={{ fontSize: 44, fontWeight: 700, color: ORANGE, fontVariantNumeric: "tabular-nums", transform: `scale(${compact})` }}>{mmss(left)}</span>
+          </div>
+        )}
+
+        {/* the expanded Live Activity */}
+        {frame >= OPEN_AT + 6 && frame < PHONE_AT + 10 && (
+          <div style={{ position: "absolute", left: (w - LIVE.w) / 2, top: 0 }}>
+            <LiveContent left={left} progress={progress} row={row} />
+          </div>
+        )}
+
+        {/* the phone: the screen (off, then the lock screen) and its island */}
         {isPhone && (
           <div style={{ position: "absolute", left: PHONE.bezel, top: PHONE.bezel, width: screenW, height: screenH, borderRadius: Math.max(0, radius - PHONE.bezel), overflow: "hidden", backgroundColor: "#000" }}>
             {frame >= ON_AT && (
-              <div style={{ position: "absolute", left: (screenW - (PHONE.w - 2 * PHONE.bezel)) / 2, top: 0, width: PHONE.w - 2 * PHONE.bezel, height: PHONE.h - 2 * PHONE.bezel, opacity: light, transform: `translateY(${-slide * PHONE.h}px)` }}>
+              <div style={{ position: "absolute", left: (screenW - SCREEN.w) / 2, top: 0, width: SCREEN.w, height: SCREEN.h, opacity: light, transform: `translateY(${-slide * PHONE.h}px)` }}>
                 {/* wallpaper */}
                 <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${COLORS.primary} 0%, ${COLORS.brandGreenDark} 100%)` }} />
                 {/* date and clock */}
@@ -222,9 +280,9 @@ export const Timer = () => {
                 </div>
                 {/* the Live Activity, at the bottom of the lock screen */}
                 {frame >= ON_AT + 14 && (
-                  <div style={{ position: "absolute", left: 24, bottom: 200, width: LIVE.w * LIVE_SCALE, height: LIVE.h * LIVE_SCALE, transform: `translateY(${(1 - card) * 120}px) scale(${0.9 + 0.1 * card})`, opacity: interpolate(card, [0, 0.4], [0, 1], clamp) }}>
-                    <div style={{ transform: `scale(${LIVE_SCALE})`, transformOrigin: "0 0" }}>
-                      <LiveActivity left={left} progress={progress} />
+                  <div style={{ position: "absolute", left: 24, bottom: 200, width: LIVE.w * LOCK_LIVE_SCALE, height: LIVE.h * LOCK_LIVE_SCALE, transform: `translateY(${(1 - card) * 120}px) scale(${0.9 + 0.1 * card})`, opacity: interpolate(card, [0, 0.4], [0, 1], clamp) }}>
+                    <div style={{ width: LIVE.w, height: LIVE.h, borderRadius: LIVE.radius, backgroundColor: BLACK, transform: `scale(${LOCK_LIVE_SCALE})`, transformOrigin: "0 0" }}>
+                      <LiveContent left={left} progress={progress} />
                     </div>
                   </div>
                 )}
@@ -238,8 +296,9 @@ export const Timer = () => {
         )}
       </div>
 
-      {/* fingertips: the tap on the button, then the swipe up on the lock screen */}
+      {/* fingertips: the tap on the button, the tap on the island, the swipe up on the lock screen */}
       {frame >= FINGER_AT && fingerOut < 1 && <Fingertip x={540} y={ORB_Y + (1 - finger) * 40} opacity={Math.min(1, finger) * (1 - fingerOut)} scale={1 - press * 0.15} />}
+      {frame >= ISL_FINGER_AT && islFingerOut < 1 && <Fingertip x={540} y={ISLAND.y + (1 - islFinger) * 40} opacity={Math.min(1, islFinger) * (1 - islFingerOut)} scale={1 - islPress * 0.15} />}
       {flickOn && <Fingertip x={540} y={PHONE_TOP + PHONE.h - 60 - flick * 520} opacity={interpolate(frame, [SWIPE_AT - 14, SWIPE_AT - 8, SWIPE_AT + 6, SWIPE_AT + 12], [0, 1, 1, 0], clamp)} />}
     </AbsoluteFill>
   );
