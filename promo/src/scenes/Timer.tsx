@@ -15,9 +15,8 @@ import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tangl
 // app's: logo + step, the countdown, the step, the meal, a progress bar, the doneness
 // check). Then the user has left the app: the Live Activity grows into a phone, switched
 // off, that lights up on its lock screen, the clock and the same Live Activity. It ticks
-// for two seconds, then the lock screen tucks away (clock, the card's rows, the card, the
-// wallpaper) leaving the progress bar on a black phone, and the phone squeezes into the
-// bar's track: the line, alone in the middle. It fills faster and faster, and pulls into a small orange alarm
+// for a second, then the lock screen tucks away (clock, the card's rows, the card, the
+// wallpaper) and the black phone squeezes straight into a small orange alarm
 // clock that gives three subtle shakes, lands, rests, and springs up into the Dynamic
 // Island, where the notifications section picks up.
 
@@ -43,30 +42,15 @@ const ISL_TAP_AT = 242;
 const OPEN_AT = ISL_TAP_AT + 4; // a tap on the island expands it into the Live Activity
 const PHONE_AT = 320; // the Live Activity grows into a phone, off
 const ON_AT = 366; // it lights up: the lock screen
-const OUTRO_AT = ON_AT + 14 + 120; // after 2 s of ticking, the lock screen tucks away around the bar
-const SQUEEZE_AT = OUTRO_AT + 20; // the phone squeezes into the bar's track
-const ACCEL_AT = SQUEEZE_AT + 38; // the line, alone, fills faster and faster
-const FULL_AT = ACCEL_AT + 60;
-const CIRCLE_AT = FULL_AT + 6; // the line pulls into a circle
-const CLOCK_AT = CIRCLE_AT + 16; // the circle becomes an alarm clock
+const OUTRO_AT = ON_AT + 14 + 60; // after 1 s of ticking, the lock screen tucks away
+const SQUEEZE_AT = OUTRO_AT + 20; // the phone squeezes straight into a circle: the alarm clock
+const CLOCK_AT = SQUEEZE_AT + 24; // its bells and legs
 const SHAKE_AT = CLOCK_AT + 22; // three subtle shakes, lifted a little
 const SHAKE_FRAMES = 36;
 const LAND_AT = SHAKE_AT + SHAKE_FRAMES; // it lands
 const ISLAND_AT = LAND_AT + 40; // rests, then springs up into the island
 export const TIMER_FRAMES = ISLAND_AT + 46;
 
-// Where the lock screen's progress bar sits on the stage (LiveContent's rows have fixed
-// heights so this can be worked out).
-const LOCK_CARD = { left: 540 - PHONE.w / 2 + PHONE.bezel + 24, top: PHONE_TOP + PHONE.bezel + SCREEN.h - 200 - LIVE.h * LOCK_LIVE_SCALE };
-const BAR_IN_LIVE = { left: 52, top: 40 + 92 + 4 + 50 + 4 + 38 + 26, w: LIVE.w - 104, h: 8 };
-const LINE = {
-  left: LOCK_CARD.left + BAR_IN_LIVE.left * LOCK_LIVE_SCALE,
-  cy: LOCK_CARD.top + (BAR_IN_LIVE.top + BAR_IN_LIVE.h / 2) * LOCK_LIVE_SCALE,
-  w: BAR_IN_LIVE.w * LOCK_LIVE_SCALE,
-  h: BAR_IN_LIVE.h * LOCK_LIVE_SCALE,
-};
-const LINE_W = 760; // the line, alone in the middle
-const LINE_THICK = 14;
 const CLOCK = { d: 150, cy: 960 };
 const LIFT = 14; // how far the clock lifts while it shakes
 
@@ -175,20 +159,17 @@ export const Timer = () => {
   const clock = sp(ON_AT + 2, { stiffness: 170, damping: 14 });
   const card = sp(ON_AT + 14, { stiffness: 160, damping: 13 });
 
-  // --- 8. The lock screen tucks away around the bar, then the phone squeezes into the
-  // bar's track; the line fills faster and faster, pulls into a small alarm clock (an
-  // orange silhouette) that gives three subtle shakes, lands, rests, and springs up into
-  // the island.
+  // --- 8. The lock screen tucks away, then the phone squeezes straight into a small alarm
+  // clock (an orange silhouette) that gives three subtle shakes, lands, rests, and springs
+  // up into the island.
   const tuck = (i: number) => (frame >= OUTRO_AT + i * 3 ? Math.min(1, sp(OUTRO_AT + i * 3, { stiffness: 200, damping: 20 })) : 0); // 0 -> 1 = gone
   const tuckStyle = (i: number, dy: number): CSSProperties => ({ opacity: 1 - interpolate(tuck(i), [0.3, 1], [0, 1], clamp), transform: `translateY(${tuck(i) * dy}px) scale(${1 - 0.1 * tuck(i)})` });
   const wallOut = interpolate(frame, [OUTRO_AT + 8, OUTRO_AT + 20], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) }); // the screen goes dark
-  const squeeze = frame >= SQUEEZE_AT ? sp(SQUEEZE_AT, { stiffness: 110, damping: 15 }) : 0;
-  const p0 = Math.max((OUTRO_AT - (TAP_AT + 4)) / fps / STEP.seconds, 0.06);
-  const fillT = interpolate(frame, [ACCEL_AT, FULL_AT], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
-  const lineFill = p0 + (1 - p0) * fillT;
-  const pull = sp(CIRCLE_AT, { stiffness: 140, damping: 15 });
-  const grow = sp(CLOCK_AT, { stiffness: 160, damping: 13 });
-  const parts = sp(CLOCK_AT + 8, { stiffness: 180, damping: 13 }); // bells and legs
+  const squeeze = frame >= SQUEEZE_AT ? sp(SQUEEZE_AT, { stiffness: 120, damping: 14 }) : 0;
+  const sqW = ratio(PHONE.w, CLOCK.d, squeeze);
+  const sqH = ratio(PHONE.h, CLOCK.d, squeeze);
+  const sqY = interpolate(squeeze, [0, 1], [PHONE.cy, CLOCK.cy]);
+  const parts = sp(CLOCK_AT, { stiffness: 180, damping: 13 }); // bells and legs
   const shakeT = interpolate(frame, [SHAKE_AT, LAND_AT], [0, 1], clamp);
   const shake = frame >= SHAKE_AT && frame < LAND_AT ? Math.sin(shakeT * Math.PI * 2 * 3) * 6 * (1 - 0.4 * shakeT) : 0; // degrees, 3 shakes
   const lift = frame < SHAKE_AT ? 0 : frame < LAND_AT ? LIFT * interpolate(frame, [SHAKE_AT, SHAKE_AT + 8], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) }) : LIFT * (1 - sp(LAND_AT, { stiffness: 180, damping: 12 }));
@@ -196,28 +177,11 @@ export const Timer = () => {
   const toTopB = sp(ISLAND_AT, { stiffness: 110, damping: 15 });
   const toIslandB = sp(ISLAND_AT + 2, { stiffness: 130, damping: 13 });
 
-  // the line: its track (left edge, width) and thickness, from the lock screen's bar to the middle
-  // the phone squeezes into the bar's orange (just the orange: no track), at the left end
-  // of where the line will run; then the orange runs out to the right
-  const fill0 = LINE_W * p0;
-  const sqW = ratio(PHONE.w, fill0, squeeze);
-  const sqH = ratio(PHONE.h, LINE_THICK, squeeze);
-  const sqX = interpolate(squeeze, [0, 1], [540, 540 - LINE_W / 2 + fill0 / 2]);
-  const sqY = interpolate(squeeze, [0, 1], [PHONE.cy, CLOCK.cy]);
-  let lw = LINE_W;
-  let lh = LINE_THICK;
-  let ly = CLOCK.cy;
+  // the clock: it takes over from the phone once the phone is round (same spring, same size)
+  let lw = sqW;
+  let lh = sqW;
+  let ly = CLOCK.cy - lift;
   let lcolor = ORANGE;
-  const isLine = frame < CIRCLE_AT; // track + fill; after that a single shape
-  if (frame >= CIRCLE_AT) {
-    lw = ratio(LINE_W, LINE_THICK * 3, pull);
-    lh = Math.min(lw, ratio(LINE_THICK, LINE_THICK * 3, pull));
-  }
-  if (frame >= CLOCK_AT) {
-    lw = ratio(LINE_THICK * 3, CLOCK.d, grow);
-    lh = lw;
-  }
-  ly -= lift;
   if (frame >= ISLAND_AT) {
     lw = ratio(CLOCK.d, ISLAND.w, toIslandB);
     lh = ratio(CLOCK.d, ISLAND.h, toIslandB);
@@ -225,8 +189,8 @@ export const Timer = () => {
     lcolor = interpolateColors(frame, [ISLAND_AT + 2, ISLAND_AT + 9], [ORANGE, BLACK]);
   }
   const lx = 540;
-  const showLine = frame >= ACCEL_AT;
-  const clockParts = frame >= CLOCK_AT + 8 ? Math.max(0, parts - partsOut) : 0;
+  const showClock = frame >= CLOCK_AT;
+  const clockParts = frame >= CLOCK_AT ? Math.max(0, parts - partsOut) : 0;
 
   let x = 540;
   let y = ORB_Y - hop.height;
@@ -270,15 +234,14 @@ export const Timer = () => {
     radius = Math.min(Math.min(w, h) / 2, interpolate(phoneH, [0, 1], [LIVE.radius, PHONE.radius]));
   }
   if (frame >= SQUEEZE_AT) {
-    // the phone squeezes into the line's track
+    // the phone squeezes straight into the clock's round body, black -> orange
     w = sqW;
     h = sqH;
     y = sqY;
-    x = sqX;
-    radius = Math.min(Math.min(w, h) / 2, interpolate(squeeze, [0, 1], [PHONE.radius, LINE_THICK / 2]));
-    color = interpolateColors(h, [LINE_THICK, 60], [ORANGE, BLACK]);
+    radius = Math.min(Math.min(w, h) / 2, interpolate(squeeze, [0, 1], [PHONE.radius, CLOCK.d / 2]));
+    color = interpolateColors(frame, [SQUEEZE_AT + 8, SQUEEZE_AT + 12], [BLACK, ORANGE]);
   }
-  const phoneGone = frame >= ACCEL_AT;
+  const phoneGone = frame >= CLOCK_AT;
 
   const isPhone = frame >= PHONE_AT + 4 && frame < SQUEEZE_AT;
   const screenW = w - 2 * PHONE.bezel;
@@ -385,10 +348,7 @@ export const Timer = () => {
       {frame >= ISL_FINGER_AT && islFingerOut < 1 && <Fingertip x={540} y={ISLAND.y + (1 - islFinger) * 40} opacity={Math.min(1, islFinger) * (1 - islFingerOut)} scale={1 - islPress * 0.15} />}
 
       {/* the bar's line -> circle -> alarm clock (an orange silhouette) -> island */}
-      {showLine &&
-        (isLine ? (
-          <div style={{ position: "absolute", left: 540 - LINE_W / 2, top: CLOCK.cy - LINE_THICK / 2, width: LINE_W * lineFill, height: LINE_THICK, borderRadius: LINE_THICK / 2, backgroundColor: ORANGE }} />
-        ) : (
+      {showClock && (
           <div style={{ position: "absolute", left: lx - lw / 2, top: ly - lh / 2, width: lw, height: lh, transform: `rotate(${shake}deg)`, transformOrigin: "50% 100%" }}>
             {clockParts > 0.001 && (
               <svg width={lw} height={lh} viewBox="-50 -50 100 100" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
@@ -404,7 +364,7 @@ export const Timer = () => {
             )}
             <div style={{ position: "absolute", inset: 0, borderRadius: Math.min(lw, lh) / 2, backgroundColor: lcolor }} />
           </div>
-        ))}
+      )}
     </AbsoluteFill>
   );
 };
