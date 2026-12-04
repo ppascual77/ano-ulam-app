@@ -14,10 +14,13 @@ import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tangl
 // pill, logo left, time right. A tap on it expands it into the Live Activity (like the
 // app's: logo + step, the countdown, the step, the meal, a progress bar, the doneness
 // check). Then the user has left the app: the Live Activity grows into a phone, switched
-// off, that lights up on its lock screen, the clock and the same Live Activity. A swipe
-// up, and the phone shrinks into the island, where the notifications section picks up.
+// off, that lights up on its lock screen, the clock and the same Live Activity. The
+// countdown ticks, then speeds up to 0:00; just before the bar fills, the bar's line is
+// all that's left (the phone folds into it), fills, and morphs into an alarm clock that
+// shakes. The clock then springs up into the Dynamic Island, where the notifications
+// section picks up.
 
-export const TIMER_FRAMES = 520;
+export const TIMER_FRAMES = 760;
 
 const ORANGE = COLORS.accent;
 const STEP = { n: 5, of: 5, title: "Simmer 40 minutes", meal: "Pork Adobo", check: "Until the pork is tender", seconds: 40 * 60 }; // SAMPLE
@@ -41,8 +44,28 @@ const ISL_TAP_AT = 242;
 const OPEN_AT = ISL_TAP_AT + 4; // a tap on the island expands it into the Live Activity
 const PHONE_AT = 320; // the Live Activity grows into a phone, off
 const ON_AT = 366; // it lights up: the lock screen
-const SWIPE_AT = 456; // swipe up
-const ISLAND_AT = 474; // the phone shrinks into the island
+const ACCEL_AT = ON_AT + 14 + 120; // the Live Activity ticks for 2 s, then speeds up
+const ZERO_AT = 572; // 0:00
+const DETACH_AT = 584; // the bar's line is all that's left
+const CIRCLE_AT = DETACH_AT + 18; // the line pulls into a circle
+const CLOCK_AT = CIRCLE_AT + 16; // the circle becomes an alarm clock
+const SHAKE_AT = CLOCK_AT + 22;
+const SHAKE_FRAMES = 72;
+const ISLAND_AT = SHAKE_AT + SHAKE_FRAMES + 6; // the clock springs up into the island
+
+// Where the lock screen's progress bar sits on the stage (LiveContent's rows have fixed
+// heights so this can be worked out).
+const LOCK_CARD = { left: 540 - PHONE.w / 2 + PHONE.bezel + 24, top: PHONE_TOP + PHONE.bezel + SCREEN.h - 200 - LIVE.h * LOCK_LIVE_SCALE };
+const BAR_IN_LIVE = { left: 52, top: 40 + 92 + 4 + 50 + 4 + 38 + 26, w: LIVE.w - 104, h: 8 };
+const LINE = {
+  left: LOCK_CARD.left + BAR_IN_LIVE.left * LOCK_LIVE_SCALE,
+  cy: LOCK_CARD.top + (BAR_IN_LIVE.top + BAR_IN_LIVE.h / 2) * LOCK_LIVE_SCALE,
+  w: BAR_IN_LIVE.w * LOCK_LIVE_SCALE,
+  h: BAR_IN_LIVE.h * LOCK_LIVE_SCALE,
+};
+const LINE_THICK = 16;
+const CLOCK = { d: 340, cy: 960 };
+const BAR_AT_DETACH = 0.94;
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -51,10 +74,10 @@ function Fingertip({ x, y, opacity, scale = 1 }: { x: number; y: number; opacity
 }
 
 // The Live Activity's content, as the app draws it, at LIVE size; `row` animates each line.
-function LiveContent({ left, progress, row = () => ({}) }: { left: number; progress: number; row?: (i: number) => CSSProperties }) {
+function LiveContent({ left, progress, row = () => ({}), hideBar = false }: { left: number; progress: number; row?: (i: number) => CSSProperties; hideBar?: boolean }) {
   return (
     <div style={{ width: LIVE.w, height: LIVE.h, padding: "40px 52px", boxSizing: "border-box" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", ...row(0) }}>
+      <div style={{ height: 92, display: "flex", justifyContent: "space-between", alignItems: "center", ...row(0) }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <Img src={logoGreen} style={{ height: 48 }} />
           <span style={{ fontSize: 32, fontWeight: 600, color: "rgba(255,255,255,0.7)" }}>
@@ -63,9 +86,9 @@ function LiveContent({ left, progress, row = () => ({}) }: { left: number; progr
         </div>
         <span style={{ fontSize: 76, fontWeight: 700, color: COLORS.white, fontVariantNumeric: "tabular-nums", letterSpacing: -1 }}>{mmss(left)}</span>
       </div>
-      <div style={{ marginTop: 4, fontSize: 40, fontWeight: 700, color: COLORS.white, whiteSpace: "nowrap", ...row(1) }}>{STEP.title}</div>
-      <div style={{ marginTop: 4, fontSize: 30, fontWeight: 500, color: "rgba(255,255,255,0.55)", ...row(2) }}>{STEP.meal}</div>
-      <div style={{ marginTop: 26, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.14)", overflow: "hidden", ...row(3) }}>
+      <div style={{ marginTop: 4, height: 50, lineHeight: "50px", fontSize: 40, fontWeight: 700, color: COLORS.white, whiteSpace: "nowrap", ...row(1) }}>{STEP.title}</div>
+      <div style={{ marginTop: 4, height: 38, lineHeight: "38px", fontSize: 30, fontWeight: 500, color: "rgba(255,255,255,0.55)", ...row(2) }}>{STEP.meal}</div>
+      <div style={{ marginTop: 26, height: 8, borderRadius: 4, backgroundColor: "rgba(255,255,255,0.14)", overflow: "hidden", visibility: hideBar ? "hidden" : undefined, ...row(3) }}>
         <div style={{ width: `${progress * 100}%`, height: "100%", borderRadius: 4, backgroundColor: ORANGE }} />
       </div>
       <div style={{ marginTop: 26, display: "flex", alignItems: "center", gap: 16, ...row(4) }}>
@@ -115,8 +138,14 @@ export const Timer = () => {
   const press = frame >= TAP_AT ? pressDown * (1 - sp(TAP_AT + 5, { stiffness: 260, damping: 11 })) : 0;
   const running = frame >= TAP_AT + 4;
   const ticking = Math.max(0, frame - (TAP_AT + 4)) / fps;
-  const left = running ? STEP.seconds - Math.floor(ticking) - 1 : STEP.seconds;
-  const progress = Math.max(ticking / STEP.seconds, running ? 0.06 : 0); // a visible sliver, like the app's bar at the start
+  // real time until ACCEL_AT, then it speeds up (ease-in) to 0:00 at ZERO_AT
+  const realLeft = (f: number) => STEP.seconds - Math.max(0, f - (TAP_AT + 4)) / fps;
+  const leftAtAccel = realLeft(ACCEL_AT);
+  const accel = interpolate(frame, [ACCEL_AT, ZERO_AT], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const remaining = frame < ACCEL_AT ? realLeft(frame) : leftAtAccel * (1 - accel);
+  const left = !running ? STEP.seconds : remaining <= 0 ? 0 : Math.max(0, Math.ceil(remaining) - 1);
+  const sliver = running ? 0.06 : 0; // a visible sliver, like the app's bar at the start
+  const progress = frame < ACCEL_AT ? Math.max(ticking / STEP.seconds, sliver) : interpolate(accel, [0, 1], [Math.max(1 - leftAtAccel / STEP.seconds, sliver), BAR_AT_DETACH]);
   const swap = sp(TAP_AT + 4, { stiffness: 200, damping: 13 }); // the label springs into the countdown
 
   // --- 5. Up to the top, black, into the island (the wide pill).
@@ -149,12 +178,48 @@ export const Timer = () => {
   const clock = sp(ON_AT + 2, { stiffness: 170, damping: 14 });
   const card = sp(ON_AT + 14, { stiffness: 160, damping: 13 });
 
-  // --- 8. Swipe up: the lock screen slides away, and the phone shrinks into the island.
-  const flick = interpolate(frame, [SWIPE_AT - 8, SWIPE_AT + 6], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
-  const flickOn = frame >= SWIPE_AT - 14 && frame < SWIPE_AT + 12;
-  const slide = sp(SWIPE_AT, { stiffness: 140, damping: 18 });
-  const backTop = sp(ISLAND_AT, { stiffness: 110, damping: 15 });
-  const backIsland = sp(ISLAND_AT, { stiffness: 120, damping: 13 });
+  // --- 8. The bar's line is all that's left: the phone folds into it, the line fills,
+  // pulls into a circle, becomes an alarm clock, shakes, and springs up into the island.
+  const fold = sp(DETACH_AT, { stiffness: 150, damping: 18 }); // the phone, folding away into the line
+  const fill = sp(DETACH_AT, { stiffness: 170, damping: 14 });
+  const pull = sp(CIRCLE_AT, { stiffness: 140, damping: 15 });
+  const grow = sp(CLOCK_AT, { stiffness: 160, damping: 12 });
+  const parts = sp(CLOCK_AT + 8, { stiffness: 180, damping: 12 }); // bells, legs, face
+  const ringT = frame - SHAKE_AT;
+  const ringEnv = ringT < 0 || ringT > SHAKE_FRAMES ? 0 : Math.sin((ringT / SHAKE_FRAMES) * Math.PI) ** 0.6;
+  const shake = ringEnv * Math.sin(ringT * 1.9) * 11; // degrees
+  const partsOut = frame >= ISLAND_AT - 4 ? sp(ISLAND_AT - 4, { stiffness: 240, damping: 20 }) : 0;
+  const toTopB = sp(ISLAND_AT, { stiffness: 110, damping: 15 });
+  const toIslandB = sp(ISLAND_AT + 2, { stiffness: 130, damping: 13 });
+
+  let lw = LINE.w * BAR_AT_DETACH;
+  let lh = LINE.h;
+  let lx = LINE.left + lw / 2; // centre
+  let ly = LINE.cy;
+  let lcolor = ORANGE;
+  if (frame >= DETACH_AT) {
+    lw = interpolate(fill, [0, 1], [LINE.w * BAR_AT_DETACH, LINE.w]);
+    lh = interpolate(fill, [0, 1], [LINE.h, LINE_THICK]);
+    lx = LINE.left + lw / 2;
+    lx = interpolate(fill, [0, 1], [lx, 540], clamp);
+  }
+  if (frame >= CIRCLE_AT) {
+    lw = ratio(LINE.w, LINE_THICK * 4, pull);
+    lh = Math.min(lw, ratio(LINE_THICK, LINE_THICK * 4, pull));
+    ly = interpolate(pull, [0, 1], [LINE.cy, CLOCK.cy]);
+  }
+  if (frame >= CLOCK_AT) {
+    lw = ratio(LINE_THICK * 4, CLOCK.d, grow);
+    lh = lw;
+  }
+  if (frame >= ISLAND_AT) {
+    lw = ratio(CLOCK.d, ISLAND.w, toIslandB);
+    lh = ratio(CLOCK.d, ISLAND.h, toIslandB);
+    ly = interpolate(toTopB, [0, 1], [CLOCK.cy, ISLAND.y]);
+    lcolor = interpolateColors(frame, [ISLAND_AT, ISLAND_AT + 16], [ORANGE, BLACK]);
+  }
+  const showLine = frame >= DETACH_AT;
+  const clockParts = frame >= CLOCK_AT + 8 ? Math.max(0, parts - partsOut) : 0;
 
   let y = ORB_Y - hop.height;
   let w = ORB_DOT * (1 + pop);
@@ -196,14 +261,11 @@ export const Timer = () => {
     y = interpolate(phoneH, [0, 1], [LIVE.top + LIVE.h / 2, PHONE.cy]);
     radius = Math.min(Math.min(w, h) / 2, interpolate(phoneH, [0, 1], [LIVE.radius, PHONE.radius]));
   }
-  if (frame >= ISLAND_AT) {
-    w = ratio(PHONE.w, ISLAND.w, backIsland);
-    h = ratio(PHONE.h, ISLAND.h, backIsland);
-    y = interpolate(backTop, [0, 1], [PHONE.cy, ISLAND.y]);
-    radius = Math.min(Math.min(w, h) / 2, interpolate(backIsland, [0, 1], [PHONE.radius, ISLAND.h / 2]));
-  }
+  const phoneGone = frame >= DETACH_AT && fold >= 0.999;
+  // the phone folds away into the line (scaling down around it)
+  const foldOrigin = `${LINE.left + (LINE.w * BAR_AT_DETACH) / 2 - (540 - PHONE.w / 2)}px ${LINE.cy - PHONE_TOP}px`;
 
-  const isPhone = frame >= PHONE_AT + 4 && frame < ISLAND_AT + 4;
+  const isPhone = frame >= PHONE_AT + 4;
   const screenW = w - 2 * PHONE.bezel;
   const screenH = h - 2 * PHONE.bezel;
 
@@ -230,7 +292,9 @@ export const Timer = () => {
           borderRadius: radius,
           backgroundColor: color,
           opacity: frame < GROW_AT ? dotIn : 1,
-          transform: frame < GROW_AT ? `scale(${0.4 + 0.6 * dotIn})` : undefined,
+          transform: frame < GROW_AT ? `scale(${0.4 + 0.6 * dotIn})` : frame >= DETACH_AT ? `scale(${1 - fold})` : undefined,
+          transformOrigin: frame >= DETACH_AT ? foldOrigin : undefined,
+          display: phoneGone ? "none" : undefined,
           boxShadow: frame >= GROW_AT ? "0 24px 60px rgba(43,52,55,0.16)" : undefined,
           overflow: "hidden",
         }}
@@ -270,7 +334,7 @@ export const Timer = () => {
         {isPhone && (
           <div style={{ position: "absolute", left: PHONE.bezel, top: PHONE.bezel, width: screenW, height: screenH, borderRadius: Math.max(0, radius - PHONE.bezel), overflow: "hidden", backgroundColor: "#000" }}>
             {frame >= ON_AT && (
-              <div style={{ position: "absolute", left: (screenW - SCREEN.w) / 2, top: 0, width: SCREEN.w, height: SCREEN.h, opacity: light, transform: `translateY(${-slide * PHONE.h}px)` }}>
+              <div style={{ position: "absolute", left: (screenW - SCREEN.w) / 2, top: 0, width: SCREEN.w, height: SCREEN.h, opacity: light }}>
                 {/* wallpaper */}
                 <div style={{ position: "absolute", inset: 0, background: `linear-gradient(180deg, ${COLORS.primary} 0%, ${COLORS.brandGreenDark} 100%)` }} />
                 {/* date and clock */}
@@ -282,7 +346,7 @@ export const Timer = () => {
                 {frame >= ON_AT + 14 && (
                   <div style={{ position: "absolute", left: 24, bottom: 200, width: LIVE.w * LOCK_LIVE_SCALE, height: LIVE.h * LOCK_LIVE_SCALE, transform: `translateY(${(1 - card) * 120}px) scale(${0.9 + 0.1 * card})`, opacity: interpolate(card, [0, 0.4], [0, 1], clamp) }}>
                     <div style={{ width: LIVE.w, height: LIVE.h, borderRadius: LIVE.radius, backgroundColor: BLACK, transform: `scale(${LOCK_LIVE_SCALE})`, transformOrigin: "0 0" }}>
-                      <LiveContent left={left} progress={progress} />
+                      <LiveContent left={left} progress={progress} hideBar={frame >= DETACH_AT} />
                     </div>
                   </div>
                 )}
@@ -299,7 +363,39 @@ export const Timer = () => {
       {/* fingertips: the tap on the button, the tap on the island, the swipe up on the lock screen */}
       {frame >= FINGER_AT && fingerOut < 1 && <Fingertip x={540} y={ORB_Y + (1 - finger) * 40} opacity={Math.min(1, finger) * (1 - fingerOut)} scale={1 - press * 0.15} />}
       {frame >= ISL_FINGER_AT && islFingerOut < 1 && <Fingertip x={540} y={ISLAND.y + (1 - islFinger) * 40} opacity={Math.min(1, islFinger) * (1 - islFingerOut)} scale={1 - islPress * 0.15} />}
-      {flickOn && <Fingertip x={540} y={PHONE_TOP + PHONE.h - 60 - flick * 520} opacity={interpolate(frame, [SWIPE_AT - 14, SWIPE_AT - 8, SWIPE_AT + 6, SWIPE_AT + 12], [0, 1, 1, 0], clamp)} />}
+
+      {/* the bar's line -> circle -> alarm clock (shaking) -> island */}
+      {showLine && (
+        <div style={{ position: "absolute", left: lx - lw / 2, top: ly - lh / 2, width: lw, height: lh, transform: `rotate(${shake}deg)`, transformOrigin: "50% 50%" }}>
+          {/* bells and legs, behind the body */}
+          {clockParts > 0.001 && (
+            <svg width={lw} height={lh} viewBox="-50 -50 100 100" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+              {[-1, 1].map((side) => (
+                <g key={side} transform={`rotate(${side * 40}) translate(0 -50) scale(${clockParts}) translate(0 50)`}>
+                  <path d="M -15 -50 A 15 15 0 0 1 15 -50 Z" transform="translate(0 -4)" fill={ORANGE} />
+                  <line x1={side * 0} y1={-50} x2={side * 0} y2={-44} stroke={ORANGE} strokeWidth={5} strokeLinecap="round" />
+                </g>
+              ))}
+              {[-1, 1].map((side) => (
+                <line key={`leg${side}`} x1={side * 30} y1={38} x2={side * (30 + 12 * clockParts)} y2={38 + 16 * clockParts} stroke={ORANGE} strokeWidth={7} strokeLinecap="round" />
+              ))}
+            </svg>
+          )}
+          {/* the body */}
+          <div style={{ position: "absolute", inset: 0, borderRadius: Math.min(lw, lh) / 2, backgroundColor: lcolor }} />
+          {/* the face and hands */}
+          {clockParts > 0.001 && (
+            <svg width={lw} height={lh} viewBox="-50 -50 100 100" style={{ position: "absolute", inset: 0 }}>
+              <circle r={39 * clockParts} fill={COLORS.white} />
+              <g transform={`scale(${clockParts})`} stroke={COLORS.inkEmphasis} strokeLinecap="round">
+                <line x1={0} y1={0} x2={0} y2={-26} strokeWidth={5} />
+                <line x1={0} y1={0} x2={18} y2={0} strokeWidth={5} />
+                <circle r={4} fill={COLORS.inkEmphasis} stroke="none" />
+              </g>
+            </svg>
+          )}
+        </div>
+      )}
     </AbsoluteFill>
   );
 };
