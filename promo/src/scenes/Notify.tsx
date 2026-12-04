@@ -16,15 +16,15 @@ import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tangl
 export const NOTIFY_FRAMES = 480;
 
 const ORANGE = COLORS.accent;
-const BLACK = "#0A0A0B";
-const ISLAND = { w: 320, h: 96, y: 150 };
+export const BLACK = "#0A0A0B";
+export const ISLAND = { w: 320, h: 96, y: 150 };
 const NOTE = { w: 960, h: 190, top: 60, gap: 22, radius: 52 };
 const slotTop = (s: number) => NOTE.top + s * (NOTE.h + NOTE.gap);
 
 const OUT_FRAMES = 19; // VoiceOrb: 320 ms wind-up
 const BOUNCE_AT = 24;
 const ISLAND_AT = 64;
-const BORN = [106, 182, 258]; // each notification opens out of the island
+export const BORN = [106, 182, 258]; // each notification opens out of the island
 const FINGER_AT = 320;
 const TAP_AT = 330;
 const OPEN_AT = 344;

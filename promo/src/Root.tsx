@@ -1,17 +1,27 @@
-import { AbsoluteFill, Composition, Series } from "remotion";
+import { AbsoluteFill, Composition, Sequence, Series } from "remotion";
 import { Beat1, CUT_AFTER_TAP, TAP_AT } from "./Beat1";
 import { Finale, FINALE_FRAMES } from "./scenes/Finale";
 import { BlackEnd, BLACK_END_FRAMES } from "./scenes/BlackEnd";
 import { Ingredients, INGREDIENTS_FRAMES } from "./scenes/Ingredients";
 import { Macros, MACROS_FRAMES } from "./scenes/Macros";
 import { Meal, MEAL_FRAMES } from "./scenes/Meal";
-import { Notify, NOTIFY_FRAMES } from "./scenes/Notify";
+import { BORN, Notify, NOTIFY_FRAMES } from "./scenes/Notify";
+import { Timer, TIMER_FRAMES } from "./scenes/Timer";
 import { SaveMeal, SAVE_FRAMES } from "./scenes/SaveMeal";
 import { Savings, SAVINGS_FRAMES } from "./scenes/Savings";
 import { Search, SEARCH_FRAMES } from "./scenes/Search";
 import { Verified, VERIFIED_FRAMES } from "./scenes/Verified";
 import { Voice, VOICE_FRAMES } from "./scenes/Voice";
 import { COLORS, FPS, HEIGHT, PROMO_SCALE, WIDTH } from "./theme";
+
+// After the timer the island is already up, so the notifications section starts just
+// before its first notification opens out of the island.
+const NOTIFY_SKIP = BORN[0] - 2;
+const NotifyFromIsland = () => (
+  <Sequence from={-NOTIFY_SKIP} layout="none">
+    <Notify />
+  </Sequence>
+);
 
 // The reel, in order. Every section starts from the exact shape the one before it ends
 // on, so it plays as one continuous morph.
@@ -25,7 +35,8 @@ const SECTIONS = [
   { id: "SaveMeal", component: SaveMeal, frames: SAVE_FRAMES }, // Save Meal, tap, wave, Saved
   { id: "Ingredients", component: Ingredients, frames: INGREDIENTS_FRAMES }, // list, servings roll
   { id: "Voice", component: Voice, frames: VOICE_FRAMES }, // Start cooking -> voice orb
-  { id: "Notify", component: Notify, frames: NOTIFY_FRAMES }, // island, notifications, Price Watch
+  { id: "Timer", component: Timer, frames: TIMER_FRAMES }, // step timer -> Live Activity -> the island
+  { id: "Notify", component: NotifyFromIsland, frames: NOTIFY_FRAMES - NOTIFY_SKIP }, // notifications, Price Watch
   { id: "Finale", component: Finale, frames: FINALE_FRAMES }, // boards, features, AnoUlam, stores
   { id: "Outro", component: BlackEnd, frames: BLACK_END_FRAMES }, // quick switch to black, white logo, confetti from its dot
 ];
