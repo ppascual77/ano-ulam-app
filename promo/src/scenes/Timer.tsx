@@ -14,13 +14,11 @@ import { DRAW_AT, DRIFT_FRAMES, ORB, ORB_DOT, ORB_STROKE, ORB_Y, SPEAK_AT, tangl
 // pill, logo left, time right. A tap on it expands it into the Live Activity (like the
 // app's: logo + step, the countdown, the step, the meal, a progress bar, the doneness
 // check). Then the user has left the app: the Live Activity grows into a phone, switched
-// off, that lights up on its lock screen, the clock and the same Live Activity. The
-// countdown ticks, then speeds up to 0:00; just before the bar fills, the bar's line is
-// all that's left (the phone folds into it), fills, and morphs into an alarm clock that
-// shakes. The clock then springs up into the Dynamic Island, where the notifications
-// section picks up.
-
-export const TIMER_FRAMES = 760;
+// off, that lights up on its lock screen, the clock and the same Live Activity. It ticks
+// for two seconds, then everything but the progress bar's line folds away; the line
+// springs to the middle, fills faster and faster, and pulls into a small orange alarm
+// clock that gives three subtle shakes, lands, rests, and springs up into the Dynamic
+// Island, where the notifications section picks up.
 
 const ORANGE = COLORS.accent;
 const STEP = { n: 5, of: 5, title: "Simmer 40 minutes", meal: "Pork Adobo", check: "Until the pork is tender", seconds: 40 * 60 }; // SAMPLE
@@ -44,14 +42,17 @@ const ISL_TAP_AT = 242;
 const OPEN_AT = ISL_TAP_AT + 4; // a tap on the island expands it into the Live Activity
 const PHONE_AT = 320; // the Live Activity grows into a phone, off
 const ON_AT = 366; // it lights up: the lock screen
-const ACCEL_AT = ON_AT + 14 + 120; // the Live Activity ticks for 2 s, then speeds up
-const ZERO_AT = 572; // 0:00
-const DETACH_AT = 584; // the bar's line is all that's left
-const CIRCLE_AT = DETACH_AT + 18; // the line pulls into a circle
+const OUTRO_AT = ON_AT + 14 + 120; // after 2 s of ticking, all but the bar's line folds away
+const CENTER_AT = OUTRO_AT + 14; // the line springs to the middle
+const ACCEL_AT = CENTER_AT + 26; // and fills, faster and faster
+const FULL_AT = ACCEL_AT + 60;
+const CIRCLE_AT = FULL_AT + 6; // the line pulls into a circle
 const CLOCK_AT = CIRCLE_AT + 16; // the circle becomes an alarm clock
-const SHAKE_AT = CLOCK_AT + 22;
-const SHAKE_FRAMES = 72;
-const ISLAND_AT = SHAKE_AT + SHAKE_FRAMES + 6; // the clock springs up into the island
+const SHAKE_AT = CLOCK_AT + 22; // three subtle shakes, lifted a little
+const SHAKE_FRAMES = 36;
+const LAND_AT = SHAKE_AT + SHAKE_FRAMES; // it lands
+const ISLAND_AT = LAND_AT + 40; // rests, then springs up into the island
+export const TIMER_FRAMES = ISLAND_AT + 46;
 
 // Where the lock screen's progress bar sits on the stage (LiveContent's rows have fixed
 // heights so this can be worked out).
@@ -63,9 +64,10 @@ const LINE = {
   w: BAR_IN_LIVE.w * LOCK_LIVE_SCALE,
   h: BAR_IN_LIVE.h * LOCK_LIVE_SCALE,
 };
-const LINE_THICK = 16;
-const CLOCK = { d: 340, cy: 960 };
-const BAR_AT_DETACH = 0.94;
+const LINE_W = 640; // the line, alone in the middle
+const LINE_THICK = 14;
+const CLOCK = { d: 150, cy: 960 };
+const LIFT = 14; // how far the clock lifts while it shakes
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -138,14 +140,8 @@ export const Timer = () => {
   const press = frame >= TAP_AT ? pressDown * (1 - sp(TAP_AT + 5, { stiffness: 260, damping: 11 })) : 0;
   const running = frame >= TAP_AT + 4;
   const ticking = Math.max(0, frame - (TAP_AT + 4)) / fps;
-  // real time until ACCEL_AT, then it speeds up (ease-in) to 0:00 at ZERO_AT
-  const realLeft = (f: number) => STEP.seconds - Math.max(0, f - (TAP_AT + 4)) / fps;
-  const leftAtAccel = realLeft(ACCEL_AT);
-  const accel = interpolate(frame, [ACCEL_AT, ZERO_AT], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
-  const remaining = frame < ACCEL_AT ? realLeft(frame) : leftAtAccel * (1 - accel);
-  const left = !running ? STEP.seconds : remaining <= 0 ? 0 : Math.max(0, Math.ceil(remaining) - 1);
-  const sliver = running ? 0.06 : 0; // a visible sliver, like the app's bar at the start
-  const progress = frame < ACCEL_AT ? Math.max(ticking / STEP.seconds, sliver) : interpolate(accel, [0, 1], [Math.max(1 - leftAtAccel / STEP.seconds, sliver), BAR_AT_DETACH]);
+  const left = running ? STEP.seconds - Math.floor(ticking) - 1 : STEP.seconds;
+  const progress = Math.max(ticking / STEP.seconds, running ? 0.06 : 0); // a visible sliver, like the app's bar at the start
   const swap = sp(TAP_AT + 4, { stiffness: 200, damping: 13 }); // the label springs into the countdown
 
   // --- 5. Up to the top, black, into the island (the wide pill).
@@ -178,47 +174,52 @@ export const Timer = () => {
   const clock = sp(ON_AT + 2, { stiffness: 170, damping: 14 });
   const card = sp(ON_AT + 14, { stiffness: 160, damping: 13 });
 
-  // --- 8. The bar's line is all that's left: the phone folds into it, the line fills,
-  // pulls into a circle, becomes an alarm clock, shakes, and springs up into the island.
-  const fold = sp(DETACH_AT, { stiffness: 150, damping: 18 }); // the phone, folding away into the line
-  const fill = sp(DETACH_AT, { stiffness: 170, damping: 14 });
+  // --- 8. All but the bar's line folds away; the line springs to the middle, fills
+  // faster and faster, pulls into a small alarm clock (an orange silhouette) that gives
+  // three subtle shakes, lands, rests, and springs up into the island.
+  const fold = sp(OUTRO_AT, { stiffness: 150, damping: 18 }); // the phone, folding away into the line
+  const center = sp(CENTER_AT, { stiffness: 130, damping: 14 });
+  const p0 = Math.max((OUTRO_AT - (TAP_AT + 4)) / fps / STEP.seconds, 0.06);
+  const fillT = interpolate(frame, [ACCEL_AT, FULL_AT], [0, 1], { ...clamp, easing: Easing.in(Easing.cubic) });
+  const lineFill = p0 + (1 - p0) * fillT;
   const pull = sp(CIRCLE_AT, { stiffness: 140, damping: 15 });
-  const grow = sp(CLOCK_AT, { stiffness: 160, damping: 12 });
-  const parts = sp(CLOCK_AT + 8, { stiffness: 180, damping: 12 }); // bells, legs, face
-  const ringT = frame - SHAKE_AT;
-  const ringEnv = ringT < 0 || ringT > SHAKE_FRAMES ? 0 : Math.sin((ringT / SHAKE_FRAMES) * Math.PI) ** 0.6;
-  const shake = ringEnv * Math.sin(ringT * 1.9) * 11; // degrees
+  const grow = sp(CLOCK_AT, { stiffness: 160, damping: 13 });
+  const parts = sp(CLOCK_AT + 8, { stiffness: 180, damping: 13 }); // bells and legs
+  const shakeT = interpolate(frame, [SHAKE_AT, LAND_AT], [0, 1], clamp);
+  const shake = frame >= SHAKE_AT && frame < LAND_AT ? Math.sin(shakeT * Math.PI * 2 * 3) * 6 * (1 - 0.4 * shakeT) : 0; // degrees, 3 shakes
+  const lift = frame < SHAKE_AT ? 0 : frame < LAND_AT ? LIFT * interpolate(frame, [SHAKE_AT, SHAKE_AT + 8], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) }) : LIFT * (1 - sp(LAND_AT, { stiffness: 180, damping: 12 }));
   const partsOut = frame >= ISLAND_AT - 4 ? sp(ISLAND_AT - 4, { stiffness: 240, damping: 20 }) : 0;
   const toTopB = sp(ISLAND_AT, { stiffness: 110, damping: 15 });
   const toIslandB = sp(ISLAND_AT + 2, { stiffness: 130, damping: 13 });
 
-  let lw = LINE.w * BAR_AT_DETACH;
+  let lw = LINE.w;
   let lh = LINE.h;
-  let lx = LINE.left + lw / 2; // centre
   let ly = LINE.cy;
   let lcolor = ORANGE;
-  if (frame >= DETACH_AT) {
-    lw = interpolate(fill, [0, 1], [LINE.w * BAR_AT_DETACH, LINE.w]);
-    lh = interpolate(fill, [0, 1], [LINE.h, LINE_THICK]);
-    lx = LINE.left + lw / 2;
-    lx = interpolate(fill, [0, 1], [lx, 540], clamp);
+  const isLine = frame < CIRCLE_AT; // track + fill; after that a single shape
+  if (frame >= CENTER_AT) {
+    lw = ratio(LINE.w, LINE_W, center);
+    lh = ratio(LINE.h, LINE_THICK, center);
+    ly = interpolate(center, [0, 1], [LINE.cy, CLOCK.cy]);
   }
   if (frame >= CIRCLE_AT) {
-    lw = ratio(LINE.w, LINE_THICK * 4, pull);
-    lh = Math.min(lw, ratio(LINE_THICK, LINE_THICK * 4, pull));
-    ly = interpolate(pull, [0, 1], [LINE.cy, CLOCK.cy]);
+    lw = ratio(LINE_W, LINE_THICK * 3, pull);
+    lh = Math.min(lw, ratio(LINE_THICK, LINE_THICK * 3, pull));
   }
   if (frame >= CLOCK_AT) {
-    lw = ratio(LINE_THICK * 4, CLOCK.d, grow);
+    lw = ratio(LINE_THICK * 3, CLOCK.d, grow);
     lh = lw;
   }
+  ly -= lift;
   if (frame >= ISLAND_AT) {
     lw = ratio(CLOCK.d, ISLAND.w, toIslandB);
     lh = ratio(CLOCK.d, ISLAND.h, toIslandB);
     ly = interpolate(toTopB, [0, 1], [CLOCK.cy, ISLAND.y]);
-    lcolor = interpolateColors(frame, [ISLAND_AT, ISLAND_AT + 16], [ORANGE, BLACK]);
+    lcolor = interpolateColors(frame, [ISLAND_AT + 2, ISLAND_AT + 9], [ORANGE, BLACK]);
   }
-  const showLine = frame >= DETACH_AT;
+  const lx = 540 + (LINE.left + LINE.w / 2 - 540) * (frame >= CENTER_AT ? 1 - Math.min(1, center) : 1);
+  const showLine = frame >= OUTRO_AT;
+  const trackColor = interpolateColors(fold, [0, 1], ["rgba(255,255,255,0.14)", "rgba(43,52,55,0.1)"]);
   const clockParts = frame >= CLOCK_AT + 8 ? Math.max(0, parts - partsOut) : 0;
 
   let y = ORB_Y - hop.height;
@@ -261,9 +262,9 @@ export const Timer = () => {
     y = interpolate(phoneH, [0, 1], [LIVE.top + LIVE.h / 2, PHONE.cy]);
     radius = Math.min(Math.min(w, h) / 2, interpolate(phoneH, [0, 1], [LIVE.radius, PHONE.radius]));
   }
-  const phoneGone = frame >= DETACH_AT && fold >= 0.999;
+  const phoneGone = frame >= OUTRO_AT && fold >= 0.999;
   // the phone folds away into the line (scaling down around it)
-  const foldOrigin = `${LINE.left + (LINE.w * BAR_AT_DETACH) / 2 - (540 - PHONE.w / 2)}px ${LINE.cy - PHONE_TOP}px`;
+  const foldOrigin = `${LINE.left + LINE.w / 2 - (540 - PHONE.w / 2)}px ${LINE.cy - PHONE_TOP}px`;
 
   const isPhone = frame >= PHONE_AT + 4;
   const screenW = w - 2 * PHONE.bezel;
@@ -292,8 +293,8 @@ export const Timer = () => {
           borderRadius: radius,
           backgroundColor: color,
           opacity: frame < GROW_AT ? dotIn : 1,
-          transform: frame < GROW_AT ? `scale(${0.4 + 0.6 * dotIn})` : frame >= DETACH_AT ? `scale(${1 - fold})` : undefined,
-          transformOrigin: frame >= DETACH_AT ? foldOrigin : undefined,
+          transform: frame < GROW_AT ? `scale(${0.4 + 0.6 * dotIn})` : frame >= OUTRO_AT ? `scale(${1 - fold})` : undefined,
+          transformOrigin: frame >= OUTRO_AT ? foldOrigin : undefined,
           display: phoneGone ? "none" : undefined,
           boxShadow: frame >= GROW_AT ? "0 24px 60px rgba(43,52,55,0.16)" : undefined,
           overflow: "hidden",
@@ -346,7 +347,7 @@ export const Timer = () => {
                 {frame >= ON_AT + 14 && (
                   <div style={{ position: "absolute", left: 24, bottom: 200, width: LIVE.w * LOCK_LIVE_SCALE, height: LIVE.h * LOCK_LIVE_SCALE, transform: `translateY(${(1 - card) * 120}px) scale(${0.9 + 0.1 * card})`, opacity: interpolate(card, [0, 0.4], [0, 1], clamp) }}>
                     <div style={{ width: LIVE.w, height: LIVE.h, borderRadius: LIVE.radius, backgroundColor: BLACK, transform: `scale(${LOCK_LIVE_SCALE})`, transformOrigin: "0 0" }}>
-                      <LiveContent left={left} progress={progress} hideBar={frame >= DETACH_AT} />
+                      <LiveContent left={left} progress={progress} hideBar={frame >= OUTRO_AT} />
                     </div>
                   </div>
                 )}
@@ -364,38 +365,29 @@ export const Timer = () => {
       {frame >= FINGER_AT && fingerOut < 1 && <Fingertip x={540} y={ORB_Y + (1 - finger) * 40} opacity={Math.min(1, finger) * (1 - fingerOut)} scale={1 - press * 0.15} />}
       {frame >= ISL_FINGER_AT && islFingerOut < 1 && <Fingertip x={540} y={ISLAND.y + (1 - islFinger) * 40} opacity={Math.min(1, islFinger) * (1 - islFingerOut)} scale={1 - islPress * 0.15} />}
 
-      {/* the bar's line -> circle -> alarm clock (shaking) -> island */}
-      {showLine && (
-        <div style={{ position: "absolute", left: lx - lw / 2, top: ly - lh / 2, width: lw, height: lh, transform: `rotate(${shake}deg)`, transformOrigin: "50% 50%" }}>
-          {/* bells and legs, behind the body */}
-          {clockParts > 0.001 && (
-            <svg width={lw} height={lh} viewBox="-50 -50 100 100" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
-              {[-1, 1].map((side) => (
-                <g key={side} transform={`rotate(${side * 40}) translate(0 -50) scale(${clockParts}) translate(0 50)`}>
-                  <path d="M -15 -50 A 15 15 0 0 1 15 -50 Z" transform="translate(0 -4)" fill={ORANGE} />
-                  <line x1={side * 0} y1={-50} x2={side * 0} y2={-44} stroke={ORANGE} strokeWidth={5} strokeLinecap="round" />
-                </g>
-              ))}
-              {[-1, 1].map((side) => (
-                <line key={`leg${side}`} x1={side * 30} y1={38} x2={side * (30 + 12 * clockParts)} y2={38 + 16 * clockParts} stroke={ORANGE} strokeWidth={7} strokeLinecap="round" />
-              ))}
-            </svg>
-          )}
-          {/* the body */}
-          <div style={{ position: "absolute", inset: 0, borderRadius: Math.min(lw, lh) / 2, backgroundColor: lcolor }} />
-          {/* the face and hands */}
-          {clockParts > 0.001 && (
-            <svg width={lw} height={lh} viewBox="-50 -50 100 100" style={{ position: "absolute", inset: 0 }}>
-              <circle r={39 * clockParts} fill={COLORS.white} />
-              <g transform={`scale(${clockParts})`} stroke={COLORS.inkEmphasis} strokeLinecap="round">
-                <line x1={0} y1={0} x2={0} y2={-26} strokeWidth={5} />
-                <line x1={0} y1={0} x2={18} y2={0} strokeWidth={5} />
-                <circle r={4} fill={COLORS.inkEmphasis} stroke="none" />
-              </g>
-            </svg>
-          )}
-        </div>
-      )}
+      {/* the bar's line -> circle -> alarm clock (an orange silhouette) -> island */}
+      {showLine &&
+        (isLine ? (
+          <div style={{ position: "absolute", left: lx - lw / 2, top: ly - lh / 2, width: lw, height: lh, borderRadius: lh / 2, backgroundColor: trackColor, overflow: "hidden" }}>
+            <div style={{ width: `${lineFill * 100}%`, height: "100%", borderRadius: lh / 2, backgroundColor: ORANGE }} />
+          </div>
+        ) : (
+          <div style={{ position: "absolute", left: lx - lw / 2, top: ly - lh / 2, width: lw, height: lh, transform: `rotate(${shake}deg)`, transformOrigin: "50% 100%" }}>
+            {clockParts > 0.001 && (
+              <svg width={lw} height={lh} viewBox="-50 -50 100 100" style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+                {[-1, 1].map((side) => (
+                  <g key={side} transform={`rotate(${side * 40}) translate(0 -50) scale(${clockParts}) translate(0 50)`}>
+                    <path d="M -17 -52 A 17 17 0 0 1 17 -52 Z" fill={ORANGE} />
+                  </g>
+                ))}
+                {[-1, 1].map((side) => (
+                  <line key={`leg${side}`} x1={side * 28} y1={36} x2={side * (28 + 12 * clockParts)} y2={36 + 17 * clockParts} stroke={ORANGE} strokeWidth={9} strokeLinecap="round" />
+                ))}
+              </svg>
+            )}
+            <div style={{ position: "absolute", inset: 0, borderRadius: Math.min(lw, lh) / 2, backgroundColor: lcolor }} />
+          </div>
+        ))}
     </AbsoluteFill>
   );
 };
