@@ -54,7 +54,7 @@ Supabase project config don't get tangled with UI code.
       `onAuthStateChange` rather than a query). Most features won't need this — reach for
       TanStack Query hooks first; only add a store when the data genuinely isn't request/response.
     Current features: `home/`, `onboarding/`, `auth/`, `browse/`, `discover/`, `meal-planner/`,
-    `price-watch/`, `meals/`. Create a new feature folder only when actually building that
+    `price-watch/`, `meals/`, `partner/` (Partner with AnoUlam, from Settings > About). Create a new feature folder only when actually building that
     feature — don't pre-scaffold empty ones.
   - `core/<name>/` — a shared *business domain* with no screen of its own, consumed by one or
     more `features/*` screens (e.g. `core/meals/`, used by Home's Recommendations/Community
