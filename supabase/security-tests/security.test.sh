@@ -73,6 +73,7 @@ t "S5:  -> no reward without the file" svc =t "select coalesce(pro_reward_until,
 t "S5: upload file then post it" B ok "insert into storage.objects(bucket_id,name) values ('post-images','$B/real.jpg')"
 t "S5:  -> photo post with a real file" B ok "insert into food_posts(user_id,image_url) values ('$B','$BASE/post-images/$B/real.jpg')"
 t "S5:  -> B got 7 days" svc =t "select pro_reward_until > now()+interval '6 days' from users where id='$B'"
+t "B cannot set placeholder_likes (not granted)" B deny "update food_posts set placeholder_likes=9999 where image_url like '%real.jpg'"
 t "B cannot un-hide via update (hidden_at not granted)" B deny "update food_posts set hidden_at=null where id=(select id from food_posts where image_url like '%real.jpg')"
 t "B cannot report own post" B deny "select report_post((select id from food_posts where image_url like '%real.jpg'),'spam')"
 t "A reports (1)" A ok "select report_post((select id from food_posts where image_url like '%real.jpg'),'spam')"
