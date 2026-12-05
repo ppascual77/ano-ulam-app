@@ -523,6 +523,7 @@ export type Database = {
           image_url: string | null
           ingredients_synced_at: string | null
           name: string
+          placeholder_saves: number
           poster_id: string | null
           prep_time: number | null
           price: number | null
@@ -561,6 +562,7 @@ export type Database = {
           image_url?: string | null
           ingredients_synced_at?: string | null
           name: string
+          placeholder_saves?: number
           poster_id?: string | null
           prep_time?: number | null
           price?: number | null
@@ -599,6 +601,7 @@ export type Database = {
           image_url?: string | null
           ingredients_synced_at?: string | null
           name?: string
+          placeholder_saves?: number
           poster_id?: string | null
           prep_time?: number | null
           price?: number | null
