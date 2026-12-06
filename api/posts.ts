@@ -31,6 +31,8 @@ export type FoodPost = {
   hidden: boolean;
   /** Why, when hidden: 3 reports (waiting for review) or an admin. */
   hidden_reason: "reports" | "admin" | null;
+  /** The poster's own 1-10 rating of the meal, or null when not rated. */
+  rating: number | null;
 };
 
 /** Why a post was reported (post_reports.reason). */
@@ -47,6 +49,8 @@ export type PostInput = {
   link_preview?: LinkFields | null;
   gif_url?: string | null;
   sticker_url?: string | null;
+  /** 1-10, or null for no rating. */
+  rating?: number | null;
 };
 
 const BUCKET = "post-images";
@@ -78,6 +82,7 @@ function toPost(row: FeedRow): FoodPost {
     liked: !!row.liked,
     hidden: !!row.hidden,
     hidden_reason: row.hidden_reason === "reports" || row.hidden_reason === "admin" ? row.hidden_reason : null,
+    rating: row.rating ?? null,
   };
 }
 
@@ -235,6 +240,7 @@ function contentFields(input: PostInput) {
     caption: input.caption.trim() || null,
     gif_url: input.gif_url ?? null,
     sticker_url: input.sticker_url ?? null,
+    rating: input.rating ?? null,
   };
 }
 

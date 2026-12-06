@@ -182,6 +182,7 @@ export type Database = {
           link_title: string | null
           link_url: string | null
           placeholder_likes: number
+          rating: number | null
           sticker_url: string | null
           updated_at: string
           user_id: string
@@ -199,6 +200,7 @@ export type Database = {
           link_title?: string | null
           link_url?: string | null
           placeholder_likes?: number
+          rating?: number | null
           sticker_url?: string | null
           updated_at?: string
           user_id: string
@@ -216,6 +218,7 @@ export type Database = {
           link_title?: string | null
           link_url?: string | null
           placeholder_likes?: number
+          rating?: number | null
           sticker_url?: string | null
           updated_at?: string
           user_id?: string
@@ -1081,6 +1084,7 @@ export type Database = {
           link_image: string
           link_title: string
           link_url: string
+          rating: number
           sticker_url: string
           updated_at: string
           user_id: string

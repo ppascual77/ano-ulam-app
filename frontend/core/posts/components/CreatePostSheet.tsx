@@ -28,6 +28,7 @@ import { fetchLinkPreview, type FoodPost, type LinkFields, type PostInput } from
 import type { KlipyKind } from "@/api/klipy";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { KlipyPicker } from "./KlipyPicker";
+import { RatingPicker } from "./RatingPicker";
 import { compressPostPhoto } from "../utils/compressPostPhoto";
 
 type CreatePostSheetProps = {
@@ -197,11 +198,13 @@ type AttachedLink = { url: string; preview: LinkFields | null };
 // New-post composer (and editor, for your own posts). Caption plus at most
 // one attachment among photo / GIF / sticker, with an optional link (taken
 // from the caption, see findLink). Can post once there's a caption, a link or
-// any attachment.
+// any attachment. The rating is optional and never enough to post alone.
 export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }: CreatePostSheetProps) {
   const [caption, setCaption] = useState("");
   const [link, setLink] = useState<AttachedLink | null>(null);
   const [attachment, setAttachment] = useState<Attachment>(null);
+  // The poster's optional 1-10 rating of the meal.
+  const [rating, setRating] = useState<number | null>(null);
   // Which Klipy picker is open inline, if any.
   const [picker, setPicker] = useState<KlipyKind | null>(null);
   // While saving: "preparing" (compressing a picked photo), then "posting".
@@ -271,6 +274,7 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
             ? { kind: "sticker", uri: editPost.sticker_url }
             : null,
     );
+    setRating(editPost?.rating ?? null);
     setPicker(null);
     setPhase(null);
   }, [visible, editPost]);
@@ -348,6 +352,7 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
         sticker_url: attachment?.kind === "sticker" ? attachment.uri : null,
         link_url: postLink?.url ?? null,
         link_preview: postLink?.preview ?? null,
+        rating,
       });
     } finally {
       setPhase(null);
@@ -521,8 +526,9 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
             </Animated.View>
           )}
 
+          {/* 4:3, as the post's card shows it in the feed. */}
           {attachment?.kind === "photo" && (
-            <View className="mt-4 overflow-hidden rounded-2xl" style={{ aspectRatio: 16 / 9 }}>
+            <View className="mt-4 overflow-hidden rounded-2xl" style={{ aspectRatio: 4 / 3 }}>
               <Image source={{ uri: attachment.uri }} style={{ flex: 1 }} contentFit="cover" />
               {removeAttachmentButton}
             </View>
@@ -539,6 +545,9 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
               {removeAttachmentButton}
             </View>
           )}
+
+          <RatingPicker value={rating} onChange={setRating} />
+          <View className="h-4" />
         </ScrollView>
 
         {!toolsOnTop && (
