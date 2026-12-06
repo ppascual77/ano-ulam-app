@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image } from "expo-image";
@@ -37,8 +38,11 @@ type MealPhotoTileProps = {
   /** The big numeral at the top left, before the accent dot: a rank ("01")
    *  in Community Favorites, the mood's number ("₱89", "42g") in Browse. */
   stat: string;
-  /** The line under the name (not on small tiles). Defaults to the price. */
-  caption?: string;
+  /** The line under the name (not on small tiles). Defaults to the price;
+   *  a node replaces the line (Trending's bookmark + "7 saves today"). */
+  caption?: string | ReactNode;
+  /** The top right corner. Defaults to the saves pill; null leaves it empty. */
+  topRight?: ReactNode;
   onPress: () => void;
   accessibilityLabel: string;
 };
@@ -47,7 +51,7 @@ type MealPhotoTileProps = {
 // with the accent dot top left, the saves top right, and the name (and price,
 // except on small tiles) over the photo at the bottom. Used by Home's
 // Community Favorites spread and Browse's ulam moods.
-export function MealPhotoTile({ meal, size, height, stat, caption, onPress, accessibilityLabel }: MealPhotoTileProps) {
+export function MealPhotoTile({ meal, size, height, stat, caption, topRight, onPress, accessibilityLabel }: MealPhotoTileProps) {
   const big = size === "large";
   const small = size === "small";
   return (
@@ -66,7 +70,7 @@ export function MealPhotoTile({ meal, size, height, stat, caption, onPress, acce
           {stat}
           <Text className="text-accent">.</Text>
         </Text>
-        <SavesPill meal={meal} compact={small} />
+        {topRight === undefined ? <SavesPill meal={meal} compact={small} /> : topRight}
       </View>
 
       <View className={`absolute bottom-0 left-0 right-0 ${small ? "p-3" : "p-4"}`}>
@@ -76,7 +80,12 @@ export function MealPhotoTile({ meal, size, height, stat, caption, onPress, acce
         >
           {meal.name}
         </Text>
-        {!small && <Text numberOfLines={1} className="mt-1 font-inter-bold text-small text-white">{caption ?? mealPriceLabel(meal)}</Text>}
+        {!small &&
+          (caption != null && typeof caption !== "string" ? (
+            <View className="mt-1">{caption}</View>
+          ) : (
+            <Text numberOfLines={1} className="mt-1 font-inter-bold text-small text-white">{caption ?? mealPriceLabel(meal)}</Text>
+          ))}
       </View>
     </Pressable>
   );
