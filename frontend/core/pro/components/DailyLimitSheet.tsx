@@ -7,6 +7,8 @@ import { colors } from "@/frontend/constants/theme";
 import { ProBadge } from "./ProBadge";
 import { track } from "@/frontend/core/analytics/analytics";
 import { noteProSheetShown } from "../store/useProAdStore";
+import { EarnProOffer, openEarnProChoice, useShowEarnProOffer } from "./EarnProOffer";
+import type { EarnProChoice } from "./EarnProSheet";
 
 type DailyLimitSheetProps = {
   visible: boolean;
@@ -28,13 +30,18 @@ type DailyLimitSheetProps = {
   secondary?: { label: string; onPress: () => void };
   /** "inline" when shown over another open sheet (Meal Details). */
   presentation?: "modal" | "inline";
+  /** A free-Pro reward was picked (EarnProOffer): called once this sheet
+   *  has closed. Defaults to openEarnProChoice; pass one when the route
+   *  would open behind another sheet. */
+  onEarn?: (choice: EarnProChoice) => void;
 };
 
 // Shown when a free user tries something new after using up a daily limit
 // (see dailyLimits): Browse search, Suggest by Budget, Suggest by Pantry.
 // Same look as ProUpgradeSheet, kept short: what ran out, the same quiet
-// "See all Pro features" line, and Unlock Pro.
-export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro, title, body, secondary, presentation }: DailyLimitSheetProps) {
+// "See all Pro features" line, and Unlock Pro. Someone who hasn't claimed
+// a reward yet also sees the ways to earn Pro free (EarnProOffer).
+export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro, title, body, secondary, presentation, onEarn = openEarnProChoice }: DailyLimitSheetProps) {
   useEffect(() => {
     if (!visible) return;
     track("limit_sheet_shown", { kind });
@@ -43,6 +50,8 @@ export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro
   }, [visible, kind]);
   const openProPending = useRef(false);
   const secondaryPending = useRef(false);
+  const earnPending = useRef<EarnProChoice | null>(null);
+  const showEarn = useShowEarnProOffer();
   const openPro = () => {
     openProPending.current = true;
     onClose();
@@ -56,6 +65,9 @@ export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro
           secondaryPending.current = false;
           secondary?.onPress();
         }
+        const earn = earnPending.current;
+        earnPending.current = null;
+        if (earn) onEarn(earn);
         if (!openProPending.current) return;
         openProPending.current = false;
         onOpenPro();
@@ -92,6 +104,16 @@ export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro
         <View className="mt-7">
           <Button label="Unlock Pro" variant="secondary" onPress={openPro} />
         </View>
+        {showEarn && (
+          <View className="mt-6">
+            <EarnProOffer
+              onPick={(choice) => {
+                earnPending.current = choice;
+                onClose();
+              }}
+            />
+          </View>
+        )}
         {secondary && (
           <Pressable
             onPress={() => {

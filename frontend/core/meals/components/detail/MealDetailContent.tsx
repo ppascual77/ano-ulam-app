@@ -79,6 +79,7 @@ import { useDaWeekChanges, type DaWeekChange } from "@/frontend/core/prices/hook
 import { formatMealPrice } from "@/frontend/core/prices/utils/prices";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import type { PriceInfo, PriceInfoItem } from "./PriceInfoSheet";
+import type { EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
 
 // Small circular icon buttons (back/edit/like) and the servings +/- steppers
 // are visually ~32-36px, under the ~44pt minimum recommended touch target —
@@ -295,6 +296,9 @@ type MealDetailContentProps = {
   onLockedPro?: () => void;
   /** Straight to the Pro page (e.g. from cook mode's own feature sheet). */
   onOpenProPage?: () => void;
+  /** A free-Pro reward picked in cook mode's feature sheet, once cook mode
+   *  has closed (MealDetailSheet closes too, then opens it). */
+  onEarnPro?: (choice: EarnProChoice) => void;
   /** Embedded preview (Add a Recipe's Preview step): no own ScrollView
    *  (it sits inside the form's), no Save footer, no related meals. The
    *  rest (servings, tappable ingredients) works as normal. */
@@ -419,6 +423,7 @@ export function MealDetailContent({
   onOpenPriceInfo,
   onLockedPro,
   onOpenProPage,
+  onEarnPro,
   preview = false,
   review,
   pantryIds,
@@ -1199,6 +1204,7 @@ export function MealDetailContent({
           ref={cookMode}
           mealId={meal.id}
           onOpenPro={onOpenProPage ?? onLockedPro}
+          onEarnPro={onEarnPro}
           mealName={meal.name}
           steps={meal.procedure}
           stepAudio={meal.procedure_audio}
