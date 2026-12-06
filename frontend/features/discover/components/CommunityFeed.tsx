@@ -15,6 +15,10 @@ import { openProfile } from "@/frontend/core/users/openProfile";
 import { SignInButtons } from "@/frontend/features/auth/components/SignInButtons";
 import { rewardLossLine, useRewardAtStake } from "@/frontend/core/pro/hooks/useRewardAtStake";
 import type { SignInProvider } from "@/frontend/features/auth/hooks/useAuth";
+import type { MealType } from "@/frontend/core/meals/mealTypes";
+import { useTrendingMeals } from "@/frontend/core/meals/hooks/useTrendingMeals";
+import { TrendingStrip } from "./TrendingStrip";
+import { CommunityPickCard } from "./CommunityPickCard";
 
 type CommunityFeedProps = {
   isGuest: boolean;
@@ -27,11 +31,14 @@ type CommunityFeedProps = {
   onEditPost: (post: FoodPost) => void;
   /** Bump to reload from the top (after a post is created or edited). */
   refreshKey: number;
+  /** Opens a trending meal in Meal Details. */
+  onOpenMeal: (meal: MealType) => void;
 };
 
 // Community tab body: a white, vertically scrolling feed of food posts,
 // paged by 5, with AnoUlam's official posts appended once the list ends.
-// Guests get a join prompt instead.
+// Trending meals (anonymous save totals) sit on top, and the day's most
+// saved meal gets a card after the first post. Guests get a join prompt instead.
 export function CommunityFeed({
   isGuest,
   currentUserId,
@@ -40,8 +47,11 @@ export function CommunityFeed({
   onToast,
   onEditPost,
   refreshKey,
+  onOpenMeal,
 }: CommunityFeedProps) {
   const feed = usePostList({ userId: null, enabled: !isGuest, pageSize: 5, refreshKey });
+  const trending = useTrendingMeals();
+  const topPick = trending.entries[0];
   const [confirmPost, setConfirmPost] = useState<FoodPost | null>(null);
   // The confirm's line, set as it opens (kept while it slides away): the
   // post that earned Pro days says deleting takes them back.
@@ -114,25 +124,32 @@ export function CommunityFeed({
         refreshControl={
           <RefreshControl
             refreshing={feed.refreshing}
-            onRefresh={feed.refresh}
+            onRefresh={() => {
+              feed.refresh();
+              void trending.refetch();
+            }}
             tintColor={colors.webInk.muted}
             progressViewOffset={topInset}
           />
         }
-        renderItem={({ item: post }) => {
+        ListHeaderComponent={<TrendingStrip entries={trending.entries} onOpenMeal={onOpenMeal} />}
+        renderItem={({ item: post, index }) => {
           const isOwn = !!currentUserId && post.user_id === currentUserId;
           return (
-            <FoodPostCard
-              post={post}
-              currentUserId={currentUserId}
-              onLike={() => feed.toggleLike(post)}
-              onShare={() => share(`/community/post/${post.id}`)}
-              onOpenPhoto={(uri) => setLightbox({ uri })}
-              onEdit={isOwn ? () => onEditPost(post) : undefined}
-              onDelete={isOwn ? () => void askDelete(post) : undefined}
-              {...moderation.actionsFor(post)}
-              onPressAuthor={() => openProfile(post.user_id, currentUserId)}
-            />
+            <>
+              <FoodPostCard
+                post={post}
+                currentUserId={currentUserId}
+                onLike={() => feed.toggleLike(post)}
+                onShare={() => share(`/community/post/${post.id}`)}
+                onOpenPhoto={(uri) => setLightbox({ uri })}
+                onEdit={isOwn ? () => onEditPost(post) : undefined}
+                onDelete={isOwn ? () => void askDelete(post) : undefined}
+                {...moderation.actionsFor(post)}
+                onPressAuthor={() => openProfile(post.user_id, currentUserId)}
+              />
+              {index === 0 && topPick && <CommunityPickCard entry={topPick} onOpenMeal={onOpenMeal} />}
+            </>
           );
         }}
         ListEmptyComponent={
