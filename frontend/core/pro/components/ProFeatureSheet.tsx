@@ -175,8 +175,8 @@ function SkipButton({ open, onReady, onSkip }: { open: boolean; onReady: () => v
 // short looping reel of the feature working, what it is in a line, that
 // it's one of several Pro features, and the way in (the Pro page, titled
 // for it). One sheet for every feature so they feel like a set. Reduce
-// motion: each reel's finished frame. Someone who hasn't claimed a reward
-// yet also sees the ways to earn Pro free (EarnProOffer), under Get Pro.
+// motion: each reel's finished frame. Someone with a reward still
+// unclaimed also sees the ways to earn Pro free (EarnProOffer), under Get Pro.
 export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, secondary, ad = false, onEarn = openEarnProChoice }: ProFeatureSheetProps) {
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
