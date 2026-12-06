@@ -9,7 +9,8 @@ OTA updates (expo-updates, since 2026-11-15): JS/asset-only changes reach store 
 `eas update --channel production --environment production --message "..."`, no review.
 `runtimeVersion` follows the app version, so an update only reaches builds of the same version.
 Anything native (new package, plugin, permission, icon) still needs a new build + review, and
-the version in app.json bumped so old builds don't pull JS that expects missing native code. Expo
+the version in app.json bumped so old builds don't pull JS that expects missing native code
+(versions, review rules and the current release plan: `docs/releases.md`). Expo
 Go still opens the app (without purchases: RevenueCat isn't started there, see `useProStore`), but it
 only runs the one SDK it was built for and auto-updates, so it no longer decides when we upgrade. Check a native
 package's iOS dependencies resolve on CocoaPods before upgrading it (react-native-purchases is
@@ -54,7 +55,7 @@ Supabase project config don't get tangled with UI code.
       `onAuthStateChange` rather than a query). Most features won't need this — reach for
       TanStack Query hooks first; only add a store when the data genuinely isn't request/response.
     Current features: `home/`, `onboarding/`, `auth/`, `browse/`, `discover/`, `meal-planner/`,
-    `price-watch/`, `meals/`. Create a new feature folder only when actually building that
+    `price-watch/`, `meals/`, `partner/` (Partner with AnoUlam, from Settings > About). Create a new feature folder only when actually building that
     feature — don't pre-scaffold empty ones.
   - `core/<name>/` — a shared *business domain* with no screen of its own, consumed by one or
     more `features/*` screens (e.g. `core/meals/`, used by Home's Recommendations/Community

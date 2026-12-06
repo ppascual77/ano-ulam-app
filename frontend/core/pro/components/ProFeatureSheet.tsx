@@ -13,6 +13,8 @@ import { COMPARE_ROWS, FREE_DAILY_SEARCHES, FREE_DAILY_SUGGESTIONS, FREE_RESULTS
 import { noteProSheetShown } from "../store/useProAdStore";
 import { track } from "@/frontend/core/analytics/analytics";
 import { useProStore } from "../store/useProStore";
+import { EarnProOffer, openEarnProChoice, useShowEarnProOffer } from "./EarnProOffer";
+import type { EarnProChoice } from "./EarnProSheet";
 import { AvoidReel } from "./featureReels/AvoidReel";
 import { GoalsReel } from "./featureReels/GoalsReel";
 import { PlanWeekReel } from "./featureReels/PlanWeekReel";
@@ -117,6 +119,10 @@ type ProFeatureSheetProps = {
    *  seconds, instead of Not now, and nothing closes the sheet until it's
    *  full. */
   ad?: boolean;
+  /** A free-Pro reward was picked (EarnProOffer): called once this sheet
+   *  has closed. Defaults to openEarnProChoice; pass one when the route
+   *  would open behind another sheet (Meal Details, cook mode). */
+  onEarn?: (choice: EarnProChoice) => void;
 };
 
 const SKIP_AFTER_MS = 5000;
@@ -169,11 +175,13 @@ function SkipButton({ open, onReady, onSkip }: { open: boolean; onReady: () => v
 // short looping reel of the feature working, what it is in a line, that
 // it's one of several Pro features, and the way in (the Pro page, titled
 // for it). One sheet for every feature so they feel like a set. Reduce
-// motion: each reel's finished frame.
-export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, secondary, ad = false }: ProFeatureSheetProps) {
+// motion: each reel's finished frame. Someone who hasn't claimed a reward
+// yet also sees the ways to earn Pro free (EarnProOffer), under Get Pro.
+export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, secondary, ad = false, onEarn = openEarnProChoice }: ProFeatureSheetProps) {
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   const canTrial = useProStore((s) => Object.values(s.trialEligible).some(Boolean));
+  const showEarn = useShowEarnProOffer();
   // The last one stays on screen while the sheet slides away.
   const [shown, setShown] = useState<ProFeatureKey | null>(feature);
   useEffect(() => {
@@ -215,6 +223,8 @@ export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, sec
       onClose={onClose}
       dismissible={canSkip}
       fitContent
+      // Room for the reel plus the earn rows before it has to scroll.
+      heightPercent={showEarn ? 0.92 : undefined}
       presentation={presentation}
       onClosed={() => {
         const action = after.current;
@@ -282,6 +292,11 @@ export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, sec
               variant="secondary"
               onPress={() => closeThen(() => goPro(f.pro))}
             />
+            {showEarn && (
+              <View className="py-2">
+                <EarnProOffer onPick={(choice) => closeThen(() => onEarn(choice))} />
+              </View>
+            )}
             {ad ? (
               <SkipButton
                 open={open}

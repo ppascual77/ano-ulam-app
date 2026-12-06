@@ -27,6 +27,8 @@ import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useDailyLimit } from "@/frontend/core/pro/dailyLimits";
 import { FREE_DAILY_NARRATIONS, GUEST_DAILY_NARRATIONS, dailyLimitFor } from "@/frontend/core/pro/proContent";
 import { ProFeatureSheet } from "@/frontend/core/pro/components/ProFeatureSheet";
+import { openEarnProChoice } from "@/frontend/core/pro/components/EarnProOffer";
+import type { EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
 import { track } from "@/frontend/core/analytics/analytics";
 import { getMealNarration } from "@/api/meals";
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
@@ -575,6 +577,10 @@ type CookModeProps = {
   /** Unlock Pro from the narration limit sheet: cook mode closes first,
    *  then this opens the Pro page (meal details' own, see onLockedPro). */
   onOpenPro?: () => void;
+  /** A free-Pro reward picked in the narration limit sheet: cook mode
+   *  closes first, then this opens it (behind meal details, a route would
+   *  open hidden). Without it, the route opens straight away. */
+  onEarnPro?: (choice: EarnProChoice) => void;
   /** Opens on this step (a time tapped in the meal's step list). */
   initialStep?: number;
   onClose: () => void;
@@ -790,7 +796,7 @@ const orbPopOut = () => {
   };
 };
 
-export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, initialStep = 0, onClose }: CookModeProps) {
+export function CookMode({ mealName, steps, stepAudio, ingredients, servings, mealId, onOpenPro, onEarnPro, initialStep = 0, onClose }: CookModeProps) {
   // The screen stays on while cooking. Loaded lazily: expo-keep-awake throws
   // on import in a build without it (see nativeFeatures.ts).
   useEffect(() => {
@@ -1457,6 +1463,12 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
         feature={limitOpen ? "narration" : null}
         presentation="inline"
         onClose={() => setLimitOpen(false)}
+        // A free-Pro reward picked: like Get Pro, close cook mode first.
+        onEarn={(choice) => {
+          onClose();
+          if (onEarnPro) onEarnPro(choice);
+          else openEarnProChoice(choice);
+        }}
         onOpenPro={(copy) => {
           onClose();
           if (onOpenPro) onOpenPro();

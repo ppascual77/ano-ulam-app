@@ -1,0 +1,62 @@
+# Releases and OTA updates
+
+How store builds and OTA updates (`eas update`) fit together, and the plan for the
+December 2026 release, while iOS and Android sit on different app versions.
+
+## How updates reach phones
+
+- `runtimeVersion` follows the app version (`"policy": "appVersion"` in `app.json`). An update
+  published from code at version 1.2.0 only reaches installed builds of version 1.2.0, and the
+  same for 1.1.0. One `eas update` never spans two versions.
+- An update is JavaScript and assets only. It must run on the native code inside the build it
+  reaches: no package, plugin, permission, icon or native module that build doesn't have.
+  Before publishing, check the build's commit has every native package the update imports
+  (`npx eas-cli build:list` shows each build's commit).
+- Publish command: `eas update --channel production --environment production --message "..."`.
+  Add `--platform ios` or `--platform android` to send it to one platform only.
+- **No iOS update for a version while a build of that version is in App Store review.** The
+  reviewer's device would pull it and review something other than what was submitted. Updates
+  for other versions are fine during a review (they can't reach the reviewer's build), and so are
+  Android-only updates.
+
+## Where things stand (2026-12-06)
+
+| Users | Version | Build | Built from |
+|---|---|---|---|
+| iPhone, App Store | 1.1.0 | 13 | `a00bcb3` (on `main`) |
+| iPhone, in review | 1.2.0 | 15 | `6abc1d0` (`feat/live-timer`) |
+| Android, Google Play | 1.2.0 | 7 | `6abc1d0` (`feat/live-timer`) |
+
+`main` is still version 1.1.0. `feat/live-timer` (the lock-screen cook timer, 1.2.0) isn't merged
+yet: merging it would make every update from `main` a 1.2.0 update, cutting iPhone 1.1.0 users
+off until 1.2.0 is approved.
+
+## The release plan: earn-Pro block + Partner pages
+
+Two JavaScript-only changes go out together: `claude/loving-allen-nzmfcl` (the "Or earn Pro free"
+block in Pro prompts) and `feat/partner-section` (Partner with AnoUlam). Checked: no native
+changes, every package they import is in both the 1.1.0 and 1.2.0 builds, and both merge cleanly
+into `main` and `feat/live-timer`.
+
+| Step | What | Reaches | When |
+|---|---|---|---|
+| 1 | Merge both branches into `main`, publish with `--platform ios` | iPhone 1.1.0 | Now (1.2.0's review isn't affected) |
+| 2 | Merge both branches into `feat/live-timer`, publish with `--platform android` | Android 1.2.0 | Now |
+| 3 | Publish from `feat/live-timer` with `--platform ios` | iPhone 1.2.0 | After iOS 1.2.0 is approved |
+| 4 | Merge `feat/live-timer` into `main` | Back to one branch and one version | After iOS 1.2.0 is approved |
+
+Step 1 is iOS-only on purpose: Android production launched on 1.2.0, so the only Android 1.1.0
+installs are leftover closed testers, and they aren't worth an update.
+
+Skipping step 3 would leave iPhone users who upgrade to 1.2.0 without these changes, since the
+reviewed build doesn't include them.
+
+## After step 4
+
+- One branch (`main`) at version 1.2.0. Future updates are a single `eas update` from `main` for
+  both platforms.
+- iPhone users who haven't installed 1.2.0 stay on 1.1.0. They keep everything they have
+  (including this release), but no longer get new updates until the App Store updates their app,
+  which automatic updates usually do within a week or two.
+- The next native change (new package, plugin, permission, icon) means a new build, the version
+  in `app.json` bumped to 1.3.0, and a new review, then the same split until it's approved.
