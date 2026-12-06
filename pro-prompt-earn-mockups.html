@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pro prompts + Earn Pro free: mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #286046; --accent: #E36B17; --subtle: #666666; --ink: #444444;
+    --emph: #2B3437; --ph: #9CA3AF; --rule: rgba(43,52,55,.10);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Inter, system-ui, sans-serif; background: #F4F2EE; color: var(--emph); padding: 40px 32px 80px; }
+  header { max-width: 1200px; margin: 0 auto 28px; }
+  header h1 { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+  header p { margin-top: 8px; color: var(--subtle); font-size: 15px; line-height: 1.5; max-width: 760px; }
+  h2 { max-width: 1200px; margin: 44px auto 6px; font-size: 20px; font-weight: 800; }
+  h2 + .note { max-width: 1200px; margin: 0 auto 18px; color: var(--subtle); font-size: 14px; }
+  .grid { max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 28px; }
+  figure { width: 300px; }
+  figcaption { font-size: 13px; color: var(--subtle); margin-bottom: 8px; line-height: 1.4; }
+  figcaption b { color: var(--emph); font-weight: 600; }
+
+  .phone { width: 300px; height: 640px; border-radius: 40px; background: #222; padding: 8px; box-shadow: 0 18px 40px rgba(0,0,0,.18); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 33px; overflow: hidden; background: #fff; }
+  .bg { position: absolute; inset: 0; padding: 48px 18px; background: #FBFAF7; }
+  .bg .bar { height: 14px; border-radius: 7px; background: #E9E5DD; margin-bottom: 12px; }
+  .bg .card { height: 120px; border-radius: 18px; background: #EFEBE3; margin-bottom: 14px; }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.42); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92%; overflow: hidden;
+           background: #fff; border-radius: 24px 24px 0 0; padding: 10px 20px 22px; display: flex; flex-direction: column; }
+  .sheet > * { flex: none; }
+  .handle { width: 38px; height: 5px; border-radius: 3px; background: #D9D9D9; margin: 0 auto 14px; flex: none; }
+
+  .badge { display: inline-block; background: var(--accent); color: #fff; font-weight: 800; font-size: 10px; letter-spacing: .08em; padding: 3px 7px; border-radius: 6px; }
+  .title { font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; color: var(--emph); }
+  .title .dot { color: var(--accent); }
+  .body { font-size: 12.5px; line-height: 1.5; color: var(--subtle); margin-top: 4px; }
+  .seeall { font-size: 11.5px; color: var(--subtle); margin-top: 14px; }
+  .seeall b { color: var(--emph); font-weight: 600; }
+  .btn { height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+  .btn.orange { background: var(--accent); color: #fff; }
+  .btn.muted { background: #fff; border: 1.5px solid var(--rule); color: var(--ph); }
+  .quiet { text-align: center; font-weight: 600; font-size: 13px; color: var(--subtle); margin-top: 12px; }
+  .quiet.green { color: var(--primary); font-size: 12px; margin-top: 8px; }
+  .ad { position: absolute; right: 20px; top: 10px; font-size: 11px; font-weight: 600; color: var(--subtle); }
+
+  .reel { height: 150px; border-radius: 16px; background: linear-gradient(135deg,#FDEFE0,#EEEFE2); display: flex; align-items: center; justify-content: center; color: #B79A7A; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; flex: none; }
+  .strip { display: flex; align-items: center; gap: 8px; background: rgba(227,107,23,.10); border-radius: 14px; padding: 9px 11px; margin-top: 12px; font-size: 12px; color: var(--emph); }
+  .strip .ic { width: 24px; height: 24px; border-radius: 12px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; flex: none; }
+  .strip .n { color: var(--accent); font-weight: 700; }
+  .strip .go { margin-left: auto; color: var(--accent); font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+
+  /* The new part */
+  .earn { margin-top: 16px; position: relative; }
+  .earn.new::before { content: "NEW"; position: absolute; left: -16px; top: -2px; transform: translateX(-100%);
+                      background: #1D9BF0; color: #fff; font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 4px; letter-spacing: .06em; }
+  .earn .lbl { font-size: 11.5px; font-weight: 600; color: var(--subtle); margin-bottom: 6px; }
+  .earn .box { border: 1px solid var(--rule); border-radius: 14px; }
+  .row { display: flex; align-items: center; gap: 9px; padding: 9px 8px 9px 11px; }
+  .row + .row { border-top: 1px solid var(--rule); }
+  .row .ic { width: 30px; height: 30px; border-radius: 15px; background: rgba(227,107,23,.10); color: var(--accent); display: flex; align-items: center; justify-content: center; flex: none; }
+  .row .t { font-weight: 600; font-size: 12.5px; color: var(--emph); }
+  .row .d { font-size: 11px; color: var(--subtle); }
+  .row .pill { margin-left: auto; background: rgba(227,107,23,.10); color: var(--accent); font-weight: 700; font-size: 10.5px; padding: 3px 8px; border-radius: 10px; white-space: nowrap; }
+  .row .chev { color: var(--subtle); font-size: 14px; margin-left: 2px; }
+  .highlight .earn .box { box-shadow: 0 0 0 3px rgba(29,155,240,.35); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pro prompts with "Or earn Pro free"</h1>
+  <p>Every place a Pro prompt opens, with the new block (outlined in blue) under the Get Pro button. It shows only to signed-in free users who haven't claimed either reward yet. After the first claim, the prompt goes back to how it is today (last mockup). Tapping a row closes the prompt and opens Add a Recipe, or Discover to share a post.</p>
+</header>
+<div id="root"></div>
+
+<script>
+const chef = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>';
+const cam = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>';
+
+const earn = `
+  <div class="earn">
+    <div class="lbl">Or earn Pro free</div>
+    <div class="box">
+      <div class="row"><div class="ic">${chef}</div><div><div class="t">Add a recipe</div><div class="d">Once your first recipe is approved.</div></div><div class="pill">7 days</div><div class="chev">›</div></div>
+      <div class="row"><div class="ic">${cam}</div><div><div class="t">Share a food post</div><div class="d">Your first post with a photo.</div></div><div class="pill">7 days</div><div class="chev">›</div></div>
+    </div>
+  </div>`;
+
+const bg = `<div class="bg"><div class="bar" style="width:55%"></div><div class="bar" style="width:80%"></div><div class="card"></div><div class="card"></div><div class="card"></div></div><div class="dim"></div>`;
+
+function limitSheet({ what, limit, title, body, secondary, showEarn = true }) {
+  return `<div class="sheet"><div class="handle"></div>
+    <div style="padding-top:14px"><span class="badge">PRO</span></div>
+    <div class="title" style="margin-top:10px">${title ?? `You're out of ${what} for today`}<span class="dot">.</span></div>
+    <div class="body">${body ?? `Free accounts get ${limit} ${what} a day, and they reset at midnight. Pro has no daily limit.`}</div>
+    <div class="seeall">Just one of Pro's benefits. <b>See all Pro features →</b></div>
+    <div class="btn orange" style="margin-top:20px">Unlock Pro</div>
+    ${showEarn ? earn : ""}
+    ${secondary ? `<div class="quiet">${secondary}</div>` : ""}
+  </div>`;
+}
+
+function featureSheet({ title, body, reel = true, ad = false, secondary, showEarn = true }) {
+  return `<div class="sheet"><div class="handle"></div>
+    ${ad ? '<div class="ad">Ad</div>' : ""}
+    ${reel ? `<div class="reel">${reel === true ? "feature reel" : reel}</div>` : '<div style="height:10px"></div>'}
+    <div style="display:flex;align-items:center;gap:7px;margin-top:14px"><div class="title">${title}<span class="dot">.</span></div><span class="badge">PRO</span></div>
+    <div class="body">${body}</div>
+    <div class="strip"><div class="ic">✦</div><div>Just <span class="n">1 of 13</span> things Pro unlocks</div><div class="go">See all ›</div></div>
+    <div class="btn orange" style="margin-top:14px">Try Pro free for 3 days</div>
+    ${showEarn ? earn : ""}
+    ${ad ? '<div class="btn muted" style="margin-top:12px">Skip (3)</div>' : '<div class="quiet">Not now</div>'}
+    ${secondary ? `<div class="quiet green">${secondary}</div>` : ""}
+  </div>`;
+}
+
+const sections = [
+  {
+    h: "Out of a daily limit",
+    note: "DailyLimitSheet. Opens when a free user tries again after using up today's allowance.",
+    items: [
+      { cap: "<b>Browse search</b>, out of searches", sheet: limitSheet({ what: "searches", limit: 10 }) },
+      { cap: "<b>Suggest by Budget</b>, out of suggestions", sheet: limitSheet({ what: "budget suggestions", limit: 3 }) },
+      { cap: "<b>Suggest by Pantry</b>, out of suggestions", sheet: limitSheet({ what: "pantry suggestions", limit: 3 }) },
+    ],
+  },
+  {
+    h: "Tapping a locked Pro feature",
+    note: "ProFeatureSheet. Same sheet everywhere, with the feature's own reel and copy. Tall reels plus the block may scroll slightly on small phones.",
+    items: [
+      { cap: "<b>Cook Mode</b>, out of today's read-aloud", sheet: featureSheet({ title: "Cook mode, read aloud", body: "Hands in the pan? Every step is read out loud, and the next one comes up on its own when it's done. Free accounts get 1 meal a day.", reel: "narration reel" }) },
+      { cap: "<b>Meal Details</b>, locked fiber / sugar / sodium", sheet: featureSheet({ title: "Fiber, sugar and sodium", body: "See how much of your daily fiber, sugar and sodium every meal takes up, per serving.", reel: "micronutrients reel" }) },
+      { cap: "<b>Price Watch</b>, the alert bell", sheet: featureSheet({ title: "Price drop alerts", body: "Know the day an ingredient gets cheaper at the palengke. Only real drops of 5% or more.", reel: "price alert reel" }) },
+      { cap: "<b>Meal Planner</b>, a locked 5 or 7 day plan", sheet: featureSheet({ title: "Plan your whole week", body: "Breakfast, lunch and dinner for 5 or 7 days in one go, within your budget, with one grocery list.", reel: "plan week reel" }) },
+      { cap: "<b>Saving past the cap</b> (also inside Meal Details)", sheet: featureSheet({ title: "Save every meal you like", body: "Free accounts keep 10 saved meals. With Pro there's no cap.", reel: "saves reel", secondary: "Manage saved meals" }) },
+      { cap: "<b>Settings → Pro features</b>: Ingredients to avoid", sheet: featureSheet({ title: "Ingredients to avoid", body: "Not a fan of ampalaya? Hide every meal that uses it, everywhere in AnoUlam, with one tap.", reel: "avoid reel" }) },
+      { cap: "<b>Settings → Pro features</b>: Nutrition goals", sheet: featureSheet({ title: "Nutrition goals", body: "Set your calories and protein once. Your plans aim at them, and meals that fit get a tag.", reel: "goals reel" }) },
+      { cap: "<b>The Pro ad</b> (e.g. No daily limits, text only)", sheet: featureSheet({ title: "No daily limits", body: "Free accounts get 10 searches and 3 budget and pantry suggestions a day. With Pro, search and get suggestions as much as you like.", reel: false, ad: true }) },
+    ],
+  },
+  {
+    h: "Already claimed a reward",
+    note: "After the first claim (recipe approved or photo post shared), prompts go back to just Pro. Same for guests and subscribers.",
+    items: [
+      { cap: "<b>Browse search</b>, rewards already claimed", sheet: limitSheet({ what: "searches", limit: 10, showEarn: false }), plain: true },
+      { cap: "<b>Price Watch</b>, rewards already claimed", sheet: featureSheet({ title: "Price drop alerts", body: "Know the day an ingredient gets cheaper at the palengke. Only real drops of 5% or more.", reel: "price alert reel", showEarn: false }), plain: true },
+    ],
+  },
+];
+
+document.getElementById("root").innerHTML = sections.map((s) => `
+  <h2>${s.h}</h2><div class="note">${s.note}</div>
+  <div class="grid">${s.items.map((it) => `
+    <figure class="${it.plain ? "" : "highlight"}"><figcaption>${it.cap}</figcaption>
+      <div class="phone"><div class="screen">${bg}${it.sheet}</div></div>
+    </figure>`).join("")}
+  </div>`).join("");
+</script>
+</body>
+</html>
