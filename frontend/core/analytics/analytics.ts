@@ -79,6 +79,8 @@ type Events = {
   cook_timer_started: { auto: boolean; seconds: number };
   grocery_item_ticked: Record<string, never>;
   food_post_created: { has_photo: boolean };
+  // Own Profile's tabs: is anyone opening Grocery and Pantry from here?
+  profile_tab_viewed: { tab: "saved" | "recipes" | "grocery" | "pantry" | "posts"; via: "tab_bar" | "stats" | "link" };
 };
 
 function accountAgeDays(): number | null {

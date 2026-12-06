@@ -77,6 +77,7 @@ real use. Counts and on/off only: no meal names, search text, recipe text or pos
 | `cook_mode_started` | Cook mode opens | `narration` (speaker on as it opened), `has_audio` (the meal has narration) |
 | `grocery_item_ticked` | A grocery item is ticked as bought (it goes into the pantry) | (the common ones below) |
 | `food_post_created` | A new Food Post is shared (not an edit) | `has_photo` |
+| `profile_tab_viewed` | Your own Profile switches tab (added 2026-12-06, to learn whether Grocery and Pantry get opened from Profile now that every tab is labelled) | `tab` (saved, recipes, grocery, pantry), `via` (tab_bar, stats: the header's counts, link: a deep link such as the save toast's View) |
 
 **The `pro_mismatch` alarm** (added 2026-11-22). The database's limits (saved meals, daily
 searches, narration) read `users.pro_until`, which only the `revenuecat-webhook` edge function

@@ -165,8 +165,8 @@ The RLS lockdown (`20261109000000`) is live since 2026-11-13 (SQL checks passed)
 - [ ] **Suggest by Budget:** a group with more than 10 results shows 5, Show More to 10, then the
       "See every match with Pro" card (+N more); See All lists the same 10. Pro sees everything.
 - [ ] **Browse:** a category row with more than 10 ends in the Pro card; fewer than 10, no card.
-- [ ] **Pantry results:** the first 10 matches (Cook now first), then the Pro row under the list;
-      the summary still says how many were found.
+- [ ] **Pantry results:** the first 10 matches straight down the list (Cook now first), then the
+      Pro row under the list; a protein chip doesn't unlock more (locked beef dishes stay locked).
 - [ ] **The card opens the Pro page** titled "See every match"; searches still count once each.
 - [ ] **Blurred peek:** the card shows the next locked meal's photo blurred (carousels: filling the
       card; Pantry and See All: one thumbnail with a lock), readable text on top, nothing about the
@@ -599,3 +599,31 @@ Delete the app's data (or reinstall) to see it as a new user. Expo Go works.
 - [ ] Paywall promises match what's built (price drop alerts is a push; "Weekly savings" is off
       the paywall since 2026-11-18): check the Pro page, upgrade sheet and unlock screen wording.
 - [ ] BIR registration before Apple's first payout (`docs/compliance.md`).
+
+## Suggest by Pantry: one list, proteins first (2026-12-06)
+
+- [ ] **One list:** results open as one list with Cook now / Almost / Need a trip sections; each
+      header (dot, name, count, hint) stays pinned while its section scrolls, on iOS and Android.
+      Empty sections don't show.
+- [ ] **Basics alone match nothing:** a pantry of only garlic, onion, soy sauce, salt shows "Nothing
+      yet with just these". Add beef: beef dishes appear.
+- [ ] **Protein first:** with beef, chicken and a few vegetables, beef and chicken dishes lead
+      each section, tagged "Your beef" / "Your chicken". A dish missing its meat (pork menudo with no
+      pork) is under Need a trip, its pork chip darker and bold.
+- [ ] **Almost is short:** every Almost meal misses at most one main (never the meat) and at most 3
+      things in all; Need a trip has no meal where you have only one of many mains.
+- [ ] **Cook with chips:** one per protein in the pantry (Egg too), with counts; tapping one
+      narrows every section and its count, hides the "Your …" tags; All brings everything back;
+      leaving and reopening starts on All. No proteins in the pantry: no chips.
+- [ ] **"I have it"** on a missing chip still checks, then moves the meal to the section it fits.
+- [ ] **Home card counts** match the section counts on the results screen.
+
+## Profile tabs labelled (2026-12-06)
+
+- [ ] **Own profile:** Saved · Created · Grocery · Pantry, each icon over its label, equal columns;
+      the green pill slides to the tapped tab, its label bold green. Pinned (scrolled) bar the same.
+- [ ] **Text sizes:** at Regular, Bigger and Largest (Settings > Display > Text Size / Font size)
+      on a narrow phone, every label on one line and whole (Largest "Grocery" ~67px of a 73px column).
+- [ ] **Someone else's / official profile:** Saved · Created and Recipes · Posts, same look.
+- [ ] **profile_tab_viewed** reaches PostHog (EXPO_PUBLIC_POSTHOG_IN_DEV=1): tab bar taps
+      `via: tab_bar`, the header counts `via: stats`, the save toast's View `via: link`.

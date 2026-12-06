@@ -16,7 +16,7 @@ import { usePantryResultsGate } from "../hooks/usePantryResultsGate";
 import { pantryNameLower } from "../pantryName";
 
 const EASE = Easing.out(Easing.cubic);
-// The readiness colors: ready, nearly, a trip (same as the results tabs).
+// The readiness colors: ready, nearly, a trip (same as the results sections).
 export const TIER_COLOR: Record<MatchTier, string> = { cookNow: colors.trend.down, almost: colors.trend.flat, trip: colors.accent };
 const TIER_TITLE: Record<MatchTier, string> = { cookNow: "Cook now", almost: "Almost", trip: "Need a trip" };
 const TIERS: MatchTier[] = ["cookNow", "almost", "trip"];
