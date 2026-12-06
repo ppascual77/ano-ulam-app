@@ -21,7 +21,7 @@ import {
   type MissingIngredient,
   type PantryMealMatch,
 } from "@/frontend/core/pantry/hooks/usePantryMatches";
-import { TIER_COLOR } from "@/frontend/core/pantry/components/PantryMatchCard";
+import { TIER_COLOR } from "@/frontend/core/pantry/components/TierTiles";
 import { pantryName, pantryNameLower } from "@/frontend/core/pantry/pantryName";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { formatMealPrice } from "@/frontend/core/prices/utils/prices";

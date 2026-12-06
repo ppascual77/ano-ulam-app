@@ -12,14 +12,11 @@ import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { PANTRY_MIN_FOR_SUGGESTIONS, type PantryIngredient } from "../types";
 import { usePantryMatches, type MatchTier, type PantryMealMatch } from "../hooks/usePantryMatches";
+import { TIER_COLOR, TierTiles } from "./TierTiles";
 import { usePantryResultsGate } from "../hooks/usePantryResultsGate";
 import { pantryNameLower } from "../pantryName";
 
 const EASE = Easing.out(Easing.cubic);
-// The readiness colors: ready, nearly, a trip (same as the results tabs).
-export const TIER_COLOR: Record<MatchTier, string> = { cookNow: colors.trend.down, almost: colors.trend.flat, trip: colors.accent };
-const TIER_TITLE: Record<MatchTier, string> = { cookNow: "Cook now", almost: "Almost", trip: "Need a trip" };
-const TIERS: MatchTier[] = ["cookNow", "almost", "trip"];
 const PHOTO = 54;
 const SPOT = 76;
 // At or below this many lead meals, spotlight the meal instead of a count.
@@ -48,24 +45,6 @@ function FanPhoto({ uri, index, reduce }: { uri: string; index: number; reduce: 
         <Image source={{ uri }} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={200} />
       </View>
     </Animated.View>
-  );
-}
-
-// The matches split by readiness: three equal columns, so a lone "1" reads
-// as clearly as "76" (a proportional bar shrank small counts to slivers).
-function TierStats({ counts, lead }: { counts: Record<MatchTier, number>; lead: MatchTier }) {
-  return (
-    <View className="flex-row rounded-2xl bg-white py-3">
-      {TIERS.map((t, i) => (
-        <View key={t} className={`flex-1 items-center gap-1.5 ${i > 0 ? "border-l border-ink-emphasis/10" : ""} ${counts[t] === 0 ? "opacity-40" : ""}`}>
-          <Text className={`font-inter-extrabold text-subheading tracking-display ${t === lead ? "text-ink-emphasis" : "text-ink"}`}>{counts[t]}</Text>
-          <View className="flex-row items-center gap-1.5">
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: TIER_COLOR[t] }} />
-            <Text className="font-inter-semibold text-sub text-ink-subtle">{TIER_TITLE[t]}</Text>
-          </View>
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -177,7 +156,7 @@ export function PantryMatchCard({ pantry }: { pantry: PantryIngredient[] }) {
 
         {ready && !isLoading && matchedMeals > 0 && (
           <View className="mt-4">
-            <TierStats counts={tierCounts} lead={lead} />
+            <TierTiles counts={tierCounts} selected={lead} onSelect={(tier) => void gate.openResults(pantry, tier)} />
           </View>
         )}
 
