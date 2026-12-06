@@ -44,3 +44,31 @@ test("closest first", () => {
 test("avoided meals are left out", () => {
   assert.deepEqual(matchMeals(catalog, new Set(["chicken"]), (id) => id === "adobo").map((r) => r.mealId), ["tinola"]);
 });
+
+// Proteins come from the ingredient's category.
+const withCat = (id, ingredients) => ({
+  id,
+  meal_ingredients: ingredients.map(([ing, role, category]) => ({ ingredient_id: ing, ingredient: { canonical_name: ing, role, category } })),
+});
+const caldereta = withCat("caldereta", [["beef", "main", "beef"], ["potato", "main", "root vegetable"], ["bell pepper", "main", "vegetable"], ["garlic", "pantry", "aromatics"]]);
+const menudo = withCat("menudo", [["pork", "main", "pork"], ["potato", "main", "root vegetable"], ["carrot", "main", "root vegetable"], ["egg", "main", "egg"]]);
+const torta = withCat("torta", [["egg", "main", "egg"], ["eggplant", "main", "vegetable"]]);
+const ginisa = withCat("ginisa", [["potato", "main", "root vegetable"], ["carrot", "main", "root vegetable"], ["sayote", "main", "vegetable"]]);
+
+test("a dish missing its protein is a trip, however close the rest is", () => {
+  const r = Object.fromEntries(matchMeals([menudo], new Set(["potato", "carrot", "egg"])).map((m) => [m.mealId, m]));
+  assert.equal(r.menudo.tier, "trip");
+  assert.equal(r.menudo.missing[0].protein, true);
+});
+
+test("eggs are the protein only when there's no meat", () => {
+  assert.equal(matchMeals([torta], new Set(["eggplant"]))[0].tier, "trip");
+  assert.deepEqual(matchMeals([menudo], new Set(["pork", "potato", "carrot"]))[0].missing.map((m) => !!m.protein), [false]);
+});
+
+test("dishes with your protein come first; chips count them", async () => {
+  const { pantryProteins } = await import("@/frontend/core/pantry/matching");
+  const results = matchMeals([ginisa, caldereta], new Set(["beef", "potato", "carrot"]));
+  assert.deepEqual(results.map((r) => r.mealId), ["caldereta", "ginisa"]);
+  assert.deepEqual(pantryProteins(results), [{ kind: "beef", label: "Beef", count: 1 }]);
+});
