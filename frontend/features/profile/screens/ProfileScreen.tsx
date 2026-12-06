@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type NativeScrollEve
 import { BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { track } from "@/frontend/core/analytics/analytics";
 import { useQueryClient } from "@tanstack/react-query";
 import Animated, { Easing, FadeIn, interpolate, useAnimatedStyle, useSharedValue, withTiming, Extrapolation } from "react-native-reanimated";
 import * as ImagePicker from "expo-image-picker";
@@ -151,7 +152,10 @@ export default function ProfileScreen() {
   // /profile?tab=saved&at=<time>. `at` changes per visit, so the same link
   // works again after switching tabs here.
   useEffect(() => {
-    if (params.at && TAB_PARAMS.includes(params.tab as ProfileTab)) setTab(params.tab as ProfileTab);
+    if (params.at && TAB_PARAMS.includes(params.tab as ProfileTab)) {
+      setTab(params.tab as ProfileTab);
+      track("profile_tab_viewed", { tab: params.tab as ProfileTab, via: "link" });
+    }
     // Only on a new visit.
   }, [params.at]);
   const bio = useMyBio();
@@ -263,7 +267,10 @@ export default function ProfileScreen() {
     }, [queryClient]),
   );
 
-  const changeTab = (next: ProfileTab) => {
+  // via: the tab bar, or the header's Saved / Recipes / Posts counts. Logged
+  // to learn whether people open Grocery and Pantry from here at all.
+  const changeTab = (next: ProfileTab, via: "tab_bar" | "stats" = "tab_bar") => {
+    if (next !== tab) track("profile_tab_viewed", { tab: next, via });
     setTab(next);
     if (next === "recipes") void queryClient.invalidateQueries({ queryKey: ["recipes", "mine"] });
   };
@@ -379,9 +386,9 @@ export default function ProfileScreen() {
                 >
                   <ProfileStats
                     stats={[
-                      { label: "Saved", value: savedCount, onPress: () => changeTab("saved") },
-                      { label: "Recipes", value: recipeCount, onPress: () => changeTab("recipes") },
-                      { label: "Posts", value: postCount, onPress: () => changeTab("recipes") },
+                      { label: "Saved", value: savedCount, onPress: () => changeTab("saved", "stats") },
+                      { label: "Recipes", value: recipeCount, onPress: () => changeTab("recipes", "stats") },
+                      { label: "Posts", value: postCount, onPress: () => changeTab("recipes", "stats") },
                     ]}
                   />
                 </ProfileHeader>
@@ -392,7 +399,7 @@ export default function ProfileScreen() {
           }
           tabs={OWN_TABS}
           activeTab={tab}
-          onTabChange={changeTab}
+          onTabChange={(next) => changeTab(next)}
           miniName={me.name}
           miniAvatar={avatarNode}
           onNearEnd={() => tab === "recipes" && setLoadMoreSignal((n) => n + 1)}

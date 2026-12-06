@@ -617,3 +617,13 @@ Delete the app's data (or reinstall) to see it as a new user. Expo Go works.
       leaving and reopening starts on All. No proteins in the pantry: no chips.
 - [ ] **"I have it"** on a missing chip still checks, then moves the meal to the section it fits.
 - [ ] **Home card counts** match the section counts on the results screen.
+
+## Profile tabs labelled (2026-12-06)
+
+- [ ] **Own profile:** Saved · Created · Grocery · Pantry, each icon over its label, equal columns;
+      the green pill slides to the tapped tab, its label bold green. Pinned (scrolled) bar the same.
+- [ ] **Text sizes:** at Regular, Bigger and Largest (Settings > Display > Text Size / Font size)
+      on a narrow phone, every label on one line and whole (Largest "Grocery" ~67px of a 73px column).
+- [ ] **Someone else's / official profile:** Saved · Created and Recipes · Posts, same look.
+- [ ] **profile_tab_viewed** reaches PostHog (EXPO_PUBLIC_POSTHOG_IN_DEV=1): tab bar taps
+      `via: tab_bar`, the header counts `via: stats`, the save toast's View `via: link`.
