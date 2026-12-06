@@ -45,13 +45,17 @@ export function proteinKindOf(category: string | null | undefined): ProteinKind 
   return PROTEIN_BY_CATEGORY[category?.trim().toLowerCase() ?? ""] ?? null;
 }
 
-// Cuts that stand in for each other (2026-12-06): any fresh chicken cooks a
-// dish that lists whole chicken, any fresh beef cut a beef dish, and so on.
-// Not offal (igado needs liver, and liver shouldn't unlock every chicken
+// Cuts of one animal (2026-12-06). A specific cut matches only dishes with
+// that cut: chicken wings recommend wing dishes, a pork chop never makes
+// lechon kawali. A generic item ("Chicken", "Beef") names no cut, so it
+// counts for any fresh cut. The "Cook with" chips group by animal either
+// way (a Beef chip for beef tapa); they group, they don't widen. Not offal (igado needs liver, and liver shouldn't unlock every chicken
 // dish), and not cured, cooked or canned ones (beef tapa is its own meal,
 // not kaldereta). Picked out by name, which covers the catalog's names.
+// "Cooked" alone doesn't count: the pantry hides it ("Beef, cooked" shows as
+// "Beef"), so people pick it meaning beef in general.
 const OWN_THING =
-  /\b(liver|gizzard|heart|kidney|tongue|tripe|feet|skin|neck|back|backfat|marrow|blood|intestines?|ear|snout|spleen|tail|tapa|tocino|corned|longganisa|chorizo|sausage|bacon|chicharon|lechon|sisig|ham|cooked|fried|roasted|canned|dried|smoked)\b/;
+  /\b(liver|gizzard|heart|kidney|tongue|tripe|feet|skin|neck|back|backfat|marrow|blood|intestines?|ear|snout|spleen|tail|tapa|tocino|corned|longganisa|chorizo|sausage|bacon|chicharon|lechon|sisig|ham|fried|roasted|canned|dried|smoked)\b/;
 
 /** The group of interchangeable proteins an ingredient belongs to, or null
  *  when only that exact ingredient will do. Seafood is never grouped
@@ -66,12 +70,24 @@ export function proteinGroupOf(name: string | null | undefined, category: string
   return OWN_THING.test(n) ? null : kind;
 }
 
-/** The protein groups a pantry covers (see proteinGroupOf). */
+// The generic items: the animal alone, raw or cooked ("Chicken", "Beef,
+// cooked", shown as "Beef"), and raw chicken eggs.
+const GENERIC = /^(beef|pork|chicken|fish|(chicken )?eggs?)(, (raw|cooked))?$/;
+
+/** Whether an item names no particular cut (see GENERIC). */
+export function isGenericProtein(name: string | null | undefined, category: string | null | undefined): boolean {
+  const n = (name ?? "").trim().toLowerCase();
+  if (proteinGroupOf(n, category) == null || !GENERIC.test(n)) return false;
+  return !/^(chicken )?eggs?, cooked$/.test(n);
+}
+
+/** The animals the pantry has a generic item of ("Chicken", "Beef"): those
+ *  count for any fresh cut of it. */
 export function pantryProteinGroups(items: { name: string | null | undefined; category: string | null | undefined }[]): Set<ProteinKind> {
   const groups = new Set<ProteinKind>();
   for (const item of items) {
     const group = proteinGroupOf(item.name, item.category);
-    if (group) groups.add(group);
+    if (group && isGenericProtein(item.name, item.category)) groups.add(group);
   }
   return groups;
 }
@@ -102,7 +118,7 @@ export type PantryMealMatch = {
   /** Which of them are in your pantry: these dishes come first. */
   yourProteins: ProteinKind[];
   /** A trip listed only because you have its protein (no real start on the
-   *  rest): By Pantry shows these as "Start with your beef". */
+   *  rest): By Pantry shows these as "Got beef? Try these". */
   proteinOnly: boolean;
 };
 
@@ -136,8 +152,8 @@ export function matchTier(missing: { main: boolean; protein?: boolean }[]): Matc
 
 /** Every meal that's a real match for the pantry: in each tier, dishes with
  *  a protein you have first, then the closest. haveGroups: the pantry's
- *  protein groups (pantryProteinGroups), so "Chicken" in the pantry counts
- *  for a dish's "Whole chicken". */
+ *  generic proteins (pantryProteinGroups): "Chicken" in the pantry counts
+ *  for a dish's "Whole chicken"; chicken wings count only for wings. */
 export function matchMeals(
   index: IndexedMeal[],
   haveIds: Set<string>,
@@ -164,7 +180,7 @@ export function matchMeals(
       });
     }
     if (ingredients.size === 0) continue;
-    // In the pantry: that ingredient, or a cut that stands in for it.
+    // In the pantry: that ingredient, or a generic item of its animal.
     const had = (i: { id: string; group: ProteinKind | null }) => haveIds.has(i.id) || (i.group != null && haveGroups.has(i.group));
 
     // The dish's protein: its meat or seafood; eggs only when there's

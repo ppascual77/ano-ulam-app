@@ -10,7 +10,7 @@ import { useRealMeals } from "@/frontend/core/meals/hooks/useRealMeals";
 import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
-import { PANTRY_MIN_FOR_SUGGESTIONS, type PantryIngredient } from "../types";
+import type { PantryIngredient } from "../types";
 import { usePantryMatches, type MatchTier, type PantryMealMatch } from "../hooks/usePantryMatches";
 import { usePantryResultsGate } from "../hooks/usePantryResultsGate";
 import { pantryNameLower } from "../pantryName";
@@ -114,10 +114,10 @@ function Spotlight({ meal, match, others, reduce }: { meal: MealType; match: Pan
 // their photos), all matches split by readiness, and a way to see them;
 // then, when one ingredient would unlock more, which one to buy.
 export function PantryMatchCard({ pantry }: { pantry: PantryIngredient[] }) {
-  const { matchedMeals, results, tierCounts, unlock, isLoading } = usePantryMatches(pantry);
+  const { matchedMeals, results, tierCounts, unlock, needed, isLoading } = usePantryMatches(pantry);
   const { data: meals } = useRealMeals();
   const reduce = useReduceMotion();
-  const needed = PANTRY_MIN_FOR_SUGGESTIONS - pantry.length;
+  // 3 ingredients, or any protein on its own (see usePantryMatches).
   const ready = needed <= 0;
 
   // The count and split stay free; opening the meals counts toward the

@@ -48,19 +48,21 @@ const TIERS: { tier: MatchTier; label: string; hint: string }[] = [
 
 const proteinLabel = (kind: ProteinKind) => PROTEIN_KINDS.find((p) => p.kind === kind)?.label ?? kind;
 
-// The sections, in order: the three readiness tiers, then a "Start with
-// your beef" per protein for dishes listed only because you have their
-// protein (proteinOnly), after the trips with a real start.
+// The sections, in order: the three readiness tiers, then a "Got beef? Try
+// these" per protein for dishes listed only because you have their protein
+// (proteinOnly), after the trips with a real start. With just one item of
+// that protein it's named: "Got beef tapa? Try these".
 type SectionDef = { key: string; tier: MatchTier; label: string; hint: string };
-const SECTIONS: SectionDef[] = [
-  ...TIERS.map((t) => ({ key: t.tier, ...t })),
-  ...PROTEIN_KINDS.map((p) => ({
-    key: `with:${p.kind}`,
-    tier: "trip" as const,
-    label: `Start with your ${p.kind === "egg" ? "eggs" : p.label.toLowerCase()}`,
-    hint: "Grab the rest",
-  })),
-];
+function sectionsFor(proteinItems: Partial<Record<ProteinKind, string[]>>): SectionDef[] {
+  return [
+    ...TIERS.map((t) => ({ key: t.tier, ...t })),
+    ...PROTEIN_KINDS.map((p) => {
+      const items = proteinItems[p.kind] ?? [];
+      const what = items.length === 1 ? pantryNameLower(items[0]) : p.kind === "egg" ? "eggs" : p.label.toLowerCase();
+      return { key: `with:${p.kind}`, tier: "trip" as const, label: `Got ${what}? Try these`, hint: "Grab the rest" };
+    }),
+  ];
+}
 const sectionKeyOf = (m: PantryMealMatch) => (m.proteinOnly && m.yourProteins[0] ? `with:${m.yourProteins[0]}` : m.tier);
 
 type Row = { match: PantryMealMatch; meal: MealType; order: number };
@@ -68,7 +70,7 @@ type Section = SectionDef & { count: number; data: Row[] };
 
 // "See what to cook": every catalog meal that's a real match for the
 // pantry, in one list with a section per readiness (Cook now / Almost /
-// Need a trip, then "Start with your beef" for dishes matched only by their
+// Need a trip, then "Got beef? Try these" for dishes matched only by their
 // protein), dishes with a protein you have first in each. The only
 // control is a "Cook with" chip per protein in the pantry, which narrows the
 // list to that protein's dishes (not remembered: every visit starts on All).
@@ -81,7 +83,7 @@ export default function PantryResultsScreen() {
   const pantryActions = usePantryActions();
   // coveredIds: the pantry plus cuts that stand in for its proteins, so a
   // meal's details mark "Whole chicken" as had when the pantry has chicken.
-  const { results, coveredIds: pantryIds, isLoading: matching } = usePantryMatches(pantry);
+  const { results, coveredIds: pantryIds, proteinItems, isLoading: matching } = usePantryMatches(pantry);
   const { data: meals, isLoading: loadingMeals } = useRealMeals();
   const detail = useMealDetail();
   const savedMeals = useSavedMealActions();
@@ -105,6 +107,7 @@ export default function PantryResultsScreen() {
   const isPro = useIsPro();
   const { sections, hidden, preview } = useMemo(() => {
     const byId = new Map((meals ?? []).map((m) => [m.id, m]));
+    const SECTIONS = sectionsFor(proteinItems);
     const ordered: Row[] = [];
     for (const def of SECTIONS) {
       for (const match of results) {
@@ -126,7 +129,7 @@ export default function PantryResultsScreen() {
       hidden: locked.length,
       preview: locked.slice(0, 3).map((r) => r.meal),
     };
-  }, [results, meals, isPro, protein]);
+  }, [results, meals, isPro, protein, proteinItems]);
 
   // "I have it": the chip shows its check, then the ingredient joins the
   // pantry and the meal re-sorts into the section it now fits.

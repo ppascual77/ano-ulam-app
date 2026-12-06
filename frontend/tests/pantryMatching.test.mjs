@@ -87,22 +87,38 @@ const groupsOf = (items) => pantryProteinGroups(items.map(([name, category]) => 
 const cookWith = (meals, items) =>
   Object.fromEntries(matchMeals(meals, new Set(items.map(([n]) => n)), undefined, groupsOf(items)).map((r) => [r.mealId, r]));
 
-test("any fresh chicken cut counts for whole chicken", () => {
+test("generic chicken counts for whole chicken in full", () => {
   const r = cookWith([tinolaWhole], [["Chicken", "Poultry"], ["Ginger, raw", "Aromatics"], ["Garlic", "Aromatics"]]);
   assert.equal(r.tinola.tier, "cookNow");
   assert.deepEqual(r.tinola.yourProteins, ["chicken"]);
   assert.equal(r.tinola.missing.length, 0);
 });
 
-test("fresh beef cuts stand in for each other; tapa and offal don't", () => {
-  assert.equal(cookWith([kaldereta], [["Beef sirloin, raw", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "cookNow");
-  assert.equal(cookWith([kaldereta], [["Beef tapa", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "trip");
-  assert.equal(cookWith([kaldereta], [["Beef liver, raw", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "trip");
+test("another cut doesn't match; generic beef counts in full", () => {
+  // Sirloin and potato for a chuck stew: the chuck is still missing, and the
+  // dish isn't counted as yours.
+  const sirloin = cookWith([kaldereta], [["Beef sirloin, raw", "Beef"], ["Potato", "Vegetables"]]).kaldereta;
+  assert.equal(sirloin.tier, "trip");
+  assert.deepEqual(sirloin.yourProteins, []);
+  assert.equal(cookWith([kaldereta], [["Beef, cooked", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "cookNow");
+  assert.equal(cookWith([kaldereta], [["Beef chuck, raw", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "cookNow");
+});
+
+test("a pork chop doesn't list lechon kawali; chicken wings don't list every chicken dish", () => {
+  const kawali = cmeal("kawali", [["Pork belly, raw", "main", "Pork"], ["Salt", "pantry", "Seasonings"]]);
+  assert.equal(cookWith([kawali], [["pork chop", "Pork"], ["Salt", "Seasonings"]]).kawali, undefined);
+  assert.equal(cookWith([tinolaWhole], [["chicken wings", "Poultry"], ["Garlic", "Aromatics"]]).tinola, undefined);
+  assert.equal(cookWith([kawali], [["Pork belly, raw", "Pork"], ["Salt", "Seasonings"]]).kawali.tier, "cookNow");
+});
+
+test("tapa and offal don't count as beef for a stew", () => {
+  assert.deepEqual(cookWith([kaldereta], [["Beef tapa", "Beef"], ["Potato", "Vegetables"]]).kaldereta.yourProteins, []);
+  assert.deepEqual(cookWith([kaldereta], [["Beef liver, raw", "Beef"], ["Potato", "Vegetables"]]).kaldereta.yourProteins, []);
 });
 
 test("offal only matches itself, and doesn't count for other cuts", () => {
-  // Pork belly covers the loin, but igado still needs the liver itself.
-  const r = cookWith([igado], [["Pork belly, raw", "Pork"], ["Garlic", "Aromatics"]]);
+  // Generic pork covers the loin, but igado still needs the liver itself.
+  const r = cookWith([igado], [["Pork", "Pork"], ["Garlic", "Aromatics"]]);
   assert.deepEqual(r.igado.missing.map((m) => m.name), ["Pork liver, raw"]);
 });
 
@@ -110,8 +126,10 @@ test("seafood is never grouped", () => {
   assert.equal(cookWith([gambas], [["Squid, raw", "Mollusk"], ["Garlic", "Aromatics"]]).gambas, undefined);
 });
 
-test("eggs: chicken eggs raw or boiled together; salted and quail only themselves", () => {
-  assert.equal(cookWith([tortaEgg], [["Chicken egg, boiled", "Egg"], ["Eggplant", "Vegetables"]]).torta.tier, "cookNow");
+test("eggs: generic eggs count in full; boiled, salted and quail only themselves", () => {
+  assert.equal(cookWith([tortaEgg], [["Eggs", "Egg"], ["Eggplant", "Vegetables"]]).torta.tier, "cookNow");
+  // Boiled eggs can't make a torta.
+  assert.deepEqual(cookWith([tortaEgg], [["Chicken egg, boiled", "Egg"], ["Eggplant", "Vegetables"]]).torta.yourProteins, []);
   assert.equal(cookWith([tortaEgg], [["Salted duck egg, cooked", "Egg"], ["Eggplant", "Vegetables"]]).torta.tier, "trip");
   assert.equal(proteinGroupOf("Quail eggs, raw", "Egg"), null);
 });
@@ -120,6 +138,9 @@ test("proteinGroupOf: duck isn't chicken, ready-made isn't a fresh cut", () => {
   assert.equal(proteinGroupOf("Duck breast, raw", "Poultry"), null);
   assert.equal(proteinGroupOf("Native chicken, raw", "Poultry"), "chicken");
   assert.equal(proteinGroupOf("Corned beef, canned", "Beef"), null);
+  // Shown in the pantry as plain "Beef": counts as beef.
+  assert.equal(proteinGroupOf("Beef, cooked", "Beef"), "beef");
+  assert.equal(proteinGroupOf("Chicken breast, cooked", "Poultry"), "chicken");
   assert.equal(proteinGroupOf("Beef oxtail, raw", "Beef"), "beef");
   assert.equal(proteinGroupOf("Pork tail, raw", "Pork"), null);
   assert.equal(proteinGroupOf("Tilapia, raw", "Fish"), "fish");
@@ -131,7 +152,7 @@ test("the dish's protein alone lists it as a trip; one onion still doesn't", () 
     ["Beef chuck, raw", "main", "Beef"], ["Potato", "main", "Vegetables"], ["Carrot", "main", "Vegetables"],
     ["Bell pepper", "main", "Vegetables"], ["Tomato sauce", "main", "Condiments & Sauces"], ["Onion", "pantry", "Aromatics"],
   ]);
-  const r = cookWith([stew], [["Beef sirloin, raw", "Beef"], ["Garlic", "Aromatics"]]);
+  const r = cookWith([stew], [["Beef chuck, raw", "Beef"], ["Garlic", "Aromatics"]]);
   assert.equal(r.stew.tier, "trip");
   assert.deepEqual(r.stew.yourProteins, ["beef"]);
   assert.equal(r.stew.proteinOnly, true);
