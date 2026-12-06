@@ -50,6 +50,19 @@ test("timers: words and articles", () => {
   assert.equal(one("Simmer for forty-five minutes.").seconds, 2700);
 });
 
+test("timers: more, another, extra", () => {
+  const more = "Cover and cook 2 more minutes.";
+  const t = one(more);
+  assert.equal(t.seconds, 120);
+  assert.equal(more.slice(t.start, t.end), "2 more minutes", "the whole phrase is underlined");
+  assert.equal(one("Cook 2 to 3 more minutes.").extraSeconds, 60);
+  assert.equal(one("Simmer 1 extra minute.").seconds, 60);
+  assert.equal(one("Cook for five more minutes.").seconds, 300);
+  assert.equal(one("Cook another minute.").seconds, 60);
+  assert.equal(one("Simmer for another 5 minutes.").seconds, 300);
+  assert.equal(one("Simmer 5 minutes more.").seconds, 300);
+});
+
 test("timers: several in one step, in order", () => {
   const times = findStepTimes("Sauté the garlic for 1 minute. Add the water and simmer for 20 minutes.");
   assert.deepEqual(times.map((t) => t.seconds), [60, 1200]);
@@ -59,6 +72,8 @@ test("timers: vague or out of range times get none", () => {
   for (const text of [
     "Cook for a few minutes until golden.",
     "Stir for a couple of minutes.",
+    "Cook a few more minutes.",
+    "Add 2 more cups of water.",
     "Season to taste.",
     "Marinate overnight.",
     "Stir for 5 seconds.",
