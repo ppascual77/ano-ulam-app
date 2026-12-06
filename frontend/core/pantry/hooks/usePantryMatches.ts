@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getIngredientsForMatching, getMealIngredientIndex } from "@/api/meals";
 import type { PantryIngredient } from "../types";
 import { pantryGroupOf, type PantryGroup } from "../pantryGroups";
-import { matchMeals, type MatchTier, type MissingIngredient, type PantryMealMatch } from "../matching";
+import { matchMeals, pantryProteinGroups, proteinGroupOf, type MatchTier, type MissingIngredient, type PantryMealMatch } from "../matching";
 
 export type { MatchTier, MissingIngredient, PantryMealMatch };
 
@@ -22,6 +22,9 @@ export type PantryMatchSummary = {
   tierCounts: Record<MatchTier, number>;
   /** The single buy that unlocks the most meals, or null. */
   unlock: UnlockTip | null;
+  /** Ingredient ids the pantry covers: its own, plus every cut that stands
+   *  in for one of its proteins (so a meal's details agree with the match). */
+  coveredIds: Set<string>;
 };
 
 /** How well the catalog's meals match the pantry, by ingredient id. */
@@ -32,12 +35,31 @@ export function usePantryMatches(pantry: PantryIngredient[]) {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Each pantry item's category, for the protein groups (shares the
+  // ingredient search's catalog query).
+  const { data: catalog, isLoading: loadingCatalog } = useQuery({
+    queryKey: ["ingredients", "matching"],
+    queryFn: getIngredientsForMatching,
+    staleTime: 10 * 60 * 1000,
+  });
+
   // Pro: meals with an ingredient to avoid aren't suggested.
   const { isAvoided } = useAvoidFilter();
 
   const summary = useMemo<PantryMatchSummary>(() => {
     const have = new Set(pantry.map((p) => p.id));
-    const results = matchMeals(index ?? [], have, (id) => isAvoided({ id }));
+    const rowById = new Map((catalog ?? []).map((row) => [row.id, row]));
+    const groups = pantryProteinGroups(
+      pantry.map((p) => ({ name: rowById.get(p.id)?.canonical_name ?? p.name, category: rowById.get(p.id)?.category })),
+    );
+    const results = matchMeals(index ?? [], have, (id) => isAvoided({ id }), groups);
+    const coveredIds = new Set(have);
+    if (groups.size > 0) {
+      for (const row of catalog ?? []) {
+        const group = proteinGroupOf(row.canonical_name, row.category);
+        if (group && groups.has(group)) coveredIds.add(row.id);
+      }
+    }
     const tierCounts: Record<MatchTier, number> = { cookNow: 0, almost: 0, trip: 0 };
     for (const r of results) tierCounts[r.tier]++;
     // Meals one ingredient short of cooking, grouped by that ingredient.
@@ -53,13 +75,14 @@ export function usePantryMatches(pantry: PantryIngredient[]) {
     return {
       tierCounts,
       unlock,
+      coveredIds,
       matchedMeals: results.length,
       averageMatch: results.length ? Math.round(results.reduce((sum, r) => sum + r.have / (r.have + r.need), 0) / results.length * 100) : 0,
       results,
     };
-  }, [index, pantry, isAvoided]);
+  }, [index, catalog, pantry, isAvoided]);
 
-  return { ...summary, isLoading };
+  return { ...summary, isLoading: isLoading || loadingCatalog };
 }
 
 /** Each pantry item's tab group, from its catalog category (shares the

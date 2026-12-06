@@ -41,19 +41,35 @@ const HAVE_IT_MS = 650;
 const EASE = Easing.out(Easing.cubic);
 
 const TIERS: { tier: MatchTier; label: string; hint: string }[] = [
-  { tier: "cookNow", label: "Cook now", hint: "Ready with what you have" },
-  { tier: "almost", label: "Almost", hint: "One thing short" },
-  { tier: "trip", label: "Need a trip", hint: "You have a start" },
+  { tier: "cookNow", label: "Cook now", hint: "You have everything" },
+  { tier: "almost", label: "Almost", hint: "Just one thing to grab" },
+  { tier: "trip", label: "Need a trip", hint: "A few things to grab" },
 ];
 
 const proteinLabel = (kind: ProteinKind) => PROTEIN_KINDS.find((p) => p.kind === kind)?.label ?? kind;
 
+// The sections, in order: the three readiness tiers, then a "Start with
+// your beef" per protein for dishes listed only because you have their
+// protein (proteinOnly), after the trips with a real start.
+type SectionDef = { key: string; tier: MatchTier; label: string; hint: string };
+const SECTIONS: SectionDef[] = [
+  ...TIERS.map((t) => ({ key: t.tier, ...t })),
+  ...PROTEIN_KINDS.map((p) => ({
+    key: `with:${p.kind}`,
+    tier: "trip" as const,
+    label: `Start with your ${p.kind === "egg" ? "eggs" : p.label.toLowerCase()}`,
+    hint: "Grab the rest",
+  })),
+];
+const sectionKeyOf = (m: PantryMealMatch) => (m.proteinOnly && m.yourProteins[0] ? `with:${m.yourProteins[0]}` : m.tier);
+
 type Row = { match: PantryMealMatch; meal: MealType; order: number };
-type Section = { tier: MatchTier; label: string; hint: string; data: Row[] };
+type Section = SectionDef & { count: number; data: Row[] };
 
 // "See what to cook": every catalog meal that's a real match for the
 // pantry, in one list with a section per readiness (Cook now / Almost /
-// Need a trip), dishes with a protein you have first in each. The only
+// Need a trip, then "Start with your beef" for dishes matched only by their
+// protein), dishes with a protein you have first in each. The only
 // control is a "Cook with" chip per protein in the pantry, which narrows the
 // list to that protein's dishes (not remembered: every visit starts on All).
 // One list replaced tabs on 2026-12-06: people missed the tabs and stopped
@@ -62,9 +78,10 @@ type Section = { tier: MatchTier; label: string; hint: string; data: Row[] };
 // pantry directly, so it's current from Home or Profile.
 export default function PantryResultsScreen() {
   const { data: pantry = [] } = usePantry();
-  const pantryIds = useMemo(() => new Set(pantry.map((p) => p.id)), [pantry]);
   const pantryActions = usePantryActions();
-  const { results, isLoading: matching } = usePantryMatches(pantry);
+  // coveredIds: the pantry plus cuts that stand in for its proteins, so a
+  // meal's details mark "Whole chicken" as had when the pantry has chicken.
+  const { results, coveredIds: pantryIds, isLoading: matching } = usePantryMatches(pantry);
   const { data: meals, isLoading: loadingMeals } = useRealMeals();
   const detail = useMealDetail();
   const savedMeals = useSavedMealActions();
@@ -89,26 +106,27 @@ export default function PantryResultsScreen() {
   const { sections, hidden, preview } = useMemo(() => {
     const byId = new Map((meals ?? []).map((m) => [m.id, m]));
     const ordered: Row[] = [];
-    for (const t of TIERS) {
+    for (const def of SECTIONS) {
       for (const match of results) {
-        const meal = match.tier === t.tier ? byId.get(match.mealId) : undefined;
+        const meal = sectionKeyOf(match) === def.key ? byId.get(match.mealId) : undefined;
         if (meal) ordered.push({ match, meal, order: ordered.length });
       }
     }
-    const fits = (r: Row) => !protein || r.match.proteins.includes(protein);
+    const fitsMatch = (m: PantryMealMatch) => !protein || m.proteins.includes(protein);
+    const fits = (r: Row) => fitsMatch(r.match);
     const visible = ordered.filter((r) => (isPro || r.order < FREE_RESULTS_CAP) && fits(r));
     const locked = ordered.filter((r) => !isPro && r.order >= FREE_RESULTS_CAP && fits(r));
+    // Header counts: every match in the section, locked ones included.
+    const counts = new Map<string, number>();
+    for (const m of results) if (fitsMatch(m)) counts.set(sectionKeyOf(m), (counts.get(sectionKeyOf(m)) ?? 0) + 1);
     return {
-      sections: TIERS.map((t) => ({ ...t, data: visible.filter((r) => r.match.tier === t.tier) })).filter((s) => s.data.length > 0) as Section[],
+      sections: SECTIONS.map((def) => ({ ...def, count: counts.get(def.key) ?? 0, data: visible.filter((r) => sectionKeyOf(r.match) === def.key) })).filter(
+        (sec) => sec.data.length > 0,
+      ) as Section[],
       hidden: locked.length,
       preview: locked.slice(0, 3).map((r) => r.meal),
     };
   }, [results, meals, isPro, protein]);
-  const countByTier = useMemo(() => {
-    const counts: Record<MatchTier, number> = { cookNow: 0, almost: 0, trip: 0 };
-    for (const r of results) if (!protein || r.proteins.includes(protein)) counts[r.tier]++;
-    return counts;
-  }, [results, protein]);
 
   // "I have it": the chip shows its check, then the ingredient joins the
   // pantry and the meal re-sorts into the section it now fits.
@@ -181,7 +199,7 @@ export default function PantryResultsScreen() {
                 <Text accessibilityRole="header" className="font-inter-extrabold text-subheading text-ink-emphasis">
                   {section.label}
                 </Text>
-                <Text className="font-inter-bold text-body text-ink-subtle">{countByTier[section.tier]}</Text>
+                <Text className="font-inter-bold text-body text-ink-subtle">{section.count}</Text>
                 <Text numberOfLines={1} className="ml-auto flex-shrink font-inter-regular text-small text-ink-subtle">
                   {section.hint}
                 </Text>

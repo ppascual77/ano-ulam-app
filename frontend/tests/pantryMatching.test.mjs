@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchMeals } from "@/frontend/core/pantry/matching";
+import { matchMeals, pantryProteinGroups, proteinGroupOf } from "@/frontend/core/pantry/matching";
 
 // A meal from [id, role] pairs; the id doubles as the name.
 const meal = (id, ingredients) => ({
@@ -71,4 +71,71 @@ test("dishes with your protein come first; chips count them", async () => {
   const results = matchMeals([ginisa, caldereta], new Set(["beef", "potato", "carrot"]));
   assert.deepEqual(results.map((r) => r.mealId), ["caldereta", "ginisa"]);
   assert.deepEqual(pantryProteins(results), [{ kind: "beef", label: "Beef", count: 1 }]);
+});
+
+// Interchangeable cuts (proteinGroupOf): a meal from [id, role, category].
+const cmeal = (id, ingredients) => ({
+  id,
+  meal_ingredients: ingredients.map(([ing, role, category]) => ({ ingredient_id: ing, ingredient: { canonical_name: ing, role, category } })),
+});
+const tinolaWhole = cmeal("tinola", [["Whole chicken, raw", "main", "Poultry"], ["Ginger, raw", "main", "Aromatics"], ["Garlic", "pantry", "Aromatics"]]);
+const igado = cmeal("igado", [["Pork liver, raw", "main", "Pork"], ["Pork loin, raw", "main", "Pork"], ["Garlic", "pantry", "Aromatics"]]);
+const kaldereta = cmeal("kaldereta", [["Beef chuck, raw", "main", "Beef"], ["Potato", "main", "Vegetables"]]);
+const gambas = cmeal("gambas", [["Shrimp, raw", "main", "Shellfish"], ["Garlic", "pantry", "Aromatics"]]);
+const tortaEgg = cmeal("torta", [["Chicken egg, raw", "main", "Egg"], ["Eggplant", "main", "Vegetables"]]);
+const groupsOf = (items) => pantryProteinGroups(items.map(([name, category]) => ({ name, category })));
+const cookWith = (meals, items) =>
+  Object.fromEntries(matchMeals(meals, new Set(items.map(([n]) => n)), undefined, groupsOf(items)).map((r) => [r.mealId, r]));
+
+test("any fresh chicken cut counts for whole chicken", () => {
+  const r = cookWith([tinolaWhole], [["Chicken", "Poultry"], ["Ginger, raw", "Aromatics"], ["Garlic", "Aromatics"]]);
+  assert.equal(r.tinola.tier, "cookNow");
+  assert.deepEqual(r.tinola.yourProteins, ["chicken"]);
+  assert.equal(r.tinola.missing.length, 0);
+});
+
+test("fresh beef cuts stand in for each other; tapa and offal don't", () => {
+  assert.equal(cookWith([kaldereta], [["Beef sirloin, raw", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "cookNow");
+  assert.equal(cookWith([kaldereta], [["Beef tapa", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "trip");
+  assert.equal(cookWith([kaldereta], [["Beef liver, raw", "Beef"], ["Potato", "Vegetables"]]).kaldereta.tier, "trip");
+});
+
+test("offal only matches itself, and doesn't count for other cuts", () => {
+  // Pork belly covers the loin, but igado still needs the liver itself.
+  const r = cookWith([igado], [["Pork belly, raw", "Pork"], ["Garlic", "Aromatics"]]);
+  assert.deepEqual(r.igado.missing.map((m) => m.name), ["Pork liver, raw"]);
+});
+
+test("seafood is never grouped", () => {
+  assert.equal(cookWith([gambas], [["Squid, raw", "Mollusk"], ["Garlic", "Aromatics"]]).gambas, undefined);
+});
+
+test("eggs: chicken eggs raw or boiled together; salted and quail only themselves", () => {
+  assert.equal(cookWith([tortaEgg], [["Chicken egg, boiled", "Egg"], ["Eggplant", "Vegetables"]]).torta.tier, "cookNow");
+  assert.equal(cookWith([tortaEgg], [["Salted duck egg, cooked", "Egg"], ["Eggplant", "Vegetables"]]).torta.tier, "trip");
+  assert.equal(proteinGroupOf("Quail eggs, raw", "Egg"), null);
+});
+
+test("proteinGroupOf: duck isn't chicken, ready-made isn't a fresh cut", () => {
+  assert.equal(proteinGroupOf("Duck breast, raw", "Poultry"), null);
+  assert.equal(proteinGroupOf("Native chicken, raw", "Poultry"), "chicken");
+  assert.equal(proteinGroupOf("Corned beef, canned", "Beef"), null);
+  assert.equal(proteinGroupOf("Beef oxtail, raw", "Beef"), "beef");
+  assert.equal(proteinGroupOf("Pork tail, raw", "Pork"), null);
+  assert.equal(proteinGroupOf("Tilapia, raw", "Fish"), "fish");
+  assert.equal(proteinGroupOf("Tuna, canned in oil", "Fish"), null);
+});
+
+test("the dish's protein alone lists it as a trip; one onion still doesn't", () => {
+  const stew = cmeal("stew", [
+    ["Beef chuck, raw", "main", "Beef"], ["Potato", "main", "Vegetables"], ["Carrot", "main", "Vegetables"],
+    ["Bell pepper", "main", "Vegetables"], ["Tomato sauce", "main", "Condiments & Sauces"], ["Onion", "pantry", "Aromatics"],
+  ]);
+  const r = cookWith([stew], [["Beef sirloin, raw", "Beef"], ["Garlic", "Aromatics"]]);
+  assert.equal(r.stew.tier, "trip");
+  assert.deepEqual(r.stew.yourProteins, ["beef"]);
+  assert.equal(r.stew.proteinOnly, true);
+  // With a real start (beef + 2 more mains) it's an ordinary trip.
+  assert.equal(cookWith([stew], [["Beef chuck, raw", "Beef"], ["Potato", "Vegetables"], ["Carrot", "Vegetables"]]).stew.proteinOnly, false);
+  assert.equal(cookWith([stew], [["Potato", "Vegetables"], ["Onion", "Aromatics"]]).stew, undefined);
 });
