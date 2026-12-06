@@ -22,6 +22,8 @@ import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { trackProPageOpened } from "@/frontend/core/analytics/analytics";
 import { router } from "expo-router";
 import { usePriceWatchTarget } from "@/frontend/core/prices/store/usePriceWatchTarget";
+import { openEarnProChoice } from "@/frontend/core/pro/components/EarnProOffer";
+import type { EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
 
 // The meal detail is full screen; the ingredient sheet tops out at 75% of
 // it, so it reads as a sheet on top rather than a second full screen.
@@ -111,6 +113,13 @@ export function MealDetailSheet({
   const openInPriceWatch = (commodityId: string) => {
     priceWatchAfterClose.current = commodityId;
     setSelectedIngredient(null);
+    onClose();
+  };
+  // And a free-Pro reward picked in a Pro prompt shown in this sheet: close,
+  // then open Add a Recipe or Discover.
+  const earnAfterClose = useRef<EarnProChoice | null>(null);
+  const openEarnPro = (choice: EarnProChoice) => {
+    earnAfterClose.current = choice;
     onClose();
   };
   const savedMeals = useSavedMealActions();
@@ -251,6 +260,9 @@ export function MealDetailSheet({
           usePriceWatchTarget.getState().open(commodityId);
           router.navigate("/price-watch");
         }
+        const earn = earnAfterClose.current;
+        earnAfterClose.current = null;
+        if (earn) openEarnProChoice(earn);
         onClosed?.();
       }}
       fullScreen
@@ -295,8 +307,14 @@ export function MealDetailSheet({
           {meal && <GlobalLoginGate presentation="inline" />}
           {/* Saving past the free cap from here: the Pro pitch inside this
               sheet, and its Unlock Pro opens the Pro page in this sheet too. */}
-          {meal && <SaveLimitSheet presentation="inline" onOpenPro={() => setProPageOpen(true)} />}
-          <ProFeatureSheet feature={featureSheet} presentation="inline" onClose={() => setFeatureSheet(null)} onOpenPro={() => setProPageOpen(true)} />
+          {meal && <SaveLimitSheet presentation="inline" onOpenPro={() => setProPageOpen(true)} onEarn={openEarnPro} />}
+          <ProFeatureSheet
+            feature={featureSheet}
+            presentation="inline"
+            onClose={() => setFeatureSheet(null)}
+            onOpenPro={() => setProPageOpen(true)}
+            onEarn={openEarnPro}
+          />
           {/* Above the ingredient sheet, which can open it too. */}
           <BottomSheet visible={proPageOpen} onClose={() => setProPageOpen(false)} presentation="inline" fullScreen>
             {/* No Settings link: it would navigate under this sheet. */}
@@ -355,6 +373,7 @@ export function MealDetailSheet({
                 onOpenPriceInfo={setPriceInfo}
                 onLockedPro={() => setFeatureSheet("micronutrients")}
                 onOpenProPage={() => setProPageOpen(true)}
+                onEarnPro={openEarnPro}
                 review={review}
               />
             </Animated.View>
