@@ -449,6 +449,7 @@ export default function DiscoverScreen() {
           onToast={showToast}
           onEditPost={(post) => setComposer({ open: true, editPost: post })}
           refreshKey={communityRefreshKey}
+          onOpenMeal={detail.open}
         />
       )}
 

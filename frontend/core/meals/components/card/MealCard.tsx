@@ -2,7 +2,7 @@ import { ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image } from "expo-image";
-import { ChevronRight, Clock, ShieldCheck, Store, Target } from "lucide-react-native";
+import { ChevronRight, Clock, ShieldCheck, Store, Target, TrendingUp } from "lucide-react-native";
 import { useNutritionGoals } from "@/frontend/core/preferences/hooks/useNutritionGoals";
 import { fitsGoals } from "@/frontend/core/nutrition/goalFit";
 import { AppText, Button, Chips } from "@/frontend/components/ui";
@@ -14,6 +14,7 @@ import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { MealSaveButton } from "./MealSaveButton";
 import { CreatedByStrip } from "@/frontend/core/users/components/CreatedBy";
 import { formatMealPrice } from "@/frontend/core/prices/utils/prices";
+import { useTrendingRank } from "@/frontend/core/meals/hooks/useTrendingMeals";
 
 const CARD_WIDTH = 250;
 const IMAGE_HEIGHT = 150;
@@ -87,6 +88,8 @@ export function MealCard({
   // Pro with nutrition goals: a tag when a serving fits a meal's share.
   const goals = useNutritionGoals();
   const fits = !!goals && fitsGoals(meal, goals);
+  // Among the community's most saved this week (anonymous totals).
+  const trendingRank = useTrendingRank(meal.id);
   return (
     <Pressable
       onPress={onPress}
@@ -142,6 +145,13 @@ export function MealCard({
                 />
               )}
             </>
+          )}
+          {!!trendingRank && (
+            <Chips
+              label={`Trending #${trendingRank}`}
+              icon={<TrendingUp color={colors.white} size={10} strokeWidth={2} />}
+              bgClassName="bg-accent"
+            />
           )}
           {fits && (
             <Chips label="Fits your goals" icon={<Target color={colors.white} size={10} strokeWidth={2} />} bgClassName="bg-primary" />

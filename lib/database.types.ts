@@ -1151,6 +1151,14 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_trending_meals: {
+        Args: { p_limit?: number }
+        Returns: {
+          meal_id: string
+          saves_today: number
+          saves_week: number
+        }[]
+      }
       grant_pro_reward: {
         Args: {
           p_days: number
