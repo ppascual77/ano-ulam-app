@@ -1060,8 +1060,16 @@ export function CookMode({ mealName, steps, stepAudio, ingredients, servings, me
   }, [stepStates.join(","), index]);
   // Running or paused again (extra time from the banner) means not finished,
   // whatever came before: hands-free waits for it once more.
+  // A timer that ran and is gone (its ✕, or Done on the banner) counts as
+  // finished right away: finishedIds only catches up after this render, and
+  // in between hands-free would start it again ("Starting your timer").
   const isFinished = (i: number) =>
-    stepStates[i] !== "running" && stepStates[i] !== "paused" && (finishedIds.has(stepIds[i]) || stepStates[i] === "done" || stepStates[i] === "early");
+    stepStates[i] !== "running" &&
+    stepStates[i] !== "paused" &&
+    (finishedIds.has(stepIds[i]) ||
+      stepStates[i] === "done" ||
+      stepStates[i] === "early" ||
+      (stepStates[i] == null && seenIds.current.has(stepIds[i])));
   /** The step's first timer not yet finished; -1 once they all are. */
   const pendingTimer = stepIds.findIndex((_, i) => !isFinished(i));
   const waitingOnTimer = pendingTimer !== -1;
