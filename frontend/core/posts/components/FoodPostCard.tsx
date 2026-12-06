@@ -7,7 +7,7 @@ import { colors } from "@/frontend/constants/theme";
 import type { FoodPost } from "@/api/posts";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { UNNAMED_USER } from "@/frontend/features/auth/hooks/useDisplayName";
-import { PostAuthor, PostCaption, PostPhoto, SkeletonImage } from "./PostParts";
+import { FRAMED_POST_CLASS, PostAuthor, PostCaption, PostPhoto, RatingBadge, SkeletonImage } from "./PostParts";
 
 type FoodPostCardProps = {
   post: FoodPost;
@@ -26,13 +26,14 @@ type FoodPostCardProps = {
   onAdminRemove?: () => void;
   /** Tapping the author (opens their profile). */
   onPressAuthor?: () => void;
-  /** A card of its own (rounded, bordered) instead of a feed row with a
-   *  divider under it: for lists inside padded pages (Profile's Created). */
+  /** A card of its own (rounded, bordered, inset photo) instead of a feed
+   *  row with a divider under it: the Community feed, Profile's Created. */
   framed?: boolean;
 };
 
 // One community post: author, caption, then whichever attachment it has
-// (link preview, GIF, sticker, photo), then like + share.
+// (link preview, GIF, sticker, photo), the poster's rating (on the photo,
+// or under the caption when there's none), then like + share.
 export function FoodPostCard({
   post,
   currentUserId,
@@ -67,7 +68,7 @@ export function FoodPostCard({
   ];
 
   return (
-    <View className={framed ? "overflow-hidden rounded-2xl border border-ink-emphasis/10 bg-white pb-3" : "border-b border-web-divider pb-3"}>
+    <View className={framed ? FRAMED_POST_CLASS : "border-b border-web-divider pb-1"}>
       {/* Only its poster still sees a hidden post: say so, and why.
           Reports only hide it while it waits for review; an admin removes. */}
       {post.hidden &&
@@ -129,28 +130,37 @@ export function FoodPostCard({
         </View>
       )}
 
-      {post.image_url && <PostPhoto source={{ uri: post.image_url }} onPress={() => onOpenPhoto(post.image_url as string)} />}
+      {post.image_url && (
+        <PostPhoto source={{ uri: post.image_url }} inset={framed} onPress={() => onOpenPhoto(post.image_url as string)}>
+          {post.rating != null && <RatingBadge rating={post.rating} variant="photo" />}
+        </PostPhoto>
+      )}
+      {!post.image_url && post.rating != null && <RatingBadge rating={post.rating} variant="inline" />}
 
-      <View className="mt-2.5 flex-row items-center gap-4 px-4">
-        <Pressable onPress={onLike} hitSlop={8} className="flex-row items-center gap-1.5">
+      <View className="mt-1 flex-row items-center px-2">
+        <Pressable
+          onPress={onLike}
+          accessibilityLabel={liked ? "Unlike" : "Like"}
+          className="h-11 flex-row items-center gap-1.5 px-2"
+        >
           <View>
             {/* "up": this heart sits at the post's left edge, so the default
                 up-left fan would send most pieces off-screen. */}
             <Confetti burstId={likeBurstId} direction="up" />
             <Heart
-              color={liked ? colors.like : colors.webInk.muted}
+              color={liked ? colors.like : colors.webInk.body}
               fill={liked ? colors.like : "none"}
-              size={16}
+              size={20}
             />
           </View>
           {likeCount > 0 && (
-            <Text className={`font-inter-regular text-small ${liked ? "text-like" : "text-web-ink-muted"}`}>
+            <Text className={`font-inter-semibold text-body ${liked ? "text-like" : "text-web-ink-body"}`}>
               {likeCount}
             </Text>
           )}
         </Pressable>
-        <Pressable onPress={onShare} hitSlop={8} accessibilityLabel="Share">
-          <Share2 color={colors.webInk.muted} size={16} />
+        <Pressable onPress={onShare} accessibilityLabel="Share" className="h-11 w-11 items-center justify-center">
+          <Share2 color={colors.webInk.body} size={19} />
         </Pressable>
       </View>
     </View>

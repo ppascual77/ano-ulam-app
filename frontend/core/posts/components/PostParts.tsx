@@ -4,7 +4,7 @@ import { Breathing } from "@/frontend/components/ui/Breathing";
 import { openWebUrl } from "@/lib/openWebUrl";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image, type ImageSource } from "expo-image";
-import { BadgeCheck } from "lucide-react-native";
+import { BadgeCheck, Star } from "lucide-react-native";
 import { Avatar } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 
@@ -102,11 +102,67 @@ export function SkeletonImage({
   );
 }
 
-// Full-bleed (no side padding) 16:9 photo; tap opens the lightbox.
-export function PostPhoto({ source, onPress }: { source: ImageSource | number; onPress: () => void }) {
+// A framed post: a white rounded card of its own (the Community feed's
+// gray background, Profile's Created list). Unframed posts are feed rows.
+export const FRAMED_POST_CLASS = "overflow-hidden rounded-2xl border border-ink-emphasis/10 bg-white pb-1";
+
+// The post's photo; tap opens the lightbox. Full-bleed 16:9 in a feed row;
+// inset with rounded corners at 4:3 (as the composer previews it) in a
+// framed card. children overlay the photo (the rating badge).
+export function PostPhoto({
+  source,
+  onPress,
+  inset = false,
+  children,
+}: {
+  source: ImageSource | number;
+  onPress: () => void;
+  inset?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <Pressable onPress={onPress} className="mt-2.5 w-full active:opacity-90">
-      <SkeletonImage source={source} style={{ width: "100%", aspectRatio: 16 / 9 }} />
+    <Pressable
+      onPress={onPress}
+      className={`mt-3 active:opacity-90 ${inset ? "mx-2.5 overflow-hidden rounded-2xl" : "w-full"}`}
+    >
+      <SkeletonImage source={source} style={{ width: "100%", aspectRatio: inset ? 4 / 3 : 16 / 9 }} />
+      {children}
     </Pressable>
+  );
+}
+
+// The poster's own 1-10 rating ("★ 10/10"). "photo": a white pill over the
+// bottom-left of the post's photo; "inline": a soft orange pill in the
+// post's body, for posts without a photo.
+export function RatingBadge({ rating, variant }: { rating: number; variant: "photo" | "inline" }) {
+  const label = `Rated ${rating} out of 10`;
+  // Two static classNames: toggling a shadow-* class crashes NativeWind.
+  if (variant === "photo") {
+    return (
+      <View
+        accessible
+        accessibilityLabel={label}
+        className="absolute bottom-2.5 left-2.5 flex-row items-center gap-1 rounded-full bg-white py-1 pl-2 pr-3 shadow-sm"
+      >
+        <Star color={colors.accent} fill={colors.accent} size={14} />
+        <Text className="font-inter-bold text-body text-web-ink">
+          {rating}
+          <Text className="font-inter-medium text-web-ink-body">/10</Text>
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <View
+      accessible
+      accessibilityLabel={label}
+      className="mx-4 mt-3 flex-row items-center gap-1 self-start rounded-full bg-category-breakfast py-1 pl-2 pr-3"
+    >
+      <Star color={colors.accent} fill={colors.accent} size={14} />
+      <Text className="font-inter-bold text-body text-notice-text">
+        {rating}
+        <Text className="font-inter-medium">/10</Text>
+      </Text>
+    </View>
   );
 }
