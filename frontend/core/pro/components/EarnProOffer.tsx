@@ -8,12 +8,6 @@ import { useProRewardProgress } from "../hooks/useProRewardProgress";
 import { usePaysForPro } from "../store/useProStore";
 import { RewardRow, type EarnProChoice } from "./EarnProSheet";
 
-// MOCK: shows the offer in every Pro prompt for everyone (guests,
-// subscribers, rewards already claimed), so each place it appears can be
-// checked. Set to false to show it only to signed-in users who haven't
-// claimed any reward yet.
-const MOCK_ALWAYS_SHOW = true;
-
 /** Whether the Pro prompts (DailyLimitSheet, ProFeatureSheet) offer the
  *  free-Pro rewards: a signed-in free user who hasn't claimed any reward
  *  yet (neither the recipe nor the photo post, also not under a deleted
@@ -23,7 +17,6 @@ export function useShowEarnProOffer() {
   const signedIn = !!useAuth().session;
   const paysForPro = usePaysForPro();
   const { data: progress } = useProRewardProgress();
-  if (MOCK_ALWAYS_SHOW) return true;
   if (!signedIn || paysForPro || !progress) return false;
   return progress.approvedRecipes === 0 && !progress.hasPhotoPost;
 }
