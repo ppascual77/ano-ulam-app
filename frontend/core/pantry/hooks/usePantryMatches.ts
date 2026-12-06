@@ -2,56 +2,37 @@ import { useMemo } from "react";
 import { useAvoidFilter } from "@/frontend/core/preferences/hooks/useAvoidFilter";
 import { useQuery } from "@tanstack/react-query";
 import { getIngredientsForMatching, getMealIngredientIndex } from "@/api/meals";
-import type { PantryIngredient } from "../types";
+import { PANTRY_MIN_FOR_SUGGESTIONS, type PantryIngredient } from "../types";
 import { pantryGroupOf, type PantryGroup } from "../pantryGroups";
-// Water is in many recipes but isn't something you "have", so it never
-// counts toward (or against) a match.
-const WATER = /^water$/i;
+import { matchMeals, pantryProteinGroups, proteinGroupOf, proteinKindOf, type ProteinKind, type MatchTier, type MissingIngredient, type PantryMealMatch } from "../matching";
 
-/** How ready a meal is to cook from the pantry (see matchTier). */
-export type MatchTier = "cookNow" | "almost" | "trip";
-
-export type PantryMealMatch = {
-  mealId: string;
-  tier: MatchTier;
-  /** What you'd still need (catalog id and name), main ingredients first. */
-  missing: MissingIngredient[];
-  /** Ingredients of this meal you have / still need (water excluded). */
-  have: number;
-  need: number;
-  /** have / (have + need), 0-100. */
-  percent: number;
-};
-
-export type MissingIngredient = { id: string; name: string; main: boolean };
+export type { MatchTier, MissingIngredient, PantryMealMatch };
 
 /** The one ingredient that would move the most "almost" meals to cook-now. */
 export type UnlockTip = { ingredient: MissingIngredient; mealIds: string[] };
 
 export type PantryMatchSummary = {
-  /** Meals that use at least one pantry ingredient. */
+  /** Meals that are a real match (see matchMeals). */
   matchedMeals: number;
   /** Average share (0-100) of a matched meal's ingredients you already have. */
   averageMatch: number;
-  /** Every matched meal, best match first (then most ingredients you have). */
+  /** Every matched meal, closest first (see matchMeals). */
   results: PantryMealMatch[];
   /** How many matches are in each tier. */
   tierCounts: Record<MatchTier, number>;
   /** The single buy that unlocks the most meals, or null. */
   unlock: UnlockTip | null;
+  /** Ingredient ids the pantry covers: its own, plus every fresh cut of an
+   *  animal it has a generic item of (so a meal's details agree with the match). */
+  coveredIds: Set<string>;
+  /** Ingredients still to add before meal ideas unlock: 0 once the pantry
+   *  has PANTRY_MIN_FOR_SUGGESTIONS, or any protein (beef alone is enough:
+   *  "you have beef, here's what to cook"). */
+  needed: number;
+  /** The pantry's protein items by animal (catalog names), for "Start with
+   *  your beef tapa" when there's just one. */
+  proteinItems: Partial<Record<ProteinKind, string[]>>;
 };
-
-// Readiness: "Cook now" when nothing main is missing and at most a couple of
-// pantry basics are (salt-level things); "Almost there" when at most a couple
-// of ingredients are missing in total; otherwise worth a palengke trip.
-const COOK_NOW_MAX_MISSING_BASICS = 2;
-const ALMOST_MAX_MISSING = 2;
-
-function matchTier(missing: { main: boolean }[]): MatchTier {
-  if (!missing.some((m) => m.main) && missing.length <= COOK_NOW_MAX_MISSING_BASICS) return "cookNow";
-  if (missing.length <= ALMOST_MAX_MISSING) return "almost";
-  return "trip";
-}
 
 /** How well the catalog's meals match the pantry, by ingredient id. */
 export function usePantryMatches(pantry: PantryIngredient[]) {
@@ -61,41 +42,40 @@ export function usePantryMatches(pantry: PantryIngredient[]) {
     staleTime: 5 * 60 * 1000,
   });
 
+  // Each pantry item's category, for the protein groups (shares the
+  // ingredient search's catalog query).
+  const { data: catalog, isLoading: loadingCatalog } = useQuery({
+    queryKey: ["ingredients", "matching"],
+    queryFn: getIngredientsForMatching,
+    staleTime: 10 * 60 * 1000,
+  });
+
   // Pro: meals with an ingredient to avoid aren't suggested.
   const { isAvoided } = useAvoidFilter();
 
   const summary = useMemo<PantryMatchSummary>(() => {
     const have = new Set(pantry.map((p) => p.id));
-    const results: PantryMealMatch[] = [];
-    for (const meal of index ?? []) {
-      if (isAvoided({ id: meal.id })) continue;
-      // One entry per distinct ingredient (a recipe can list one twice).
-      const ingredients = new Map<string, MissingIngredient>();
-      for (const mi of meal.meal_ingredients) {
-        const name = mi.ingredient?.canonical_name ?? "";
-        if (WATER.test(name) || ingredients.has(mi.ingredient_id)) continue;
-        ingredients.set(mi.ingredient_id, { id: mi.ingredient_id, name, main: mi.ingredient?.role === "main" });
-      }
-      if (ingredients.size === 0) continue;
-      let matched = 0;
-      const missing: MissingIngredient[] = [];
-      for (const [id, info] of ingredients) {
-        if (have.has(id)) matched++;
-        else missing.push(info);
-      }
-      if (matched > 0) {
-        missing.sort((a, b) => Number(b.main) - Number(a.main));
-        results.push({
-          mealId: meal.id,
-          tier: matchTier(missing),
-          missing,
-          have: matched,
-          need: missing.length,
-          percent: Math.round((matched / ingredients.size) * 100),
-        });
+    const rowById = new Map((catalog ?? []).map((row) => [row.id, row]));
+    const groups = pantryProteinGroups(
+      pantry.map((p) => ({ name: rowById.get(p.id)?.canonical_name ?? p.name, category: rowById.get(p.id)?.category })),
+    );
+    const results = matchMeals(index ?? [], have, (id) => isAvoided({ id }), groups);
+    const proteinItems: Partial<Record<ProteinKind, string[]>> = {};
+    for (const p of pantry) {
+      const kind = proteinKindOf(rowById.get(p.id)?.category);
+      if (kind) (proteinItems[kind] ??= []).push(rowById.get(p.id)?.canonical_name ?? p.name);
+    }
+    const hasProtein = Object.keys(proteinItems).length > 0;
+    const needed = hasProtein ? 0 : Math.max(PANTRY_MIN_FOR_SUGGESTIONS - pantry.length, 0);
+    // Only generic items ("Chicken") cover other cuts; a pork chop doesn't
+    // make the details say you have pork belly.
+    const coveredIds = new Set(have);
+    if (groups.size > 0) {
+      for (const row of catalog ?? []) {
+        const group = proteinGroupOf(row.canonical_name, row.category);
+        if (group && groups.has(group)) coveredIds.add(row.id);
       }
     }
-    results.sort((a, b) => b.percent - a.percent || b.have - a.have);
     const tierCounts: Record<MatchTier, number> = { cookNow: 0, almost: 0, trip: 0 };
     for (const r of results) tierCounts[r.tier]++;
     // Meals one ingredient short of cooking, grouped by that ingredient.
@@ -111,13 +91,16 @@ export function usePantryMatches(pantry: PantryIngredient[]) {
     return {
       tierCounts,
       unlock,
+      coveredIds,
+      needed,
+      proteinItems,
       matchedMeals: results.length,
       averageMatch: results.length ? Math.round(results.reduce((sum, r) => sum + r.have / (r.have + r.need), 0) / results.length * 100) : 0,
       results,
     };
-  }, [index, pantry, isAvoided]);
+  }, [index, catalog, pantry, isAvoided]);
 
-  return { ...summary, isLoading };
+  return { ...summary, isLoading: isLoading || loadingCatalog };
 }
 
 /** Each pantry item's tab group, from its catalog category (shares the

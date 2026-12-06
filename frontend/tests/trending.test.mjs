@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   communityPickLines,
   formatSaveCount,
+  isRising,
   joinTrending,
   trendingSavesLine,
   trendingTitle,
@@ -56,7 +57,22 @@ test("wording: today's count when there is one, else the week's", () => {
   assert.equal(trendingTitle([week]), "Trending this week");
 });
 
+test("rising: today well above a usual day's share of the week", () => {
+  const [hot, steady, weekOnly] = joinTrending(
+    [
+      { meal_id: "a", saves_today: 12, saves_week: 30 },
+      { meal_id: "b", saves_today: 5, saves_week: 40 },
+      { meal_id: "c", saves_today: 0, saves_week: 48 },
+    ],
+    meals,
+  );
+  assert.equal(isRising(hot), true);
+  assert.equal(isRising(steady), false);
+  assert.equal(isRising(weekOnly), false);
+});
+
 test("a day count under 5 never reads as today's", () => {
   const [entry] = joinTrending([{ meal_id: "c", saves_today: 3, saves_week: 9 }], meals);
   assert.equal(trendingSavesLine(entry), "9 saves this week");
+  assert.equal(isRising(entry), false);
 });

@@ -35,8 +35,9 @@ type CommunityFeedProps = {
   onOpenMeal: (meal: MealType) => void;
 };
 
-// Community tab body: a white, vertically scrolling feed of food posts,
-// paged by 5, with AnoUlam's official posts appended once the list ends.
+// Community tab body: a vertically scrolling feed of food posts as white
+// cards on a light gray background, paged by 5, with AnoUlam's official
+// posts appended once the list ends.
 // Trending meals (anonymous save totals) sit on top, and the day's most
 // saved meal gets a card after the first post. Guests get a join prompt instead.
 export function CommunityFeed({
@@ -106,9 +107,9 @@ export function CommunityFeed({
 
   if (feed.loading) {
     return (
-      <View className="flex-1" style={{ paddingTop: topInset }}>
-        <PostSkeleton />
-        <PostSkeleton />
+      <View className="flex-1 gap-3 bg-web-divider px-3" style={{ paddingTop: topInset + 12 }}>
+        <PostSkeleton framed />
+        <PostSkeleton framed />
       </View>
     );
   }
@@ -118,7 +119,8 @@ export function CommunityFeed({
       <FlatList
         data={feed.posts}
         keyExtractor={(post) => post.id}
-        contentContainerStyle={{ paddingTop: topInset, paddingBottom: 24 }}
+        className="bg-web-divider"
+        contentContainerStyle={{ paddingBottom: 24 }}
         onEndReached={feed.loadMore}
         onEndReachedThreshold={0.5}
         refreshControl={
@@ -132,13 +134,19 @@ export function CommunityFeed({
             progressViewOffset={topInset}
           />
         }
-        ListHeaderComponent={<TrendingStrip entries={trending.entries} onOpenMeal={onOpenMeal} />}
+        // White behind the tabs and Trending; the cards sit on gray below.
+        ListHeaderComponent={
+          <View className="bg-white" style={{ paddingTop: topInset }}>
+            <TrendingStrip entries={trending.entries} onOpenMeal={onOpenMeal} />
+          </View>
+        }
         renderItem={({ item: post, index }) => {
           const isOwn = !!currentUserId && post.user_id === currentUserId;
           return (
-            <>
+            <View className="mx-3 mt-3">
               <FoodPostCard
                 post={post}
+                framed
                 currentUserId={currentUserId}
                 onLike={() => feed.toggleLike(post)}
                 onShare={() => share(`/community/post/${post.id}`)}
@@ -149,7 +157,7 @@ export function CommunityFeed({
                 onPressAuthor={() => openProfile(post.user_id, currentUserId)}
               />
               {index === 0 && topPick && <CommunityPickCard entry={topPick} onOpenMeal={onOpenMeal} />}
-            </>
+            </View>
           );
         }}
         ListEmptyComponent={
@@ -161,14 +169,15 @@ export function CommunityFeed({
         ListFooterComponent={
           feed.hasMore ? (
             // The next page's placeholder, while it loads.
-            <View className="pb-4">{feed.loadingMore && <PostSkeleton />}</View>
+            <View className="px-3 pb-4 pt-3">{feed.loadingMore && <PostSkeleton framed />}</View>
           ) : (
             // The list has ended: AnoUlam's official posts close it out.
-            <View>
+            <View className="gap-3 px-3 pt-3">
               {OFFICIAL_POSTS.map((post) => (
                 <OfficialPostCard
                   key={post.guideRoute}
                   post={post}
+                  framed
                   onShare={() => share(post.guideRoute)}
                   onOpenPhoto={(image) => setLightbox(image)}
                   onPressAuthor={() => openProfile(null, currentUserId)}

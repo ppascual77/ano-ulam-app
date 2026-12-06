@@ -24,7 +24,7 @@ import { usePantryGroups, usePantryMatches } from "../hooks/usePantryMatches";
 import { useRecentlyRemovedStore } from "../store/useRecentlyRemovedStore";
 import { pantryGroupOf, type PantryGroup } from "../pantryGroups";
 import { pantryName } from "../pantryName";
-import { PANTRY_MIN_FOR_SUGGESTIONS, type PantryIngredient } from "../types";
+import type { PantryIngredient } from "../types";
 import { ChipFace, PantryChip } from "./PantryChip";
 import { PantrySearchResults, QuickAddChips, type PickOrigin } from "./PantrySearch";
 import { PantryStaplesView } from "./PantryStaplesView";
@@ -196,8 +196,8 @@ function AddView({ onDone, onShowMeals, onViewStaples }: { onDone: () => void; o
   };
 
   // Footer: progress toward suggestions, then the reason to finish.
-  const { matchedMeals, isLoading: matching } = usePantryMatches(pantry);
-  const needed = PANTRY_MIN_FOR_SUGGESTIONS - pantry.length;
+  // 3 ingredients, or any protein on its own (see usePantryMatches).
+  const { matchedMeals, needed, isLoading: matching } = usePantryMatches(pantry);
   const footer =
     needed > 0 ? (
       <Button

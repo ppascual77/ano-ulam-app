@@ -54,6 +54,12 @@ export function trendingSavesLine(entry: TrendingEntry<unknown>): string {
     : `${formatSaveCount(entry.savesWeek)} saves this week`;
 }
 
+// Picking up speed: today alone is at least twice a usual day's share of
+// the week (today's count x 7 >= the week's x 2). Only with a count for today.
+export function isRising(entry: TrendingEntry<unknown>): boolean {
+  return isToday(entry) && entry.savesToday * 7 >= entry.savesWeek * 2;
+}
+
 // The strip's title: "today" once any meal has a count for today (rows come
 // sorted by today's count, so the first one tells).
 export function trendingTitle(entries: TrendingEntry<unknown>[]): string {

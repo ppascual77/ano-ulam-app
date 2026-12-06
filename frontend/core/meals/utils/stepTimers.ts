@@ -3,8 +3,8 @@
 // so cook mode can offer to start a timer for each. Pure, so the rules are
 // unit tested (frontend/tests/stepTimers.test.mjs).
 //
-// Deliberately modest: only a number (or "a"/"an"/"half an") plus a time
-// unit counts. Vague times ("a few minutes", "until golden") are left
+// Deliberately modest: only a number (or "a"/"an"/"another"/"half an") plus
+// a time unit counts, optionally with "more" between ("2 more minutes"). Vague times ("a few minutes", "until golden") are left
 // alone: a guessed timer is worse than none.
 
 /** A time found in a step's text. `start`/`end` index the phrase in the
@@ -24,24 +24,27 @@ export type StepTime = {
 };
 
 const WORDS: Record<string, number> = {
-  a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  a: 1, an: 1, another: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, "forty-five": 45, "forty five": 45, sixty: 60, ninety: 90,
 };
 const FRACTIONS: Record<string, number> = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
 
 // A number: 3, 2.5, 1½, 1 1/2, ½, "five", "a", "an".
-const NUM = String.raw`(?:\d+(?:\.\d+)?(?:\s?[½¼¾⅓⅔]|\s1\/2)?|[½¼¾⅓⅔]|forty[- ]five|eleven|twelve|fifteen|twenty|thirty|forty|sixty|ninety|one|two|three|four|five|six|seven|eight|nine|ten|an?)`;
+const NUM = String.raw`(?:\d+(?:\.\d+)?(?:\s?[½¼¾⅓⅔]|\s1\/2)?|[½¼¾⅓⅔]|forty[- ]five|eleven|twelve|fifteen|twenty|thirty|forty|sixty|ninety|one|two|three|four|five|six|seven|eight|nine|ten|another|an?)`;
 // Ranges in digits only, so "forty-five" never reads as "forty to five".
 const DIGITS = String.raw`(?:\d+(?:\.\d+)?(?:\s?[½¼¾⅓⅔])?)`;
 const UNIT = String.raw`(?:hours?|hrs?|minutes?|mins?|seconds?|secs?)`;
 const QUAL = String.raw`(?:about|around|approximately|approx\.?|roughly|nearly|almost)`;
+// "2 more minutes", "3 to 4 more minutes", "1 extra minute": a word between
+// the number and the unit that only says it's on top of what came before.
+const MORE = String.raw`(?:\s+(?:more|additional|extra|further))?`;
 // "1 and a half hours", "1 hour and 30 minutes", "half an hour", "5 to 7
 // minutes", "5-7 min", "10 minutes".
 const TIME = new RegExp(
   String.raw`\b(?:(${QUAL})\s+)?(?:` +
     String.raw`(half\s+an?\s+hour)` +
-    String.raw`|(${DIGITS})\s*(?:-|–|—|to|or)\s*(${DIGITS})\s*(${UNIT})\b` +
-    String.raw`|(${NUM})(\s+and\s+a\s+half)?\s*(${UNIT})\b(?:\s*(?:and\s+)?(${NUM})\s*(minutes?|mins?|seconds?|secs?)\b)?` +
+    String.raw`|(${DIGITS})\s*(?:-|–|—|to|or)\s*(${DIGITS})${MORE}\s*(${UNIT})\b` +
+    String.raw`|(${NUM})(\s+and\s+a\s+half)?${MORE}\s*(${UNIT})\b(?:\s*(?:and\s+)?(${NUM})\s*(minutes?|mins?|seconds?|secs?)\b)?` +
     String.raw`)`,
   "gi",
 );
