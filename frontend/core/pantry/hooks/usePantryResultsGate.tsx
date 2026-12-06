@@ -7,7 +7,6 @@ import { FREE_DAILY_SUGGESTIONS, GUEST_DAILY_SUGGESTIONS, dailyLimitFor } from "
 import { leftHint, useDailyLimit } from "@/frontend/core/pro/dailyLimits";
 import { DailyLimitSheet } from "@/frontend/core/pro/components/DailyLimitSheet";
 import type { PantryIngredient } from "../types";
-import type { MatchTier } from "../matching";
 
 // Suggest by Pantry's daily limit (see dailyLimits), for both ways into the
 // results: Home's "What can you make?" card and Profile's Pantry tab. The
@@ -20,8 +19,7 @@ export function usePantryResultsGate() {
   const daily = useDailyLimit("pantry", dailyLimitFor({ isPro, isGuest: !isSignedIn }, GUEST_DAILY_SUGGESTIONS, FREE_DAILY_SUGGESTIONS));
   const [limitSheetOpen, setLimitSheetOpen] = useState(false);
 
-  // tier: open on that tab (a tapped tile on Home's card); else the readiest.
-  const openResults = async (pantry: PantryIngredient[], tier?: MatchTier) => {
+  const openResults = async (pantry: PantryIngredient[]) => {
     const signature = JSON.stringify(pantry.map((p) => p.id).sort());
     if (!(await daily.use(signature))) {
       setLimitSheetOpen(true);
@@ -30,7 +28,7 @@ export function usePantryResultsGate() {
     router.push({
       pathname: "/pantry-results",
       // JSON: ingredient names can contain commas ("Chicken, thigh").
-      params: { ids: JSON.stringify(pantry.map((p) => p.id)), names: JSON.stringify(pantry.map((p) => p.name)), ...(tier ? { tier } : {}) },
+      params: { ids: JSON.stringify(pantry.map((p) => p.id)), names: JSON.stringify(pantry.map((p) => p.name)) },
     });
   };
 

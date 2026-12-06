@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, View, type ViewInstance } from "react-native";
+import { Pressable, SectionList, StyleSheet, View, type ViewInstance } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { ArrowLeft, Bookmark, Check, Plus } from "lucide-react-native";
-import { AppText, Confetti, LoadingState, Screen, SegmentedSwitch, useBurstOnActivate } from "@/frontend/components/ui";
+import { AppText, Confetti, LoadingState, Screen, useBurstOnActivate } from "@/frontend/components/ui";
 import { useSavedMealActions } from "@/frontend/core/saved/hooks/useSavedMeals";
 import { colors } from "@/frontend/constants/theme";
 import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDetailSheet";
@@ -21,7 +21,8 @@ import {
   type MissingIngredient,
   type PantryMealMatch,
 } from "@/frontend/core/pantry/hooks/usePantryMatches";
-import { TIER_COLOR } from "@/frontend/core/pantry/components/TierTiles";
+import { PROTEIN_KINDS, pantryProteins, type ProteinKind } from "@/frontend/core/pantry/matching";
+import { TIER_COLOR } from "@/frontend/core/pantry/components/PantryMatchCard";
 import { pantryName, pantryNameLower } from "@/frontend/core/pantry/pantryName";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { formatMealPrice } from "@/frontend/core/prices/utils/prices";
@@ -39,24 +40,31 @@ const PHOTO = 84;
 const HAVE_IT_MS = 650;
 const EASE = Easing.out(Easing.cubic);
 
-const TABS: { tier: MatchTier; label: string; blurb: string }[] = [
-  { tier: "cookNow", label: "Cook now", blurb: "You have everything, or just a basic or two." },
-  { tier: "almost", label: "Almost", blurb: "Missing one or two things. Have one? Tap it." },
-  { tier: "trip", label: "Need a trip", blurb: "Worth a palengke trip. Tap anything you already have." },
+const TIERS: { tier: MatchTier; label: string; hint: string }[] = [
+  { tier: "cookNow", label: "Cook now", hint: "Ready with what you have" },
+  { tier: "almost", label: "Almost", hint: "One thing short" },
+  { tier: "trip", label: "Need a trip", hint: "You have a start" },
 ];
 
-type Row = { match: PantryMealMatch; meal: MealType; order: number };
+const proteinLabel = (kind: ProteinKind) => PROTEIN_KINDS.find((p) => p.kind === kind)?.label ?? kind;
 
-// "See what to cook": every catalog meal that uses something in the pantry,
-// in tabs by how ready it is (Cook now / Almost / Need a trip), each row
-// showing how much you have and what's missing. Tapping a missing chip adds
-// it to the pantry ("I have it"), and the meal moves to the tab it now fits.
-// Reads the shared pantry directly, so it's current from Home or Profile.
+type Row = { match: PantryMealMatch; meal: MealType; order: number };
+type Section = { tier: MatchTier; label: string; hint: string; data: Row[] };
+
+// "See what to cook": every catalog meal that's a real match for the
+// pantry, in one list with a section per readiness (Cook now / Almost /
+// Need a trip), dishes with a protein you have first in each. The only
+// control is a "Cook with" chip per protein in the pantry, which narrows the
+// list to that protein's dishes (not remembered: every visit starts on All).
+// One list replaced tabs on 2026-12-06: people missed the tabs and stopped
+// at the first one. Tapping a missing chip adds it to the pantry ("I have
+// it"), and the meal moves to the section it now fits. Reads the shared
+// pantry directly, so it's current from Home or Profile.
 export default function PantryResultsScreen() {
   const { data: pantry = [] } = usePantry();
   const pantryIds = useMemo(() => new Set(pantry.map((p) => p.id)), [pantry]);
   const pantryActions = usePantryActions();
-  const { results, tierCounts, isLoading: matching } = usePantryMatches(pantry);
+  const { results, isLoading: matching } = usePantryMatches(pantry);
   const { data: meals, isLoading: loadingMeals } = useRealMeals();
   const detail = useMealDetail();
   const savedMeals = useSavedMealActions();
@@ -69,35 +77,41 @@ export default function PantryResultsScreen() {
   }, []);
   const reduce = useReduceMotion();
 
+  const chips = useMemo(() => pantryProteins(results), [results]);
+  const [picked, setPicked] = useState<ProteinKind | null>(null);
+  // A protein used up meanwhile drops its chip: back to All.
+  const protein = picked && chips.some((c) => c.kind === picked) ? picked : null;
+
   // A free account sees the first FREE_RESULTS_CAP matches (readiest
-  // first, across tabs); the rest sit behind the Pro row at a tab's end.
+  // first, straight down the list); the rest sit behind the Pro card at the
+  // end. The cap is over the whole list, so a chip can't unlock more.
   const isPro = useIsPro();
-  const { byTier, hiddenByTier, preview } = useMemo(() => {
+  const { sections, hidden, preview } = useMemo(() => {
     const byId = new Map((meals ?? []).map((m) => [m.id, m]));
     const ordered: Row[] = [];
-    for (const t of TABS) {
+    for (const t of TIERS) {
       for (const match of results) {
         const meal = match.tier === t.tier ? byId.get(match.mealId) : undefined;
         if (meal) ordered.push({ match, meal, order: ordered.length });
       }
     }
-    const visible = isPro ? ordered : ordered.filter((r) => r.order < FREE_RESULTS_CAP);
-    const hidden = isPro ? [] : ordered.filter((r) => r.order >= FREE_RESULTS_CAP);
-    const group = (rows: Row[]) =>
-      Object.fromEntries(TABS.map((t) => [t.tier, rows.filter((r) => r.match.tier === t.tier)])) as Record<MatchTier, Row[]>;
-    return { byTier: group(visible), hiddenByTier: group(hidden), preview: hidden.slice(0, 3).map((r) => r.meal) };
-  }, [results, meals, isPro]);
-
-  // Opens on the readiest tab with anything in it.
-  const firstTab = TABS.find((t) => tierCounts[t.tier] > 0)?.tier ?? "cookNow";
-  const [tab, setTab] = useState<MatchTier | null>(null);
-  const current = tab ?? firstTab;
-  const tabInfo = TABS.find((t) => t.tier === current)!;
-  const rows = byTier[current];
-  const hiddenHere = hiddenByTier[current].length;
+    const fits = (r: Row) => !protein || r.match.proteins.includes(protein);
+    const visible = ordered.filter((r) => (isPro || r.order < FREE_RESULTS_CAP) && fits(r));
+    const locked = ordered.filter((r) => !isPro && r.order >= FREE_RESULTS_CAP && fits(r));
+    return {
+      sections: TIERS.map((t) => ({ ...t, data: visible.filter((r) => r.match.tier === t.tier) })).filter((s) => s.data.length > 0) as Section[],
+      hidden: locked.length,
+      preview: locked.slice(0, 3).map((r) => r.meal),
+    };
+  }, [results, meals, isPro, protein]);
+  const countByTier = useMemo(() => {
+    const counts: Record<MatchTier, number> = { cookNow: 0, almost: 0, trip: 0 };
+    for (const r of results) if (!protein || r.proteins.includes(protein)) counts[r.tier]++;
+    return counts;
+  }, [results, protein]);
 
   // "I have it": the chip shows its check, then the ingredient joins the
-  // pantry and the meal re-sorts into the tab it now fits.
+  // pantry and the meal re-sorts into the section it now fits.
   const [justAdded, setJustAdded] = useState<Set<string>>(new Set());
   const haveIt = (ing: MissingIngredient) => {
     void Haptics.selectionAsync();
@@ -114,6 +128,11 @@ export default function PantryResultsScreen() {
       },
       reduce ? 0 : HAVE_IT_MS,
     );
+  };
+
+  const pick = (kind: ProteinKind | null) => {
+    void Haptics.selectionAsync();
+    setPicked(kind);
   };
 
   return (
@@ -140,45 +159,57 @@ export default function PantryResultsScreen() {
         </Text>
       ) : (
         <>
-          <View className="px-5">
-            <SegmentedSwitch
-              size="md"
-              options={TABS.map((t) => ({ value: t.tier, label: `${t.label} ${tierCounts[t.tier]}` }))}
-              value={current}
-              onChange={(t) => {
-                void Haptics.selectionAsync();
-                setTab(t);
-              }}
-            />
-            <Text className="mt-3 font-inter-regular text-small text-ink-subtle">{tabInfo.blurb}</Text>
-          </View>
-          <FlatList
-            key={current}
-            data={rows}
+          {chips.length > 0 && (
+            <View className="flex-row flex-wrap gap-2 px-5 pb-1">
+              <ProteinChip label="All" count={results.length} on={!protein} onPress={() => pick(null)} />
+              {chips.map((c) => (
+                <ProteinChip key={c.kind} label={c.label} count={c.count} on={protein === c.kind} onPress={() => pick(c.kind)} />
+              ))}
+            </View>
+          )}
+          <SectionList
+            key={protein ?? "all"}
+            sections={sections}
             keyExtractor={(row) => row.match.mealId}
-            contentContainerClassName="px-5 pb-10 pt-1"
+            stickySectionHeadersEnabled
+            // NativeWind doesn't map SectionList's contentContainerClassName:
+            // px-5 pb-10 as a style.
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+            renderSectionHeader={({ section }) => (
+              <View className="flex-row items-center gap-2 border-b border-ink-emphasis/10 bg-white pb-1.5 pt-4">
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: TIER_COLOR[section.tier] }} />
+                <Text accessibilityRole="header" className="font-inter-extrabold text-subheading text-ink-emphasis">
+                  {section.label}
+                </Text>
+                <Text className="font-inter-bold text-body text-ink-subtle">{countByTier[section.tier]}</Text>
+                <Text numberOfLines={1} className="ml-auto flex-shrink font-inter-regular text-small text-ink-subtle">
+                  {section.hint}
+                </Text>
+              </View>
+            )}
             ListEmptyComponent={
-              <Text className="py-10 text-center font-inter-regular text-body text-ink-subtle">
-                {hiddenHere > 0 ? "" : "Nothing here yet."}
-              </Text>
+              hidden > 0 ? undefined : (
+                <Text className="py-10 text-center font-inter-regular text-body text-ink-subtle">Nothing with this yet.</Text>
+              )
             }
             ListFooterComponent={
-              hiddenHere > 0 ? (
+              hidden > 0 ? (
                 <View className="mt-3">
-                  <SeeAllMatchesCard screen="pantry" hiddenCount={hiddenHere} preview={preview} variant="row" />
+                  <SeeAllMatchesCard screen="pantry" hiddenCount={hidden} preview={preview} variant="row" />
                 </View>
               ) : undefined
             }
-            renderItem={({ item, index }) => (
+            renderItem={({ item, index, section }) => (
               <Animated.View
-                entering={reduce ? FadeIn.duration(150) : FadeInDown.delay(Math.min(index, ROW_STAGGER_CAP) * ROW_STAGGER_MS).duration(300).easing(EASE)}
+                entering={reduce ? FadeIn.duration(150) : FadeInDown.delay(Math.min(item.order, ROW_STAGGER_CAP) * ROW_STAGGER_MS).duration(300).easing(EASE)}
                 exiting={reduce ? undefined : FadeOut.duration(220)}
                 layout={reduce ? undefined : LinearTransition.duration(240)}
               >
                 <MatchRow
                   meal={item.meal}
                   match={item.match}
-                  last={index === rows.length - 1 && hiddenHere === 0}
+                  last={index === section.data.length - 1}
+                  yourProtein={protein ? null : item.match.yourProteins[0] ?? null}
                   saved={!!savedMeals.savedFor(item.meal)}
                   justAdded={justAdded}
                   onToggleSave={() => void savedMeals.toggle(item.meal)}
@@ -205,6 +236,23 @@ export default function PantryResultsScreen() {
       {/* The pantry as ids, so the meal shows what you have vs need. */}
       <MealDetailSheet meal={detail.meal} loading={detail.loading} onClose={detail.close} pantryIds={pantryIds} />
     </Screen>
+  );
+}
+
+// A "Cook with" chip: All, or one protein in the pantry, with how many
+// dishes use it.
+function ProteinChip({ label, count, on, onPress }: { label: string; count: number; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={`${label}, ${count} meal${count === 1 ? "" : "s"}`}
+      className={`flex-row items-center gap-1.5 rounded-full border-2 px-3.5 py-2 ${on ? "border-primary bg-primary" : "border-ink-emphasis/10 bg-white active:bg-ink-emphasis/5"}`}
+    >
+      <Text className={`font-inter-bold text-small ${on ? "text-white" : "text-ink-emphasis"}`}>{label}</Text>
+      <Text className={`font-inter-semibold text-small ${on ? "text-white/70" : "text-ink-subtle"}`}>{count}</Text>
+    </Pressable>
   );
 }
 
@@ -239,6 +287,7 @@ function MatchRow({
   meal,
   match,
   last,
+  yourProtein,
   saved,
   justAdded,
   onToggleSave,
@@ -249,6 +298,9 @@ function MatchRow({
   meal: MealType;
   match: PantryMealMatch;
   last: boolean;
+  /** A protein of yours this dish uses, tagged "Your beef" (not while a
+   *  chip already narrows the list to it). */
+  yourProtein: ProteinKind | null;
   saved: boolean;
   justAdded: Set<string>;
   onToggleSave: () => void;
@@ -296,7 +348,14 @@ function MatchRow({
             </Pressable>
           </View>
         </View>
-        <Dots have={match.have} need={match.need} />
+        <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+          <Dots have={match.have} need={match.need} />
+          {yourProtein && (
+            <View className="rounded-full bg-tinted-bg px-2 py-1">
+              <Text className="font-inter-bold text-sub text-primary">Your {proteinLabel(yourProtein).toLowerCase()}</Text>
+            </View>
+          )}
+        </View>
         {match.missing.length === 0 ? (
           <View className="flex-row items-center gap-1">
             <Check color={TIER_COLOR.cookNow} size={14} strokeWidth={3} />
@@ -315,12 +374,26 @@ function MatchRow({
                   hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={`I have ${pantryNameLower(ing.name)}`}
+                  // The dish's missing protein is the reason it's a trip:
+                  // a darker, bolder chip than the rest.
                   className={`flex-row items-center gap-1 rounded-full border px-2.5 py-1 ${
-                    added ? "border-primary/30 bg-tinted-bg" : "border-accent/30 bg-accent/5 active:bg-accent/15"
+                    added
+                      ? "border-primary/30 bg-tinted-bg"
+                      : ing.protein
+                        ? "border-price-rise bg-price-rise/10 active:bg-price-rise/20"
+                        : "border-accent/30 bg-accent/5 active:bg-accent/15"
                   }`}
                 >
-                  {added ? <Check color={colors.primary} size={12} strokeWidth={3} /> : <Plus color={colors.accent} size={12} strokeWidth={3} />}
-                  <Text className={`font-inter-semibold text-sub ${added ? "text-primary" : "text-accent"}`}>{pantryName(ing.name)}</Text>
+                  {added ? (
+                    <Check color={colors.primary} size={12} strokeWidth={3} />
+                  ) : (
+                    <Plus color={ing.protein ? colors.priceRise : colors.accent} size={12} strokeWidth={3} />
+                  )}
+                  <Text
+                    className={`text-sub ${added ? "font-inter-semibold text-primary" : ing.protein ? "font-inter-extrabold text-price-rise" : "font-inter-semibold text-accent"}`}
+                  >
+                    {pantryName(ing.name)}
+                  </Text>
                 </Pressable>
               );
             })}

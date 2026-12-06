@@ -42,8 +42,6 @@ export const colors = {
   // category highlight).
   priceRise: "#B8431D", // tailwind price-rise: Price Watch's "went up" board
   tintedBg: "#DFF3E3",
-  // tailwind.config.js's mood-bg (By Pantry's tier tabs, unselected).
-  moodBg: "#F3F7F3",
   like: "#EF4444",
   // Same as tailwind.config.js's trend (icons take a color prop, not a class).
   trend: { down: "#16A34A", up: "#EF4444", flat: "#EAB308" },
