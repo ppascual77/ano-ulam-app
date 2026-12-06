@@ -6,7 +6,7 @@ import { Text } from "@/frontend/components/ui/Text";
 import { BottomSheet } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { PartnerAudience } from "./PartnerSections";
-import { PlateArt } from "./PlateArt";
+import { PartnerPhone } from "./PartnerPhone";
 
 // Settings > About > Partner with AnoUlam: the short version, so a curious
 // brand isn't hit with every detail at once. Who they'd reach, then "Learn
@@ -31,10 +31,11 @@ export function PartnerSheet({ visible, onClose }: { visible: boolean; onClose: 
       }}
     >
       <View className="h-60 justify-end overflow-hidden bg-brand-green-dark px-6 pb-6">
-        <View className="absolute" style={{ right: -46, top: 26 }}>
-          <PlateArt size={210} />
+        {/* The app on a phone with a sponsored card, rising out of the bottom edge. */}
+        <View className="absolute" style={{ right: 20, top: 34 }}>
+          <PartnerPhone width={120} />
         </View>
-        <View className="gap-3" style={{ marginRight: 130 }}>
+        <View className="gap-3" style={{ marginRight: 160 }}>
           <View className="flex-row items-center gap-1.5 self-start rounded-full bg-white/10 px-2.5 py-1.5">
             <Star color={colors.tintedBg} size={14} />
             <Text className="font-inter-bold text-small uppercase text-tinted-bg">For brands</Text>

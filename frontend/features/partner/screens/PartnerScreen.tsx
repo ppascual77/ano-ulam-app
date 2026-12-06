@@ -9,7 +9,7 @@ import { colors } from "@/frontend/constants/theme";
 import { PARTNER_TYPES } from "../partnerContent";
 import { PARTNER_THEME } from "../components/partnerTheme";
 import { PartnerAudience, PartnerCta, PartnerSection } from "../components/PartnerSections";
-import { PlateArt } from "../components/PlateArt";
+import { PartnerPhone } from "../components/PartnerPhone";
 
 // /partner, from the Partner sheet's "Learn more": the full pitch for
 // brands. Who they'd reach, an "Are you a…?" row per kind of partner (each
@@ -29,16 +29,13 @@ export default function PartnerScreen() {
       <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} onScroll={statusBar.onScroll} scrollEventThrottle={16}>
         <View
           onLayout={(e) => setHeroHeight(e.nativeEvent.layout.height)}
-          className="overflow-hidden bg-brand-green-dark px-6 pb-8"
+          className="overflow-hidden bg-brand-green-dark px-6"
           style={{ paddingTop: insets.top + 8 }}
         >
-          <View className="absolute" style={{ right: -70, top: insets.top + 70 }}>
-            <PlateArt size={240} />
-          </View>
           <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back" className="h-11 w-11 justify-center">
             <ArrowLeft color={colors.white} size={22} />
           </Pressable>
-          <View className="mt-8 gap-3.5" style={{ marginRight: 110 }}>
+          <View className="mt-8 gap-3.5">
             <View className="self-start rounded-full bg-white/10 px-2.5 py-1.5">
               <Text className="font-inter-bold text-small uppercase text-tinted-bg">Partner with AnoUlam</Text>
             </View>
@@ -46,9 +43,14 @@ export default function PartnerScreen() {
               Reach people who love food<Text className="text-brand-orange">.</Text>
             </Text>
           </View>
-          <Text className="mt-4 font-inter-regular text-body-lg text-white/85" style={{ marginRight: 60 }}>
+          <Text className="mt-4 font-inter-regular text-body-lg text-white/85">
             Connect your brand with Filipinos looking for affordable meals, recipes, and smarter food choices.
           </Text>
+          {/* The app on a phone with a sponsored card, rising out of the header's
+              bottom edge. */}
+          <View className="mt-8 h-72 items-center overflow-hidden">
+            <PartnerPhone width={170} />
+          </View>
         </View>
 
         <View className="gap-9 px-6 pt-8" style={{ paddingBottom: insets.bottom + 40 }}>
