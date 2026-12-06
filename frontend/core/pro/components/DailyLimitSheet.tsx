@@ -39,8 +39,8 @@ type DailyLimitSheetProps = {
 // Shown when a free user tries something new after using up a daily limit
 // (see dailyLimits): Browse search, Suggest by Budget, Suggest by Pantry.
 // Same look as ProUpgradeSheet, kept short: what ran out, the same quiet
-// "See all Pro features" line, and Unlock Pro. Someone who hasn't claimed
-// a reward yet also sees the ways to earn Pro free (EarnProOffer).
+// "See all Pro features" line, and Unlock Pro. Someone with a reward
+// still unclaimed also sees the ways to earn Pro free (EarnProOffer).
 export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro, title, body, secondary, presentation, onEarn = openEarnProChoice }: DailyLimitSheetProps) {
   useEffect(() => {
     if (!visible) return;
