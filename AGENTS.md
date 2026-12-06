@@ -9,7 +9,8 @@ OTA updates (expo-updates, since 2026-11-15): JS/asset-only changes reach store 
 `eas update --channel production --environment production --message "..."`, no review.
 `runtimeVersion` follows the app version, so an update only reaches builds of the same version.
 Anything native (new package, plugin, permission, icon) still needs a new build + review, and
-the version in app.json bumped so old builds don't pull JS that expects missing native code. Expo
+the version in app.json bumped so old builds don't pull JS that expects missing native code
+(versions, review rules and the current release plan: `docs/releases.md`). Expo
 Go still opens the app (without purchases: RevenueCat isn't started there, see `useProStore`), but it
 only runs the one SDK it was built for and auto-updates, so it no longer decides when we upgrade. Check a native
 package's iOS dependencies resolve on CocoaPods before upgrading it (react-native-purchases is
