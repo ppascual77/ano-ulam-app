@@ -7,6 +7,7 @@ import { Macros, MACROS_FRAMES } from "./scenes/Macros";
 import { Meal, MEAL_FRAMES } from "./scenes/Meal";
 import { BORN, Notify, NOTIFY_FRAMES } from "./scenes/Notify";
 import { Timer, TIMER_FRAMES } from "./scenes/Timer";
+import { CookModeSlide, MOCK_LOOP, MOCK_SIZE } from "./mocks/CookModeSlide";
 import { SaveMeal, SAVE_FRAMES } from "./scenes/SaveMeal";
 import { Savings, SAVINGS_FRAMES } from "./scenes/Savings";
 import { Search, SEARCH_FRAMES } from "./scenes/Search";
@@ -68,6 +69,8 @@ const video = { fps: FPS, width: WIDTH, height: HEIGHT };
 export const Root = () => (
   <>
     <Composition id="Reel" component={Reel} durationInFrames={TOTAL} {...video} />
+    {/* mock: a proposed onboarding slide for cook mode (two loops) */}
+    <Composition id="MockCookModeSlide" component={CookModeSlide} durationInFrames={MOCK_LOOP * 2} fps={FPS} width={MOCK_SIZE.w} height={MOCK_SIZE.h} />
     {/* each section on its own, drawn at the same scale as in the reel */}
     {SECTIONS.map(({ id, component: C, frames }) => (
       <Composition
