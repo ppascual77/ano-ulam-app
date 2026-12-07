@@ -39,6 +39,10 @@ import { CreatePostSheet } from "@/frontend/core/posts/components/CreatePostShee
 import { openProfile } from "@/frontend/core/users/openProfile";
 import type { FoodPost, PostInput } from "@/api/posts";
 import { useSavePost } from "@/frontend/core/posts/hooks/usePosts";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { newPostsLabel, useCommunityActivity } from "../hooks/useCommunityActivity";
+import { CommunitySlide, SLIDE_POSTS } from "../components/CommunitySlide";
+import { SwipeHint } from "../components/SwipeHint";
 
 // Gradient stops over the reel photo: top keeps the tabs legible, bottom
 // keeps the meal details legible. Black at varying alpha (gradients need
@@ -69,7 +73,21 @@ const SHOW_INTRO = true;
 // Reels watched in one visit before "Your recipe could earn you Pro" may show.
 const EARN_PRO_AFTER_REELS = 6;
 
-type Page = { kind: "meal"; meal: MealType } | { kind: "end" };
+// A Community slide after every this many meals, so one comes up every 4-5
+// swipes (only with enough posts to fill it, and never for guests, who
+// can't read posts).
+const COMMUNITY_EVERY = 4;
+const SLIDE_MIN_POSTS = 2;
+// A left swipe this far (or this fast) on Recipes opens Community.
+const TAB_SWIPE_DISTANCE = 60;
+const TAB_SWIPE_VELOCITY = 500;
+
+// mealIndex: how far into the meals this page is (a slide counts as the meal
+// before it), which is what the feed's prefetch and the Pro prompt count.
+type Page =
+  | { kind: "meal"; meal: MealType; mealIndex: number }
+  | { kind: "community"; n: number; mealIndex: number }
+  | { kind: "end"; mealIndex: number };
 
 // A guest's save is remembered while they sign in, then replayed with
 // the then-current handlers (not a stale closure).
@@ -104,6 +122,7 @@ export default function DiscoverScreen() {
   // of its border.
   const reduceMotion = useReduceMotion();
   const introOnce = useIntroOnce("discover");
+  const swipeHintOnce = useIntroOnce("discover-swipe");
   const intro = usePageIntro({ enabled: SHOW_INTRO && !reduceMotion && introOnce.due, onFinish: introOnce.markSeen });
   const [createHighlight, setCreateHighlight] = useState(0);
   const finishIntro = () => {
@@ -113,38 +132,70 @@ export default function DiscoverScreen() {
     setTimeout(() => setCreateHighlight((n) => n + 1), HIGHLIGHT_AFTER_INTRO_MS);
   };
 
-  // Status bar follows the tab while Discover is focused (light over the
-  // dark reel, dark over Community's white), and goes back to dark when
-  // leaving: tab screens stay mounted, so a <StatusBar> element here would
-  // leak its style onto the other tabs.
-  // Light over the intro's black cover too, whichever tab is showing.
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle(tab === "recipes" || intro.showing ? "light" : "dark");
-      return () => setStatusBarStyle("dark");
-    }, [tab, intro.showing]),
-  );
+  const community = useCommunityActivity(isGuest ? null : (session?.user.id ?? null));
+  const slidePosts = community.posts.slice(0, SLIDE_POSTS);
+  const showSlides = !isGuest && slidePosts.length >= SLIDE_MIN_POSTS;
+  // Slides only go in after the meal being watched when the posts arrive
+  // (pages before it never shift under the user), and once on they stay on
+  // until the reel starts over.
+  const [slidesFrom, setSlidesFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (showSlides && slidesFrom === null) setSlidesFrom(feed.activeIndex + 1);
+    // Only when the posts first arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showSlides]);
 
   const pages: Page[] = useMemo(() => {
-    const mealPages: Page[] = feed.meals.map((meal) => ({ kind: "meal", meal }));
+    const result: Page[] = [];
+    feed.meals.forEach((meal, i) => {
+      result.push({ kind: "meal", meal, mealIndex: i });
+      // Not after the last meal: the next batch may not be dealt yet.
+      if (slidesFrom !== null && i >= slidesFrom && (i + 1) % COMMUNITY_EVERY === 0 && i < feed.meals.length - 1) {
+        result.push({ kind: "community", n: (i + 1) / COMMUNITY_EVERY, mealIndex: i });
+      }
+    });
     // Guests get one batch, then the sign-up end-card as an extra page.
-    return isGuest && mealPages.length > 0 ? [...mealPages, { kind: "end" }] : mealPages;
-  }, [feed.meals, isGuest]);
+    return isGuest && result.length > 0 ? [...result, { kind: "end", mealIndex: feed.meals.length }] : result;
+  }, [feed.meals, isGuest, slidesFrom]);
 
-  const activePage = pages[feed.activeIndex];
+  // The reel's current page (meal pages and Community slides alike); the
+  // feed tracks the meal index separately.
+  const [pageIndex, setPageIndex] = useState(0);
+  const activePage = pages[pageIndex];
   const activeMeal = activePage?.kind === "meal" ? activePage.meal : null;
   const activeKey = activeMeal ? mealKey(activeMeal) : null;
   const isEndCard = activePage?.kind === "end";
-  const isLastPage = feed.activeIndex >= pages.length - 1;
+  const isSlide = activePage?.kind === "community";
+  const isLastPage = pageIndex >= pages.length - 1;
+  // The light Community slide takes the tabs, + and status bar to their
+  // light-background look, as on the Community tab.
+  const onDarkReel = tab === "recipes" && !isSlide;
 
-  // FlatList requires a stable onViewableItemsChanged; the ref forwards to
-  // the current setter.
+  // FlatList requires a stable onViewableItemsChanged; the refs forward to
+  // the current pages and setter.
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
   const setActiveIndexRef = useRef(feed.setActiveIndex);
   setActiveIndexRef.current = feed.setActiveIndex;
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const first = viewableItems[0];
-    if (first?.index != null) setActiveIndexRef.current(first.index);
+    if (first?.index == null) return;
+    setPageIndex(first.index);
+    const page = pagesRef.current[first.index];
+    if (page) setActiveIndexRef.current(page.mealIndex);
   }).current;
+
+  // Status bar follows the tab while Discover is focused (light over the
+  // dark reel, dark over Community's white and the reel's Community slides),
+  // and goes back to dark when leaving: tab screens stay mounted, so a
+  // <StatusBar> element here would leak its style onto the other tabs.
+  // Light over the intro's black cover too, whichever tab is showing.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(onDarkReel || intro.showing ? "light" : "dark");
+      return () => setStatusBarStyle("dark");
+    }, [onDarkReel, intro.showing]),
+  );
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
 
   // ---- save, with the guest login gate ------------------------------------
@@ -255,9 +306,33 @@ export default function DiscoverScreen() {
     // its cached pages).
     if (next === "recipes") {
       feed.reset();
+      setPageIndex(0);
+      setSlidesFrom(showSlides ? 0 : null);
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
   };
+
+  // Opening Community clears its new-posts count and the swipe hint.
+  useEffect(() => {
+    if (tab !== "community") return;
+    community.markSeen();
+    swipeHintOnce.markSeen();
+    // On each move to Community.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  // A left swipe on Recipes opens Community. Horizontal only: vertical
+  // swipes fail it at once and stay with the reel.
+  const changeTabRef = useRef(changeTab);
+  changeTabRef.current = changeTab;
+  const tabSwipe = Gesture.Pan()
+    .enabled(tab === "recipes" && feed.status === "ready")
+    .activeOffsetX([-24, 24])
+    .failOffsetY([-14, 14])
+    .runOnJS(true)
+    .onEnd((e) => {
+      if (e.translationX < -TAB_SWIPE_DISTANCE || e.velocityX < -TAB_SWIPE_VELOCITY) changeTabRef.current("community");
+    });
 
   // Deep link from Profile (Community Feed row, or a post made there):
   // /discover?tab=community&at=<time>. `at` changes per visit, so the same
@@ -313,6 +388,20 @@ export default function DiscoverScreen() {
   };
 
 
+  // ---- "Swipe left for Community" ----------------------------------------------
+  // Once ever: on Recipes, after the page intro, with nothing else open.
+  const showSwipeHint =
+    swipeHintOnce.due &&
+    tab === "recipes" &&
+    feed.status === "ready" &&
+    !!activeMeal &&
+    !intro.showing &&
+    !detailOpen &&
+    !gate &&
+    !earnProOpen &&
+    !composer.open &&
+    !createSheetOpen;
+
   const closeGate = () => {
     setGate(null);
     pending.current = null;
@@ -335,6 +424,7 @@ export default function DiscoverScreen() {
   );
 
   return (
+    <GestureDetector gesture={tabSwipe}>
     <View
       className={`flex-1 ${tab === "recipes" ? "bg-black" : "bg-white"}`}
       onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}
@@ -345,11 +435,19 @@ export default function DiscoverScreen() {
             <FlatList
               ref={listRef}
               data={pages}
-              keyExtractor={(page) => (page.kind === "meal" ? mealKey(page.meal) : "end-card")}
+              keyExtractor={(page) =>
+                page.kind === "meal" ? mealKey(page.meal) : page.kind === "community" ? `community-${page.n}` : "end-card"
+              }
               renderItem={({ item }) => (
                 <View style={{ height: pageHeight }}>
                   {item.kind === "meal" ? (
                     <Image source={resolveMealImage(item.meal)} style={{ flex: 1 }} contentFit="cover" />
+                  ) : item.kind === "community" ? (
+                    <CommunitySlide
+                      posts={slidePosts}
+                      topInset={insets.top + TABS_TOP_OFFSET + TABS_ROW_HEIGHT}
+                      onOpenCommunity={() => changeTab("community")}
+                    />
                   ) : (
                     <GuestEndCard onSignIn={continueWith} signingIn={signIn.isPending} />
                   )}
@@ -368,11 +466,13 @@ export default function DiscoverScreen() {
 
           {/* Overlays stay fixed while the photo pages underneath; only the
               details block changes (and fades in) per meal. */}
-          <LinearGradient
-            colors={TOP_GRADIENT}
-            pointerEvents="none"
-            style={{ position: "absolute", top: 0, left: 0, right: 0, height: 128 }}
-          />
+          {!isSlide && (
+            <LinearGradient
+              colors={TOP_GRADIENT}
+              pointerEvents="none"
+              style={{ position: "absolute", top: 0, left: 0, right: 0, height: 128 }}
+            />
+          )}
           {activeMeal && (
             <LinearGradient
               colors={BOTTOM_GRADIENT}
@@ -433,7 +533,8 @@ export default function DiscoverScreen() {
             </>
           )}
 
-          {feed.status === "ready" && !isEndCard && !isLastPage && (
+          {/* The Community slide has its own (dark) line. */}
+          {feed.status === "ready" && !isEndCard && !isSlide && !isLastPage && (
             <View pointerEvents="none" className="absolute left-0 right-0 flex-row items-center justify-center gap-1" style={{ bottom: HINT_BOTTOM }}>
               <ChevronUp color={colors.white} size={12} style={{ opacity: 0.4 }} />
               <Text className="font-inter-regular text-sub text-white/40">Swipe up for next meal</Text>
@@ -453,6 +554,11 @@ export default function DiscoverScreen() {
         />
       )}
 
+      {/* Under the tabs row, so the Community tab stays in view beside it. */}
+      {showSwipeHint && (
+        <SwipeHint topInset={insets.top + TABS_TOP_OFFSET + TABS_ROW_HEIGHT} onDismiss={swipeHintOnce.markSeen} />
+      )}
+
       {/* Tabs row, fixed on top of both tabs. */}
       {/* box-none: the full-width row itself passes touches through (so the
           area beside the pills still swipes); the pills stay tappable. */}
@@ -470,7 +576,9 @@ export default function DiscoverScreen() {
           active={tab}
           onChange={changeTab}
           disabled={feed.status === "loading"}
-          variant={tab === "recipes" ? "dark" : "light"}
+          variant={onDarkReel ? "dark" : "light"}
+          communityFaces={community.faces}
+          communityBadge={newPostsLabel(community.newCount)}
         />
       </View>
 
@@ -479,7 +587,7 @@ export default function DiscoverScreen() {
       <View className="absolute right-4" style={{ top: insets.top + TABS_TOP_OFFSET }}>
         <CreateButton
           onPress={pressCreate}
-          variant={tab === "recipes" ? "dark" : "light"}
+          variant={onDarkReel ? "dark" : "light"}
           landingRef={intro.targetRef}
           highlightId={createHighlight}
         />
@@ -524,5 +632,6 @@ export default function DiscoverScreen() {
 
       {intro.showing && <DiscoverIntro key={intro.run} active={intro.active} targetRef={intro.targetRef} onDone={finishIntro} />}
     </View>
+    </GestureDetector>
   );
 }

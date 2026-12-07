@@ -7,6 +7,8 @@ import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Users, Utensils, type LucideIcon } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
+import { Avatar } from "@/frontend/components/ui";
+import type { CommunityFace } from "../hooks/useCommunityActivity";
 
 export type DiscoverTab = "recipes" | "community";
 
@@ -52,12 +54,40 @@ type FeedTabsProps = {
   /** While the tab's content is loading. */
   disabled?: boolean;
   variant: keyof typeof variants;
+  /** The latest Community posters: shown on the Community tab, in place of
+   *  its icon, while it isn't the selected one. */
+  communityFaces?: CommunityFace[];
+  /** New posts since the last look ("3", "9+"), or null for none. */
+  communityBadge?: string | null;
 };
+
+const FACE = 16;
+const FACE_RING = 2;
+const BADGE = 18;
+
+// The latest posters' faces, overlapping, each in a white ring.
+function FaceStack({ faces }: { faces: CommunityFace[] }) {
+  return (
+    <View className="flex-row" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {faces.map((face, i) => (
+        <View
+          key={face.id}
+          className="rounded-full border-white bg-white"
+          style={{ borderWidth: FACE_RING, marginLeft: i === 0 ? 0 : -6, zIndex: faces.length - i }}
+        >
+          <Avatar name={face.name} imageUri={face.avatarUrl ?? undefined} size={FACE} />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 // Discover's Recipes / Community switch: one capsule (liquid glass over the
 // reel, a grey track on Community) with a white thumb sliding to the chosen
 // tab on a soft spring, each tab with a small icon.
-export function FeedTabs({ active, onChange, disabled = false, variant }: FeedTabsProps) {
+// The Community tab shows who's been posting and how many posts are new,
+// so it reads as a place with something happening, not a setting.
+export function FeedTabs({ active, onChange, disabled = false, variant, communityFaces = [], communityBadge = null }: FeedTabsProps) {
   const reduceMotion = useReduceMotion();
   const tone = variants[variant];
   // Each tab's measured width; the thumb's position and size follow them.
@@ -102,6 +132,9 @@ export function FeedTabs({ active, onChange, disabled = false, variant }: FeedTa
 
       {TABS.map((tab, i) => {
         const selected = tab.id === active;
+        const isCommunity = tab.id === "community";
+        const faces = isCommunity && !selected ? communityFaces : [];
+        const badge = isCommunity && !selected ? communityBadge : null;
         return (
           <Pressable
             key={tab.id}
@@ -113,9 +146,14 @@ export function FeedTabs({ active, onChange, disabled = false, variant }: FeedTa
             }}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            className="flex-row items-center gap-1.5 px-4"
+            accessibilityLabel={badge ? `${tab.label}, ${badge} new posts` : tab.label}
+            className={`flex-row items-center gap-1.5 ${faces.length > 0 ? "pl-2 pr-3" : "px-4"}`}
           >
-            <tab.Icon color={selected ? colors.ink.emphasis : tone.inactiveIcon} size={14} strokeWidth={2.4} />
+            {faces.length > 0 ? (
+              <FaceStack faces={faces} />
+            ) : (
+              <tab.Icon color={selected ? colors.ink.emphasis : tone.inactiveIcon} size={14} strokeWidth={2.4} />
+            )}
             {/* Android measures bold Inter a hair narrower than it draws it
                 with its default "high quality" line breaking, clipping the
                 last letter ("Communit"): measured the simple way, plus a
@@ -127,6 +165,11 @@ export function FeedTabs({ active, onChange, disabled = false, variant }: FeedTa
             >
               {tab.label}
             </Text>
+            {badge && (
+              <View className="items-center justify-center rounded-full bg-accent px-1.5" style={{ minWidth: BADGE, height: BADGE }}>
+                <Text className="font-inter-bold text-sub text-white">{badge}</Text>
+              </View>
+            )}
           </Pressable>
         );
       })}
