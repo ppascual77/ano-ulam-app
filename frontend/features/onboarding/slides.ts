@@ -26,6 +26,12 @@ export type ContentSlideData = {
   /** Wrap key phrases in **double asterisks** to highlight them. */
   description: string;
   image?: number;
+  /** The GIF plays only while the slide is on screen (paused when swiped
+   *  away), instead of looping from the moment onboarding opens. */
+  playOnView?: boolean;
+  /** Draws the image bigger than the other slides' (1.25 = 25%), in the same
+   *  352x332 space, so the text stays where it is on every slide. */
+  imageScale?: number;
   /** A text link under the description that opens an explainer sheet. */
   link?: "numbers";
 };
@@ -141,6 +147,20 @@ export const onboardingSlides: OnboardingSlideData[] = [
       "**Balance your macros** and see **what you need to buy**, all in one place. Nutrition is based on **official food databases** whenever available.",
     image: require("@/assets/onboarding/slide-3.gif"),
     link: "numbers",
+  },
+  {
+    id: "cook-mode",
+    type: "content",
+    caption: "Hands-free cooking",
+    hero: [
+      { text: "Cook", color: "primary", breakAfter: true },
+      { text: "along" },
+    ],
+    description:
+      "Each step is **read aloud** as you go, and **step timers** keep counting on your **lock screen**, even when you leave the app.",
+    image: require("@/assets/onboarding/slide-8.gif"),
+    playOnView: true,
+    imageScale: 1.25,
   },
   {
     id: "5",

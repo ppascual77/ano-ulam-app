@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, View, type ListViewToken } from "react-native";
+import { FlatList, Pressable, View, useWindowDimensions, type ListViewToken } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -53,11 +55,17 @@ const BOTTOM_GRADIENT = ["rgba(0,0,0,0)", "rgba(0,0,0,0.5)", "rgba(0,0,0,0.9)"] 
 // Overlay positions, measured up from the bottom of the reel. The web app's
 // values (176/148/92/16) assume its tab bar overlaps the screen; here the
 // BottomNav sits below the screen instead, so they're shifted down by the
-// web bar's ~56px.
-const RAIL_BOTTOM = 120;
-const DETAILS_BOTTOM = 92;
-const VIEW_RECIPE_BOTTOM = 36;
-const HINT_BOTTOM = 12;
+// web bar's ~56px. Then all lifted 18pt, so "Swipe up for next meal" sits
+// just above the nav's raised Discover button (it rises ~32pt into the
+// screen, under the line's middle).
+const RAIL_BOTTOM = 138;
+const DETAILS_BOTTOM = 110;
+const VIEW_RECIPE_BOTTOM = 54;
+const HINT_BOTTOM = 30;
+// "Swipe up for next meal": the chevron eases a few points up and back,
+// over and over, so the line is noticed (Reduce motion: still).
+const HINT_NUDGE = 4;
+const HINT_NUDGE_MS = 700;
 // Tabs row: offset below the status bar, and the height reserved for it
 // above the Community list.
 const TABS_TOP_OFFSET = 12;
@@ -79,8 +87,11 @@ const EARN_PRO_AFTER_REELS = 6;
 const COMMUNITY_EVERY = 4;
 const SLIDE_MIN_POSTS = 2;
 // A left swipe this far (or this fast) on Recipes opens Community.
-const TAB_SWIPE_DISTANCE = 60;
+// Past this share of the screen (or this fast) on release, Community comes
+// the rest of the way; otherwise the page eases back.
+const TAB_SWIPE_SHARE = 0.3;
 const TAB_SWIPE_VELOCITY = 500;
+const TAB_SWIPE_SETTLE_MS = 260;
 
 // mealIndex: how far into the meals this page is (a slide counts as the meal
 // before it), which is what the feed's prefetch and the Pro prompt count.
@@ -106,6 +117,17 @@ export default function DiscoverScreen() {
   const isGuest = !isSignedIn;
 
   const [tab, setTab] = useState<DiscoverTab>("recipes");
+  // The two tabs as pages side by side (see tabSwipe): pagerX is where the
+  // pair sits, 0 on Recipes and -width on Community, anywhere between while
+  // being pulled. Recipes sits at pagerX, Community a screen to its right.
+  // `peeking`: both mounted for a pull in progress.
+  const { width: screenWidth } = useWindowDimensions();
+  const pagerX = useSharedValue(0);
+  const [peeking, setPeeking] = useState(false);
+  const hintNudge = useSharedValue(0);
+  const hintNudgeStyle = useAnimatedStyle(() => ({ transform: [{ translateY: hintNudge.value }] }));
+  const recipesLayerStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pagerX.value }] }));
+  const communityLayerStyle = useAnimatedStyle(() => ({ transform: [{ translateX: screenWidth + pagerX.value }] }));
   const feed = useDiscoverFeed({ isGuest });
   const [pageHeight, setPageHeight] = useState(0);
   const listRef = useRef<FlatList<Page>>(null);
@@ -121,6 +143,14 @@ export default function DiscoverScreen() {
   // dot flies into the Create button, which swells and runs an orange lap
   // of its border.
   const reduceMotion = useReduceMotion();
+  useEffect(() => {
+    if (reduceMotion) {
+      hintNudge.value = 0;
+      return;
+    }
+    const ease = { duration: HINT_NUDGE_MS, easing: Easing.inOut(Easing.sin) };
+    hintNudge.value = withRepeat(withSequence(withTiming(-HINT_NUDGE, ease), withTiming(0, ease)), -1);
+  }, [reduceMotion]);
   const introOnce = useIntroOnce("discover");
   const swipeHintOnce = useIntroOnce("discover-swipe");
   const intro = usePageIntro({ enabled: SHOW_INTRO && !reduceMotion && introOnce.due, onFinish: introOnce.markSeen });
@@ -165,11 +195,12 @@ export default function DiscoverScreen() {
   const activeMeal = activePage?.kind === "meal" ? activePage.meal : null;
   const activeKey = activeMeal ? mealKey(activeMeal) : null;
   const isEndCard = activePage?.kind === "end";
-  const isSlide = activePage?.kind === "community";
   const isLastPage = pageIndex >= pages.length - 1;
   // The light Community slide takes the tabs, + and status bar to their
   // light-background look, as on the Community tab.
-  const onDarkReel = tab === "recipes" && !isSlide;
+  // The Community slide is a dark reel page too (so it never reads as the
+  // end of Discover): the tabs, + and status bar keep their reel look.
+  const onDarkReel = tab === "recipes";
 
   // FlatList requires a stable onViewableItemsChanged; the refs forward to
   // the current pages and setter.
@@ -299,12 +330,15 @@ export default function DiscoverScreen() {
 
   // ---- tabs ----------------------------------------------------------------
 
-  const changeTab = (next: DiscoverTab) => {
+  // fresh: back to Recipes from a tab tap starts a new shuffle from the
+  // top; a swipe back returns to the recipe you left, like turning a page.
+  const changeTab = (next: DiscoverTab, fresh = true) => {
     if (next === tab) return;
+    // The page sits in place from its first frame.
+    pagerX.value = next === "community" ? -screenWidth : 0;
     setTab(next);
-    // Back to Recipes starts a fresh shuffle from the top (Community keeps
-    // its cached pages).
-    if (next === "recipes") {
+    // (Community keeps its cached pages.)
+    if (next === "recipes" && fresh) {
       feed.reset();
       setPageIndex(0);
       setSlidesFrom(showSlides ? 0 : null);
@@ -321,18 +355,68 @@ export default function DiscoverScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
-  // A left swipe on Recipes opens Community. Horizontal only: vertical
-  // swipes fail it at once and stay with the reel.
+  // Swiping between the tabs: left on Recipes for Community, right on
+  // Community back to Recipes. The pages follow the finger; let go far or
+  // fast enough and they ease the rest of the way and the tab switches,
+  // otherwise they ease back. Horizontal only: up and down stay with the
+  // feeds.
   const changeTabRef = useRef(changeTab);
   changeTabRef.current = changeTab;
-  const tabSwipe = Gesture.Pan()
-    .enabled(tab === "recipes" && feed.status === "ready")
-    .activeOffsetX([-24, 24])
-    .failOffsetY([-14, 14])
-    .runOnJS(true)
-    .onEnd((e) => {
-      if (e.translationX < -TAB_SWIPE_DISTANCE || e.velocityX < -TAB_SWIPE_VELOCITY) changeTabRef.current("community");
-    });
+  // The reel's own (native) scrolling, as a gesture the swipe runs
+  // alongside: without it the scroll view takes every touch and the swipe
+  // never starts. Built once (and the swipe below only when what it depends
+  // on changes): a gesture rebuilt on a render re-attaches and cancels a
+  // swipe in progress, and this screen renders often.
+  const reelScroll = useMemo(() => Gesture.Native(), []);
+  const finishTabSwipeRef = useRef((_to: DiscoverTab) => {});
+  finishTabSwipeRef.current = (to: DiscoverTab) => {
+    changeTabRef.current(to, false);
+    setPeeking(false);
+  };
+  const onCommunityTab = tab === "community";
+  const swipeEnabled = onCommunityTab || feed.status === "ready";
+  const tabSwipe = useMemo(() => {
+    const finish = (to: DiscoverTab) => finishTabSwipeRef.current(to);
+    const rest = onCommunityTab ? -screenWidth : 0;
+    const ease = { duration: TAB_SWIPE_SETTLE_MS, easing: Easing.out(Easing.cubic) };
+    const settle = (to: number) => {
+      "worklet";
+      const target: DiscoverTab = to === 0 ? "recipes" : "community";
+      pagerX.value = withTiming(to, ease, (done) => {
+        if (!done) return;
+        if (to === rest) scheduleOnRN(setPeeking, false);
+        else scheduleOnRN(finish, target);
+      });
+    };
+    return (
+      Gesture.Pan()
+        .enabled(swipeEnabled)
+        // A natural swipe drifts a little: it starts after 16pt sideways
+        // (only toward the other tab), and fails only once it has gone 24pt
+        // up or down first.
+        .activeOffsetX(onCommunityTab ? 16 : -16)
+        .failOffsetY([-24, 24])
+        .simultaneousWithExternalGesture(reelScroll)
+        .onStart(() => {
+          scheduleOnRN(setPeeking, true);
+        })
+        .onUpdate((e) => {
+          // Only toward the other tab, never past it.
+          pagerX.value = Math.max(-screenWidth, Math.min(0, rest + e.translationX));
+        })
+        .onEnd((e) => {
+          const far = Math.abs(e.translationX) > screenWidth * TAB_SWIPE_SHARE;
+          const fast = onCommunityTab ? e.velocityX > TAB_SWIPE_VELOCITY : e.velocityX < -TAB_SWIPE_VELOCITY;
+          settle(far || fast ? (onCommunityTab ? 0 : -screenWidth) : rest);
+        })
+        // Interrupted mid-pull (a call, a sheet): ease back, not stuck halfway.
+        .onFinalize((_e, success) => {
+          if (!success) settle(rest);
+        })
+    );
+    // Shared values and setters are stable; the rest come through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swipeEnabled, onCommunityTab, screenWidth, reelScroll]);
 
   // Deep link from Profile (Community Feed row, or a post made there):
   // /discover?tab=community&at=<time>. `at` changes per visit, so the same
@@ -429,9 +513,10 @@ export default function DiscoverScreen() {
       className={`flex-1 ${tab === "recipes" ? "bg-black" : "bg-white"}`}
       onLayout={(e) => setPageHeight(e.nativeEvent.layout.height)}
     >
-      {tab === "recipes" ? (
-        <>
+      {(tab === "recipes" || peeking) && (
+        <Animated.View className="absolute inset-0" style={recipesLayerStyle}>
           {feed.status === "ready" && pageHeight > 0 && (
+            <GestureDetector gesture={reelScroll}>
             <FlatList
               ref={listRef}
               data={pages}
@@ -446,6 +531,9 @@ export default function DiscoverScreen() {
                     <CommunitySlide
                       posts={slidePosts}
                       topInset={insets.top + TABS_TOP_OFFSET + TABS_ROW_HEIGHT}
+                      // Down where a recipe's View Recipe button would be:
+                      // the slide has no button, so its text block sits lower.
+                      textBottom={VIEW_RECIPE_BOTTOM}
                       onOpenCommunity={() => changeTab("community")}
                     />
                   ) : (
@@ -458,21 +546,22 @@ export default function DiscoverScreen() {
               decelerationRate="fast"
               showsVerticalScrollIndicator={false}
               getItemLayout={(_, index) => ({ length: pageHeight, offset: pageHeight * index, index })}
+              // Remounted for a swipe back from Community: on the recipe you left.
+              initialScrollIndex={pageIndex}
               onViewableItemsChanged={onViewableItemsChanged}
               viewabilityConfig={viewabilityConfig}
               windowSize={3}
             />
+            </GestureDetector>
           )}
 
           {/* Overlays stay fixed while the photo pages underneath; only the
               details block changes (and fades in) per meal. */}
-          {!isSlide && (
-            <LinearGradient
-              colors={TOP_GRADIENT}
-              pointerEvents="none"
-              style={{ position: "absolute", top: 0, left: 0, right: 0, height: 128 }}
-            />
-          )}
+          <LinearGradient
+            colors={TOP_GRADIENT}
+            pointerEvents="none"
+            style={{ position: "absolute", top: 0, left: 0, right: 0, height: 128 }}
+          />
           {activeMeal && (
             <LinearGradient
               colors={BOTTOM_GRADIENT}
@@ -533,25 +622,31 @@ export default function DiscoverScreen() {
             </>
           )}
 
-          {/* The Community slide has its own (dark) line. */}
-          {feed.status === "ready" && !isEndCard && !isSlide && !isLastPage && (
+          {feed.status === "ready" && !isEndCard && !isLastPage && (
             <View pointerEvents="none" className="absolute left-0 right-0 flex-row items-center justify-center gap-1" style={{ bottom: HINT_BOTTOM }}>
-              <ChevronUp color={colors.white} size={12} style={{ opacity: 0.4 }} />
-              <Text className="font-inter-regular text-sub text-white/40">Swipe up for next meal</Text>
+              <Animated.View style={hintNudgeStyle}>
+                <ChevronUp color={colors.white} size={14} strokeWidth={2.4} style={{ opacity: 0.75 }} />
+              </Animated.View>
+              <Text className="font-inter-medium text-sub text-white/70">Swipe up for next meal</Text>
             </View>
           )}
-        </>
-      ) : (
-        <CommunityFeed
-          isGuest={isGuest}
-          currentUserId={isGuest ? null : (session?.user.id ?? null)}
-          topInset={insets.top + TABS_TOP_OFFSET + TABS_ROW_HEIGHT}
-          onLogIn={continueWith}
-          onToast={showToast}
-          onEditPost={(post) => setComposer({ open: true, editPost: post })}
-          refreshKey={communityRefreshKey}
-          onOpenMeal={detail.open}
-        />
+        </Animated.View>
+      )}
+
+      {/* On top of Recipes, a screen to its right (see pagerX). */}
+      {(tab === "community" || peeking) && (
+        <Animated.View className="absolute inset-0 bg-white" style={communityLayerStyle}>
+          <CommunityFeed
+            isGuest={isGuest}
+            currentUserId={isGuest ? null : (session?.user.id ?? null)}
+            topInset={insets.top + TABS_TOP_OFFSET + TABS_ROW_HEIGHT}
+            onLogIn={continueWith}
+            onToast={showToast}
+            onEditPost={(post) => setComposer({ open: true, editPost: post })}
+            refreshKey={communityRefreshKey}
+            onOpenMeal={detail.open}
+          />
+        </Animated.View>
       )}
 
       {/* Under the tabs row, so the Community tab stays in view beside it. */}

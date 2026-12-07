@@ -60,6 +60,8 @@ type SlideCallbacks = {
   onOpenNumbers: () => void;
   /** The explainer slide's title period, where "Got it"'s dot lands. */
   numbersPeriod: ReactNode;
+  /** The slide on screen (animated art plays only there). */
+  activeSlideId: string | undefined;
 };
 
 function renderSlide(slide: OnboardingSlideData, width: number, callbacks: SlideCallbacks) {
@@ -108,6 +110,7 @@ function renderSlide(slide: OnboardingSlideData, width: number, callbacks: Slide
           width={width}
           onLinkPress={slide.link === "numbers" ? callbacks.onOpenNumbers : undefined}
           period={slide.link === "numbers" ? callbacks.numbersPeriod : undefined}
+          active={callbacks.activeSlideId === slide.id}
         />
       );
   }
@@ -335,6 +338,7 @@ export default function OnboardingScreen({ tour = false }: OnboardingScreenProps
               accountActive: isLast,
               onOpenNumbers: () => setNumbersOpen(true),
               numbersPeriod: <PeriodDot dotRef={numbersDotRef} hidden={!!numbersFlight} pulse={numbersPulse} />,
+              activeSlideId: slides[index]?.id,
             }),
           )}
         </ScrollView>

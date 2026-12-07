@@ -132,10 +132,27 @@ export function PostPhoto({
 }
 
 // The poster's own 1-10 rating ("★ 10/10"). "photo": a white pill over the
-// bottom-left of the post's photo; "inline": a soft orange pill in the
-// post's body, for posts without a photo.
-export function RatingBadge({ rating, variant }: { rating: number; variant: "photo" | "inline" }) {
+// bottom-left of the post's photo; "tile": a smaller white pill at a tile's
+// top right (the Discover reel's Community slide, whose captions take the
+// bottom); "inline": a soft orange pill in the post's body, for posts
+// without a photo.
+export function RatingBadge({ rating, variant }: { rating: number; variant: "photo" | "tile" | "inline" }) {
   const label = `Rated ${rating} out of 10`;
+  if (variant === "tile") {
+    return (
+      <View
+        accessible
+        accessibilityLabel={label}
+        className="absolute right-2 top-2 flex-row items-center gap-0.5 rounded-full bg-white py-0.5 pl-1.5 pr-2"
+      >
+        <Star color={colors.accent} fill={colors.accent} size={11} />
+        <Text className="font-inter-bold text-small text-web-ink">
+          {rating}
+          <Text className="font-inter-medium text-web-ink-body">/10</Text>
+        </Text>
+      </View>
+    );
+  }
   // Two static classNames: toggling a shadow-* class crashes NativeWind.
   if (variant === "photo") {
     return (
