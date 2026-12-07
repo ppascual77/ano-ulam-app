@@ -124,7 +124,7 @@ export const CookModeSlide = () => {
           </div>
         </div>
         <div style={text(14, 600, C.inkSubtle, { letterSpacing: 2 * PT, textTransform: "uppercase", marginBottom: 8 * PT })}>Cook mode</div>
-        <div style={text(56, 800, C.inkEmphasis, { lineHeight: `${61 * PT}px`, letterSpacing: -1.2 * PT })}>
+        <div style={text(45, 800, C.inkEmphasis, { lineHeight: `${49 * PT}px`, letterSpacing: -1.2 * PT })}>
           <span style={{ color: C.primary }}>Cook</span>
           <br />
           along<span style={{ color: C.accent }}>.</span>
