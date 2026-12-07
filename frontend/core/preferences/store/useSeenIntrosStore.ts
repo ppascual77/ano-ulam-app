@@ -10,7 +10,8 @@ import { getSeenIntros, setSeenIntros } from "@/api/auth";
 // all count as seen.
 const STORAGE_KEY = "anoulam.seenIntros";
 
-export type IntroId = "browse" | "price-watch" | "discover" | "meal-planner";
+// "discover-swipe": Discover's one-time "Swipe left for Community" hint.
+export type IntroId = "browse" | "price-watch" | "discover" | "meal-planner" | "discover-swipe";
 
 type SeenIntrosState = {
   seen: Set<IntroId>;
