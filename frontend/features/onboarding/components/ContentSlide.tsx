@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image } from "expo-image";
@@ -21,14 +21,39 @@ type Props = {
   onLinkPress?: () => void;
   /** Stands in for the title's "." (see HeroTitle). */
   period?: ReactNode;
+  /** On screen: a playOnView slide's GIF plays only then. */
+  active?: boolean;
 };
 
-export function ContentSlide({ slide, width, onLinkPress, period }: Props) {
+export function ContentSlide({ slide, width, onLinkPress, period, active = false }: Props) {
+  // playOnView: still until the slide is on screen, paused again when it's
+  // swiped away.
+  const imageRef = useRef<Image>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  // The native view may not exist yet (or be gone): the call then rejects,
+  // which is harmless. onLoad below applies it again once the GIF is up.
+  const applyPlayback = () => {
+    if (!slide.playOnView || !imageRef.current) return;
+    const call = activeRef.current ? imageRef.current.startAnimating() : imageRef.current.stopAnimating();
+    void Promise.resolve(call).catch(() => {});
+  };
+  useEffect(applyPlayback, [active, slide.playOnView]);
+
   return (
     <View style={{ width }} className="flex-1 justify-center px-10 overflow-hidden">
       <View className="w-full items-center mb-8">
         {slide.image ? (
-          <Image source={slide.image} style={{ width: 352, height: 332 }} contentFit="contain" />
+          <Image
+            ref={imageRef}
+            source={slide.image}
+            // imageScale draws it bigger without taking more room, so the
+            // text sits where it does on the other slides.
+            style={{ width: 352, height: 332, transform: [{ scale: slide.imageScale ?? 1 }] }}
+            contentFit="contain"
+            autoplay={!slide.playOnView}
+            onLoad={applyPlayback}
+          />
         ) : (
           <View className="w-[255px] h-[306px] items-center justify-center">
             <AppText variant="caption" className="text-ink-subtle text-center px-4">
