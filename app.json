@@ -2,7 +2,7 @@
   "expo": {
     "name": "AnoUlam",
     "slug": "anoulam-mobile-app",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "anoulam",
@@ -10,9 +10,11 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.anoulam.app",
+      "appleTeamId": "GN8W3SQRA3",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true
       }
     },
     "android": {
@@ -97,7 +99,8 @@
           "iosUrlScheme": "com.googleusercontent.apps.989137797278-6r51si5c4pmjgv882bggdjph135588n4"
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "@bacons/apple-targets"
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,0 +1,10 @@
+{
+  "name": "live-timer",
+  "version": "1.0.0",
+  "description": "AnoUlam cook timers on the lock screen: iOS Live Activity and an Android countdown notification",
+  "main": "index.ts",
+  "license": "UNLICENSED",
+  "author": "AnoUlam",
+  "homepage": "https://anoulam.app",
+  "private": true
+}

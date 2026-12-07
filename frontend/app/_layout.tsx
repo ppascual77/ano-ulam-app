@@ -38,6 +38,7 @@ import { adTouchEnd, adTouchStart } from "@/frontend/core/pro/store/useProAdStor
 import { usePushTokenSync } from "@/frontend/core/notifications/hooks/usePushPermission";
 import { PushTapRouter } from "@/frontend/core/notifications/components/PushTapRouter";
 import { GlobalCookResume } from "@/frontend/core/meals/components/detail/GlobalCookResume";
+import { startLiveTimerSync } from "@/frontend/core/meals/store/liveTimerSync";
 import { AndroidPushAsk } from "@/frontend/core/notifications/components/AndroidPushAsk";
 import { identifyUser, resetUser, track } from "@/frontend/core/analytics/analytics";
 import { SaveLimitSheet } from "@/frontend/core/saved/components/SaveLimitSheet";
@@ -105,6 +106,8 @@ export default function RootLayout() {
   // service role can set). Guards the admin routes below.
   const isAdmin = useAuthStore((s) => s.session?.user.app_metadata?.role === "admin");
   const syncSeenIntros = useSeenIntrosStore((s) => s.syncAccount);
+  // Cook timers on the lock screen (Live Activity / Android notification).
+  useEffect(() => startLiveTimerSync(), []);
   useEffect(() => {
     if (!authLoading) void syncSeenIntros(sessionUserId);
   }, [authLoading, sessionUserId, syncSeenIntros]);
@@ -226,6 +229,9 @@ export default function RootLayout() {
                     fullScreenModal: inside that, the slides' SafeAreaView got
                     no insets (Skip landed in the status bar). */}
                 <Stack.Screen name="onboarding-tour" options={{ animation: reduceMotionOn ? "fade" : "slide_from_bottom", gestureEnabled: false }} />
+                {/* A tap on the lock-screen timer: hands off to cook mode and
+                    steps straight back, so no transition of its own. */}
+                <Stack.Screen name="cook-timer" options={{ animation: "none", gestureEnabled: false }} />
                 {/* Admin screens: only reachable with the admin role. A direct
                     link (anoulam://manage-meals) from anyone else lands on the
                     first open route instead, and signing out of an admin

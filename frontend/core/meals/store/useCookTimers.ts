@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { restoreTimers, type SavedTimers } from "../utils/restoreTimers";
+import { liveTimerEnabled } from "@/modules/live-timer";
 import { allowTimerAlerts, cancelTimerAlert, scheduleTimerAlert, setShownInApp } from "@/frontend/core/notifications/push";
 
 // Cook mode's step timers. A store, not cook mode's own state: timers keep
@@ -31,6 +32,11 @@ export type CookTimer = {
   label: string;
   /** "1 min": the time the step asked for. */
   short: string;
+  /** The step's headline ("Sauté the shrimp until pink"), for the
+   *  lock-screen timer. Missing on timers saved before 2026-12-04. */
+  headline?: string;
+  /** How many steps the meal has ("Step 3 of 6"). Same. */
+  steps?: number;
   /** This run's length, in seconds (extra time starts a new run). */
   total: number;
   /** What it offers when it rings, in seconds. */
@@ -57,7 +63,7 @@ export type CookTimer = {
   early: number | null;
 };
 
-export type TimerSpec = Pick<CookTimer, "id" | "mealKey" | "mealName" | "step" | "label" | "short" | "extra"> & {
+export type TimerSpec = Pick<CookTimer, "id" | "mealKey" | "mealName" | "step" | "label" | "short" | "extra" | "headline" | "steps"> & {
   seconds: number;
   /** The step's doneness cue, with when to check (see checkBefore). */
   check: { question: string; before: number } | null;
@@ -117,8 +123,11 @@ function scheduleAlert(timer: CookTimer, seconds: number) {
     .catch(() => {});
 }
 
-// The check's quiet notification, if the check is still to come.
+// The check's quiet notification, if the check is still to come. Not where
+// the lock-screen timer shows (liveTimerSync): it carries the question the
+// whole run instead, so only "Time's up" buzzes (Patrick, 2026-12-03).
 function scheduleCheckAlert(timer: CookTimer, secondsLeft: number) {
+  if (liveTimerEnabled()) return;
   const check = timer.check;
   if (!check || check.state !== "pending" || secondsLeft <= check.before + 1) return;
   const run = timer.run;
@@ -279,6 +288,9 @@ export const useCookTimers = create<CookTimersState>((set, get) => {
 // Ones long over are dropped, and everything once it's a day old.
 const STORAGE_KEY = "cook-timers/v1";
 let loaded = false;
+let markLoaded: () => void = () => {};
+/** Saved timers are back (or there were none): for liveTimerSync's tidy-up. */
+export const timersLoaded = new Promise<void>((resolve) => (markLoaded = resolve));
 void AsyncStorage.getItem(STORAGE_KEY)
   .then((raw) => {
     const restored = restoreTimers(raw ? (JSON.parse(raw) as SavedTimers) : null);
@@ -288,6 +300,7 @@ void AsyncStorage.getItem(STORAGE_KEY)
   .catch(() => {})
   .finally(() => {
     loaded = true;
+    markLoaded();
   });
 
 let lastSaved: Record<string, CookTimer> | null = null;

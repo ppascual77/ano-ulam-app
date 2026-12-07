@@ -274,6 +274,30 @@ New native packages: `react-native-view-shot`, `expo-sharing`, `expo-keep-awake`
       Share to Messages/IG; cancel the share sheet: nothing else happens. Airplane mode with an
       uncached photo: the card still shares after ~2.5s.
 
+## Cook timers on the lock screen (2026-12-03, 1.2.0: needs a new dev build)
+
+Plan: docs/live-activity-plan.md. iPhone with Dynamic Island for the island checks; any Android 8+.
+
+- [ ] **iPhone:** start a timer, lock the phone: the lock screen shows our logo, "Adobo · Step 3",
+      the label, a countdown and an orange bar. The Dynamic Island shows a timer icon and the
+      countdown; long press for the expanded view.
+- [ ] **Same second everywhere:** the in-app timer, lock screen and island match, also after
+      pause (grey, frozen), resume and +1 min from the banner.
+- [ ] **Two timers in one meal:** the soonest shows, "+1 more timer"; when it ends, the next takes
+      over.
+- [ ] **Time's up with the app open:** orange "Time's up" on the lock screen for a few minutes,
+      then it goes (or at once when the banner is dismissed).
+- [ ] **App fully closed mid-timer:** the countdown keeps going and flips to "Time's up" by itself;
+      the "Time's up" alert still rings.
+- [ ] **Doneness step:** the question shows under the countdown the whole run, and the quiet
+      "Check the …" buzz doesn't come. With Live Activities off (Settings > AnoUlam), the buzz
+      comes again.
+- [ ] **Tap it** (lock screen, island, from another app, app closed): cook mode on that step.
+- [ ] **Stopped or "Yes, it's done":** the lock-screen timer goes at once.
+- [ ] **Android:** a silent "Running timers" notification counts down (chronometer), the
+      question as its text; it goes at the end time, when "Time's up" rings. Tap: cook mode on
+      that step. Notifications off: nothing shows, nothing breaks.
+
 ## Cook mode narration (2026-11-18, JS only, migration 20261118000000 live)
 
 Every approved meal is narrated (`narrate-meal`, Google TTS, voice en-US-Chirp3-HD-Charon). No new

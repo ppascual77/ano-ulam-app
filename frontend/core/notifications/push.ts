@@ -70,7 +70,13 @@ async function ensureAndroidChannel() {
 // Cook mode's timers ring on their own channel, at high importance so they
 // show over whatever is on screen (people can turn them down separately in
 // Android's settings without losing the other notifications).
-const TIMER_CHANNEL = "timers";
+// No `sound` key: that's the phone's default notification sound. ("default"
+// is read as a sound file named default, which doesn't exist, and Android
+// then makes the channel silent.) A channel's sound can't change once it's
+// on a phone, so the earlier "timers" channel, made with "default", is
+// replaced by this one and removed.
+const TIMER_CHANNEL = "cook-timers";
+const OLD_TIMER_CHANNEL = "timers";
 // The doneness check ("Check the pork") is a buzz without a sound: its own
 // channel, since Android sets sound per channel.
 const CHECK_CHANNEL = "timer-checks";
@@ -81,10 +87,10 @@ async function ensureTimerChannel() {
     await Notifications.setNotificationChannelAsync(TIMER_CHANNEL, {
       name: "Cooking timers",
       importance: Notifications.AndroidImportance.HIGH,
-      sound: "default",
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#E36B17",
     });
+    await Notifications.deleteNotificationChannelAsync(OLD_TIMER_CHANNEL).catch(() => {});
     await Notifications.setNotificationChannelAsync(CHECK_CHANNEL, {
       name: "Cooking timer checks",
       importance: Notifications.AndroidImportance.HIGH,
