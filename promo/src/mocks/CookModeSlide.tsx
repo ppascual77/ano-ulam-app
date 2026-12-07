@@ -18,6 +18,7 @@ export const MOCK_SIZE = { w: 393 * 3, h: 852 * 3 };
 
 const C = { primary: "#286046", accent: "#E36B17", ink: "#444444", inkSubtle: "#666666", inkEmphasis: "#2B3437", white: "#FFFFFF" };
 const PT = 3;
+const ART_SCALE = 0.6; // the art, 40% smaller than the other slides' 352x332
 
 // The loop, in frames.
 const UNWIND_AT = 110; // the tangle unwinds, the time shows
@@ -68,7 +69,7 @@ function CookArt({ f }: { f: number }) {
   const lift = f < SHAKE_AT ? 0 : f < LAND_AT ? 8 * interpolate(f, [SHAKE_AT, SHAKE_AT + 6], [0, 1], { ...clamp, easing: Easing.out(Easing.quad) }) : 8 * (1 - sp(LAND_AT, { stiffness: 180, damping: 12 }));
 
   return (
-    <svg width={352 * PT} height={332 * PT} viewBox="0 0 352 332">
+    <svg width={352 * PT * ART_SCALE} height={332 * PT * ART_SCALE} viewBox="0 0 352 332">
       {ringDrawn > 0.001 && (
         <circle cx={cx} cy={cy} r={ring} fill="none" stroke={C.accent} strokeWidth={STROKE} strokeLinecap="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - ringDrawn} transform={`rotate(-90 ${cx} ${cy})`} />
       )}
@@ -119,12 +120,12 @@ export const CookModeSlide = () => {
       {/* the slide (px-10, centred) */}
       <div style={{ position: "absolute", left: 40 * PT, right: 40 * PT, top: 59 * PT, bottom: (34 + 56) * PT, display: "flex", flexDirection: "column", justifyContent: "center" }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 32 * PT }}>
-          <div style={{ width: 352 * PT, height: 332 * PT, flex: "none" }}>
+          <div style={{ width: 352 * PT * ART_SCALE, height: 332 * PT * ART_SCALE, flex: "none" }}>
             <CookArt f={f} />
           </div>
         </div>
         <div style={text(14, 600, C.inkSubtle, { letterSpacing: 2 * PT, textTransform: "uppercase", marginBottom: 8 * PT })}>Cook mode</div>
-        <div style={text(27, 800, C.inkEmphasis, { lineHeight: `${30 * PT}px`, letterSpacing: -1.2 * PT })}>
+        <div style={text(70, 800, C.inkEmphasis, { lineHeight: `${76 * PT}px`, letterSpacing: -1.2 * PT })}>
           <span style={{ color: C.primary }}>Cook</span>
           <br />
           along<span style={{ color: C.accent }}>.</span>
