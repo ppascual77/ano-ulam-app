@@ -97,7 +97,7 @@ const TAB_SWIPE_SETTLE_MS = 260;
 // before it), which is what the feed's prefetch and the Pro prompt count.
 type Page =
   | { kind: "meal"; meal: MealType; mealIndex: number }
-  | { kind: "community"; n: number; mealIndex: number }
+  | { kind: "community"; n: number; posts: FoodPost[]; mealIndex: number }
   | { kind: "end"; mealIndex: number };
 
 // A guest's save is remembered while they sign in, then replayed with
@@ -163,8 +163,7 @@ export default function DiscoverScreen() {
   };
 
   const community = useCommunityActivity(isGuest ? null : (session?.user.id ?? null));
-  const slidePosts = community.posts.slice(0, SLIDE_POSTS);
-  const showSlides = !isGuest && slidePosts.length >= SLIDE_MIN_POSTS;
+  const showSlides = !isGuest && community.posts.length >= SLIDE_MIN_POSTS;
   // Slides only go in after the meal being watched when the posts arrive
   // (pages before it never shift under the user), and once on they stay on
   // until the reel starts over.
@@ -177,16 +176,24 @@ export default function DiscoverScreen() {
 
   const pages: Page[] = useMemo(() => {
     const result: Page[] = [];
+    // Each Community slide shows the next posts along (1-4, then 5-8, ...),
+    // never the same ones again; once there aren't enough left for a slide,
+    // no more slides this time round.
+    let slides = 0;
     feed.meals.forEach((meal, i) => {
       result.push({ kind: "meal", meal, mealIndex: i });
       // Not after the last meal: the next batch may not be dealt yet.
       if (slidesFrom !== null && i >= slidesFrom && (i + 1) % COMMUNITY_EVERY === 0 && i < feed.meals.length - 1) {
-        result.push({ kind: "community", n: (i + 1) / COMMUNITY_EVERY, mealIndex: i });
+        const posts = community.posts.slice(slides * SLIDE_POSTS, (slides + 1) * SLIDE_POSTS);
+        if (posts.length >= SLIDE_MIN_POSTS) {
+          result.push({ kind: "community", n: slides, posts, mealIndex: i });
+          slides += 1;
+        }
       }
     });
     // Guests get one batch, then the sign-up end-card as an extra page.
     return isGuest && result.length > 0 ? [...result, { kind: "end", mealIndex: feed.meals.length }] : result;
-  }, [feed.meals, isGuest, slidesFrom]);
+  }, [feed.meals, isGuest, slidesFrom, community.posts]);
 
   // The reel's current page (meal pages and Community slides alike); the
   // feed tracks the meal index separately.
@@ -529,7 +536,7 @@ export default function DiscoverScreen() {
                     <Image source={resolveMealImage(item.meal)} style={{ flex: 1 }} contentFit="cover" />
                   ) : item.kind === "community" ? (
                     <CommunitySlide
-                      posts={slidePosts}
+                      posts={item.posts}
                       topInset={insets.top + TABS_TOP_OFFSET + TABS_ROW_HEIGHT}
                       // Down where a recipe's View Recipe button would be:
                       // the slide has no button, so its text block sits lower.
