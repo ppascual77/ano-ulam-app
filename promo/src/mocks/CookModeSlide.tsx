@@ -117,8 +117,8 @@ export const CookModeSlide = () => {
       <Img src={blob} style={{ position: "absolute", width: blobW * PT, height: 2000 * PT, left: (393 - 120) * PT, top: -852 * 1.1 * PT, opacity: 0.17, transform: `rotate(${spin}deg)` }} />
       <Img src={blob} style={{ position: "absolute", width: blobW * PT, height: 2000 * PT, left: (120 - blobW) * PT, bottom: -852 * 1.1 * PT, opacity: 0.17, transform: `rotate(${spin}deg)` }} />
 
-      {/* the slide (px-10, centred) */}
-      <div style={{ position: "absolute", left: 40 * PT, right: 40 * PT, top: 59 * PT, bottom: (34 + 56) * PT, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+      {/* the slide (px-10), sitting low: a smaller gap above the indicator */}
+      <div style={{ position: "absolute", left: 40 * PT, right: 40 * PT, top: 59 * PT, bottom: 120 * PT, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
         <div style={{ display: "flex", justifyContent: "center", marginBottom: 32 * PT }}>
           <div style={{ width: 352 * PT * ART_SCALE, height: 332 * PT * ART_SCALE, flex: "none" }}>
             <CookArt f={f} />
