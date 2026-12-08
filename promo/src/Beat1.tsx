@@ -9,8 +9,9 @@ import { useInterFont } from "./fonts";
 import { drop } from "./physics";
 import { BAR, BUTTON, COLORS, PROMO_SCALE, SPRINGS } from "./theme";
 
-// The budget typed into the field (Pork Adobo for 4 fits it: see meal.ts). SAMPLE.
-export const BUDGET = "500";
+// The budget typed into the field, for 2 servings (Pork Adobo at ₱110 a serving: see meal.ts). SAMPLE.
+export const BUDGET = "220";
+export const BUDGET_SERVINGS = 2;
 export const BUDGET_LABEL = "Magkano budget?";
 
 // The field's content: the label, then ₱ and the amount, each digit springing in as it's typed.
@@ -33,6 +34,15 @@ export function BudgetContent({ frame, typeAt, framesPerChar, caretOn, typed = B
             );
           })}
         <span style={{ display: "inline-block", width: 4, height: 64, marginLeft: 6, borderRadius: 2, backgroundColor: COLORS.primary, opacity: caretOn ? 1 : 0 }} />
+        {/* the servings, once the amount is in */}
+        {typed >= BUDGET.length && (() => {
+          const s = spring({ frame: frame - (typeAt + (BUDGET.length + 1) * framesPerChar + 2), fps, config: SPRINGS.bouncy });
+          return frame >= typeAt + (BUDGET.length + 1) * framesPerChar + 2 ? (
+            <span style={{ marginLeft: 22, fontSize: 40, fontWeight: 600, color: COLORS.inkSubtle, letterSpacing: -0.5, opacity: interpolate(s, [0, 0.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }), transform: `translateY(${(1 - s) * 16}px)`, display: "inline-block" }}>
+              for {BUDGET_SERVINGS} servings
+            </span>
+          ) : null;
+        })()}
       </div>
     </div>
   );
@@ -50,7 +60,7 @@ const STRETCH_AT = 74; // ball -> bar, once it has come to rest
 const BUTTON_AT = STRETCH_AT + 3; // the green follows the container a beat later
 export const TYPE_AT = STRETCH_AT + 24;
 export const FRAMES_PER_CHAR = 9; // one digit at a time, like a thumb on the number pad
-export const TAP_AT = TYPE_AT + (BUDGET.length + 1) * FRAMES_PER_CHAR + 22; // send is tapped
+export const TAP_AT = TYPE_AT + (BUDGET.length + 1) * FRAMES_PER_CHAR + 34; // send is tapped
 // The next section (search) picks up this many frames after the tap.
 export const CUT_AFTER_TAP = 12;
 
