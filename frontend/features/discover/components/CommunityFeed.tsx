@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
-import * as Clipboard from "expo-clipboard";
 import { ConfirmSheet } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import type { FoodPost } from "@/api/posts";
 import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
 import { usePostModeration } from "@/frontend/core/posts/hooks/usePostModeration";
 import { FoodPostCard } from "@/frontend/core/posts/components/FoodPostCard";
-import { OFFICIAL_POSTS, OfficialPostCard, WEB_APP_URL } from "@/frontend/core/posts/components/OfficialPostCard";
+import { OFFICIAL_POSTS, OfficialPostCard } from "@/frontend/core/posts/components/OfficialPostCard";
 import { ImageLightbox } from "@/frontend/core/posts/components/ImageLightbox";
 import { PostSkeleton } from "@/frontend/core/posts/components/PostSkeleton";
 import { openProfile } from "@/frontend/core/users/openProfile";
@@ -66,11 +65,6 @@ export function CommunityFeed({
   // Report (others' posts) and admin Remove, in each card's menu.
   const moderation = usePostModeration(feed, currentUserId, (message, tone) => onToast(message, tone));
   const [lightbox, setLightbox] = useState<{ uri: string } | number | null>(null);
-
-  const share = async (path: string) => {
-    await Clipboard.setStringAsync(`${WEB_APP_URL}${path}`);
-    onToast("Copied to clipboard", "success");
-  };
 
   if (isGuest) {
     return (
@@ -149,7 +143,6 @@ export function CommunityFeed({
                 framed
                 currentUserId={currentUserId}
                 onLike={() => feed.toggleLike(post)}
-                onShare={() => share(`/community/post/${post.id}`)}
                 onOpenPhoto={(uri) => setLightbox({ uri })}
                 onEdit={isOwn ? () => onEditPost(post) : undefined}
                 onDelete={isOwn ? () => void askDelete(post) : undefined}
@@ -178,7 +171,6 @@ export function CommunityFeed({
                   key={post.guideRoute}
                   post={post}
                   framed
-                  onShare={() => share(post.guideRoute)}
                   onOpenPhoto={(image) => setLightbox(image)}
                   onPressAuthor={() => openProfile(null, currentUserId)}
                 />

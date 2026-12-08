@@ -35,7 +35,8 @@ export const OFFICIAL_POSTS: OfficialPost[] = [
 
 type OfficialPostCardProps = {
   post: OfficialPost;
-  onShare: () => void;
+  /** Omitted: no share button (see FoodPostCard). */
+  onShare?: () => void;
   onOpenPhoto: (image: number) => void;
   /** Tapping "AnoUlam" (opens the official profile). */
   onPressAuthor?: () => void;
@@ -58,11 +59,15 @@ export function OfficialPostCard({ post, onShare, onOpenPhoto, onPressAuthor, fr
         <ArrowRight color={colors.brandGreen.DEFAULT} size={12} />
       </Pressable>
       <PostPhoto source={post.image} inset={framed} onPress={() => onOpenPhoto(post.image)} />
-      <View className="mt-1 flex-row px-2">
-        <Pressable onPress={onShare} accessibilityLabel="Share" className="h-11 w-11 items-center justify-center">
-          <Share2 color={colors.webInk.body} size={19} />
-        </Pressable>
-      </View>
+      {onShare ? (
+        <View className="mt-1 flex-row px-2">
+          <Pressable onPress={onShare} accessibilityLabel="Share" className="h-11 w-11 items-center justify-center">
+            <Share2 color={colors.webInk.body} size={19} />
+          </Pressable>
+        </View>
+      ) : (
+        <View className="h-3" />
+      )}
     </View>
   );
 }
