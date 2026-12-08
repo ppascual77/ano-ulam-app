@@ -1,11 +1,11 @@
 import { AbsoluteFill, Easing, interpolate, interpolateColors, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { CUT_AFTER_TAP } from "../Beat1";
+import { BudgetContent, CUT_AFTER_TAP, FRAMES_PER_CHAR, TAP_AT, TYPE_AT } from "../Beat1";
 import { useInterFont } from "../fonts";
 import { clamp, ratio } from "../kit";
-import { BAR, BUTTON, COLORS, QUESTION, QUESTION_SIZE, SPRINGS } from "../theme";
+import { BAR, BUTTON, COLORS, SPRINGS } from "../theme";
 
 // Search: picks up the moment send is tapped (same cut as beat 2).
-// 1. The question blurs away; the white bar shrinks a little.
+// 1. The budget blurs away; the white bar shrinks a little.
 // 2. The bar reshapes into a white squircle box with a soft shadow.
 // 3. The green send button slides to the middle and becomes a magnifying glass:
 //    its fill drains into an orange outline and the handle draws on.
@@ -101,22 +101,18 @@ export const Search = () => {
         <div
           style={{
             position: "absolute",
-            left: 56,
+            left: 60,
             top: 0,
             bottom: 0,
             display: "flex",
             alignItems: "center",
-            fontSize: QUESTION_SIZE,
-            fontWeight: 500,
-            color: COLORS.inkEmphasis,
-            letterSpacing: -0.5,
             whiteSpace: "nowrap",
             opacity: 1 - textOut,
             filter: `blur(${textOut * 10}px)`,
             transform: `translateX(${-textOut * 24}px)`,
           }}
         >
-          {QUESTION}
+          <BudgetContent frame={TAP_AT + CUT_AFTER_TAP + frame} typeAt={TYPE_AT} framesPerChar={FRAMES_PER_CHAR} caretOn={false} />
         </div>
       </div>
 

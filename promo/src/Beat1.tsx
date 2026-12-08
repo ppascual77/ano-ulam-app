@@ -7,11 +7,40 @@ import {
 } from "remotion";
 import { useInterFont } from "./fonts";
 import { drop } from "./physics";
-import { BAR, BUTTON, COLORS, PROMO_SCALE, QUESTION, QUESTION_SIZE, SPRINGS } from "./theme";
+import { BAR, BUTTON, COLORS, PROMO_SCALE, SPRINGS } from "./theme";
+
+// The budget typed into the field (Pork Adobo for 4 fits it: see meal.ts). SAMPLE.
+export const BUDGET = "500";
+export const BUDGET_LABEL = "Magkano budget?";
+
+// The field's content: the label, then ₱ and the amount, each digit springing in as it's typed.
+export function BudgetContent({ frame, typeAt, framesPerChar, caretOn, typed = BUDGET.length }: { frame: number; typeAt: number; framesPerChar: number; caretOn: boolean; typed?: number }) {
+  const { fps } = useVideoConfig();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 2 }}>
+      <div style={{ fontSize: 30, fontWeight: 500, color: COLORS.inkSubtle, lineHeight: 1.1 }}>{BUDGET_LABEL}</div>
+      <div style={{ display: "flex", alignItems: "center", fontSize: 72, fontWeight: 700, color: COLORS.inkEmphasis, letterSpacing: -1.5, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>
+        <span style={{ marginRight: 6 }}>₱</span>
+        {BUDGET.slice(0, typed)
+          .split("")
+          .map((d, i) => {
+            const at = typeAt + (i + 1) * framesPerChar;
+            const s = spring({ frame: frame - at, fps, config: SPRINGS.bouncy });
+            return (
+              <span key={i} style={{ display: "inline-block", transform: `translateY(${(1 - s) * 18}px) scale(${0.6 + 0.4 * s})`, transformOrigin: "50% 80%" }}>
+                {d}
+              </span>
+            );
+          })}
+        <span style={{ display: "inline-block", width: 4, height: 64, marginLeft: 6, borderRadius: 2, backgroundColor: COLORS.primary, opacity: caretOn ? 1 : 0 }} />
+      </div>
+    </div>
+  );
+}
 
 // Beat 1: a green ball drops in under gravity and bounces, squashing on each landing,
-// comes to rest, then stretches into a white search bar while the green condenses into the send button,
-// and the question types itself.
+// comes to rest, then stretches into a white bar while the green condenses into the send
+// button: the app's budget field ("Magkano budget?"), where the amount types itself in.
 
 const BALL = 84; // diameter
 
@@ -19,9 +48,9 @@ const FALL_FRAMES = 24; // 400 ms from above the frame to the floor
 const RESTITUTION = 0.5; // each bounce half as fast: ~4 visible bounces, then rest
 const STRETCH_AT = 74; // ball -> bar, once it has come to rest
 const BUTTON_AT = STRETCH_AT + 3; // the green follows the container a beat later
-const TYPE_AT = STRETCH_AT + 24;
-const FRAMES_PER_CHAR = 2.3;
-export const TAP_AT = 184; // send is tapped
+export const TYPE_AT = STRETCH_AT + 24;
+export const FRAMES_PER_CHAR = 9; // one digit at a time, like a thumb on the number pad
+export const TAP_AT = TYPE_AT + (BUDGET.length + 1) * FRAMES_PER_CHAR + 22; // send is tapped
 // The next section (search) picks up this many frames after the tap.
 export const CUT_AFTER_TAP = 12;
 
@@ -75,8 +104,8 @@ export const Beat1 = () => {
 
   // --- Typing ----------------------------------------------------------------
   const typed = Math.max(0, Math.floor((frame - TYPE_AT) / FRAMES_PER_CHAR));
-  const text = QUESTION.slice(0, Math.min(typed, QUESTION.length));
-  const typing = frame >= TYPE_AT && typed < QUESTION.length;
+  const shown = Math.min(typed, BUDGET.length);
+  const typing = frame >= TYPE_AT && typed <= BUDGET.length;
   const caretOn = frame >= TYPE_AT - 6 && (typing || Math.floor(frame / 18) % 2 === 0);
   const contentIn = interpolate(frame, [TYPE_AT - 8, TYPE_AT + 4], [0, 1], clamp);
 
@@ -123,36 +152,21 @@ export const Beat1 = () => {
           overflow: "hidden",
         }}
       >
-        {/* question */}
+        {/* the budget field */}
         <div
           style={{
             position: "absolute",
-            left: 56,
+            left: 60,
             top: 0,
             bottom: 0,
             display: "flex",
             alignItems: "center",
-            fontSize: QUESTION_SIZE,
-            fontWeight: 500,
-            color: COLORS.inkEmphasis,
-            letterSpacing: -0.5,
             opacity: contentIn,
             filter: `blur(${(1 - contentIn) * 6}px)`,
             whiteSpace: "nowrap",
           }}
         >
-          {text}
-          <span
-            style={{
-              display: "inline-block",
-              width: 4,
-              height: 66,
-              marginLeft: 4,
-              borderRadius: 2,
-              backgroundColor: COLORS.primary,
-              opacity: caretOn ? 1 : 0,
-            }}
-          />
+          <BudgetContent frame={frame} typeAt={TYPE_AT} framesPerChar={FRAMES_PER_CHAR} caretOn={caretOn} typed={shown} />
         </div>
 
         {/* send button */}

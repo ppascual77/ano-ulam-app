@@ -69,6 +69,23 @@ const video = { fps: FPS, width: WIDTH, height: HEIGHT };
 export const Root = () => (
   <>
     <Composition id="Reel" component={Reel} durationInFrames={TOTAL} {...video} />
+    {/* the opening through search, up to the cut to Pork Adobo */}
+    <Composition
+      id="OpeningToMeal"
+      component={() => (
+        <Series>
+          {SECTIONS.slice(0, 2).map(({ id, component: C, frames }) => (
+            <Series.Sequence key={id} durationInFrames={frames}>
+              <Scaled>
+                <C />
+              </Scaled>
+            </Series.Sequence>
+          ))}
+        </Series>
+      )}
+      durationInFrames={SECTIONS[0].frames + SECTIONS[1].frames}
+      {...video}
+    />
     {/* mock: a proposed onboarding slide for cook mode (two loops) */}
     <Composition id="MockCookModeSlide" component={CookModeSlide} durationInFrames={MOCK_LOOP * 2} fps={FPS} width={MOCK_SIZE.w} height={MOCK_SIZE.h} />
     {/* each section on its own, drawn at the same scale as in the reel */}
