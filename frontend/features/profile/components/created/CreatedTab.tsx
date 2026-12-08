@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { useQuery } from "@tanstack/react-query";
-import * as Clipboard from "expo-clipboard";
 import { ChefHat, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react-native";
 import { ConfirmSheet, Dropdown } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
@@ -14,7 +13,6 @@ import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { FoodPostCard } from "@/frontend/core/posts/components/FoodPostCard";
 import { ImageLightbox } from "@/frontend/core/posts/components/ImageLightbox";
 import { PostSkeleton } from "@/frontend/core/posts/components/PostSkeleton";
-import { WEB_APP_URL } from "@/frontend/core/posts/components/OfficialPostCard";
 import type { FoodPost } from "@/api/posts";
 import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
 import { useDeleteRecipe, useMyRecipes } from "../../hooks/useProfile";
@@ -128,11 +126,6 @@ export function CreatedTab({ posterId, canCreate, onCreate, onEditPost, loadMore
     setConfirmDelete(null);
   };
 
-  const share = async (post: FoodPost) => {
-    await Clipboard.setStringAsync(`${WEB_APP_URL}/community/post/${post.id}`);
-    onToast("Copied to clipboard", "success");
-  };
-
   const isEmpty = !recipesQuery.isLoading && !posts.loading && recipes.length === 0 && posts.posts.length === 0;
 
 
@@ -200,7 +193,6 @@ export function CreatedTab({ posterId, canCreate, onCreate, onEditPost, loadMore
                   framed
                   currentUserId={posterId}
                   onLike={() => void posts.toggleLike(post)}
-                  onShare={() => void share(post)}
                   onOpenPhoto={(uri) => setLightbox({ uri })}
                   onEdit={() => onEditPost(post)}
                   onDelete={() =>

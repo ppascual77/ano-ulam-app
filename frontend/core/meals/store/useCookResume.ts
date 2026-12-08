@@ -58,3 +58,23 @@ export function resumeCookStep(mealKey: string, step: number) {
     if (useCookResume.getState().pending?.at === at) useCookResume.setState({ pending: null });
   }, GIVE_UP_MS);
 }
+
+/** The meal id in a meal link (anoulam://meal/<id>, or Expo Go's
+ *  exp://…/--/meal/<id>), or null. */
+export function mealIdFromLink(url: string): string | null {
+  const match = /(?:^|\/)meal\/([^/?#]*)/i.exec(url);
+  const id = match ? decodeURIComponent(match[1]).trim().toLowerCase() : "";
+  return UUID.test(id) ? id : null;
+}
+
+/** A meal link (anoulam://meal/<id>, from a shared meal's web page; see
+ *  app/+native-intent and GlobalCookResume): open its details from
+ *  wherever the app is, with the same app-wide host. The same meal asked
+ *  for again within a few seconds (both ways of catching a cold start's
+ *  link) only opens once. */
+export function openMealFromLink(mealId: string) {
+  if (!UUID.test(mealId)) return;
+  const current = useCookResume.getState().global;
+  if (current?.mealId === mealId && Date.now() - current.at < 5000) return;
+  useCookResume.setState({ global: { mealId, at: Date.now() } });
+}

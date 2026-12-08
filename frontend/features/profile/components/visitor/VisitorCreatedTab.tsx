@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
-import * as Clipboard from "expo-clipboard";
 import { ChefHat } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 import { MealCard } from "@/frontend/core/meals/components/card/MealCard";
@@ -9,7 +8,6 @@ import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDet
 import { FoodPostCard } from "@/frontend/core/posts/components/FoodPostCard";
 import { ImageLightbox } from "@/frontend/core/posts/components/ImageLightbox";
 import { PostSkeleton } from "@/frontend/core/posts/components/PostSkeleton";
-import { WEB_APP_URL } from "@/frontend/core/posts/components/OfficialPostCard";
 import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
 import { usePostModeration } from "@/frontend/core/posts/hooks/usePostModeration";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
@@ -44,11 +42,6 @@ export function VisitorCreatedTab({ userId, loadMoreSignal, onToast }: VisitorCr
     if (loadMoreSignal > 0) void posts.loadMore();
     // Only on a new signal.
   }, [loadMoreSignal]);
-
-  const share = async (postId: string) => {
-    await Clipboard.setStringAsync(`${WEB_APP_URL}/community/post/${postId}`);
-    onToast("Copied to clipboard", "success");
-  };
 
   const isEmpty = !recipesQuery.isLoading && !posts.loading && recipes.length === 0 && posts.posts.length === 0;
 
@@ -102,7 +95,6 @@ export function VisitorCreatedTab({ userId, loadMoreSignal, onToast }: VisitorCr
                   currentUserId={viewerId}
                   {...moderation.actionsFor(post)}
                   onLike={() => void posts.toggleLike(post)}
-                  onShare={() => void share(post.id)}
                   onOpenPhoto={(uri) => setLightbox({ uri })}
                 />
               ))}

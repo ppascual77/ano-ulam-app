@@ -13,7 +13,9 @@ type FoodPostCardProps = {
   post: FoodPost;
   currentUserId: string | null;
   onLike: () => void;
-  onShare: () => void;
+  /** Omitted: no share button (Community sharing is off until shared posts
+   *  have their own page; see the meal links for the pattern). */
+  onShare?: () => void;
   onOpenPhoto: (uri: string) => void;
   /** Own posts only: the "..." menu shows when these are passed. */
   onEdit?: () => void;
@@ -159,9 +161,11 @@ export function FoodPostCard({
             </Text>
           )}
         </Pressable>
-        <Pressable onPress={onShare} accessibilityLabel="Share" className="h-11 w-11 items-center justify-center">
-          <Share2 color={colors.webInk.body} size={19} />
-        </Pressable>
+        {onShare && (
+          <Pressable onPress={onShare} accessibilityLabel="Share" className="h-11 w-11 items-center justify-center">
+            <Share2 color={colors.webInk.body} size={19} />
+          </Pressable>
+        )}
       </View>
     </View>
   );

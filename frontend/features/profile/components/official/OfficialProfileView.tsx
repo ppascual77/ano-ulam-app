@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { router } from "expo-router";
-import * as Clipboard from "expo-clipboard";
 import { BadgeCheck, BookOpen, Mail, PhilippinePeso, Utensils, Zap, type LucideIcon } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 import { showGlobalToast } from "@/frontend/components/ui";
@@ -12,7 +11,7 @@ import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDet
 import { useRealMeals } from "@/frontend/core/meals/hooks/useRealMeals";
 import { useStableShuffle } from "@/frontend/core/meals/hooks/useStableShuffle";
 import { ImageLightbox } from "@/frontend/core/posts/components/ImageLightbox";
-import { OFFICIAL_POSTS, OfficialPostCard, WEB_APP_URL } from "@/frontend/core/posts/components/OfficialPostCard";
+import { OFFICIAL_POSTS, OfficialPostCard } from "@/frontend/core/posts/components/OfficialPostCard";
 import { ProfileHeader } from "../ProfileHeader";
 import { ProfileScaffold } from "../ProfileScaffold";
 import { OFFICIAL_TABS, type ProfileTab } from "../ProfileTabBar";
@@ -122,12 +121,8 @@ function OfficialRecipesTab({ onToast }: { onToast: Toast }) {
 }
 
 // The official account's posts (none yet) then the two guide posts.
-function OfficialPostsTab({ onToast }: { onToast: Toast }) {
+function OfficialPostsTab() {
   const [lightbox, setLightbox] = useState<number | null>(null);
-  const share = async (path: string) => {
-    await Clipboard.setStringAsync(`${WEB_APP_URL}${path}`);
-    onToast("Copied to clipboard", "success");
-  };
 
   return (
     <View className="gap-6 pb-6">
@@ -135,7 +130,6 @@ function OfficialPostsTab({ onToast }: { onToast: Toast }) {
         <OfficialPostCard
           key={post.guideRoute}
           post={post}
-          onShare={() => void share(post.guideRoute)}
           onOpenPhoto={(image) => setLightbox(image)}
         />
       ))}
@@ -184,7 +178,7 @@ export function OfficialProfileView({ onToast }: { onToast: Toast }) {
         <Image source={require("@/assets/icon.png")} className="rounded-full" style={{ width: size, height: size }} />
       )}
     >
-      {tab === "recipes" ? <OfficialRecipesTab onToast={onToast} /> : <OfficialPostsTab onToast={onToast} />}
+      {tab === "recipes" ? <OfficialRecipesTab onToast={onToast} /> : <OfficialPostsTab />}
     </ProfileScaffold>
   );
 }
