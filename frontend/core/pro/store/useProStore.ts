@@ -1,4 +1,4 @@
-import { Linking, Platform } from "react-native";
+import { Linking, NativeModules, Platform } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import Purchases, {
   INTRO_ELIGIBILITY_STATUS,
@@ -50,7 +50,11 @@ const ENTITLEMENT = "anoulam_pro";
 // the App Store key, logs "Error configuring Purchases" as a red error. Expo
 // Go just runs without purchases, like a phone with no key.
 const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-const API_KEY = IN_EXPO_GO
+// Nor in any build without RevenueCat's native code (Expo Go by another
+// name, or an old build from before purchases): RevenueCat then treats it as
+// Expo Go and throws the same red error. RNPurchases is the module it looks for.
+const HAS_NATIVE_STORE = !!NativeModules.RNPurchases;
+const API_KEY = IN_EXPO_GO || !HAS_NATIVE_STORE
   ? undefined
   : Platform.OS === "ios"
     ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY
