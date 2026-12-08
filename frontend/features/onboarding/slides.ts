@@ -158,9 +158,9 @@ export const onboardingSlides: OnboardingSlideData[] = [
     ],
     description:
       "Each step is **read aloud** as you go, and **step timers** keep counting on your **lock screen**, even when you leave the app.",
-    image: require("@/assets/onboarding/slide-8.gif"),
+    image: require("@/assets/onboarding/slide-8-2.gif"),
     playOnView: true,
-    imageScale: 1.25,
+    imageScale: 1,
   },
   {
     id: "5",
