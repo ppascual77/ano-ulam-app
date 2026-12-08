@@ -1,12 +1,16 @@
 import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { BlurView } from "expo-blur";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
+  Easing,
   FadeIn,
   SlideInLeft,
   SlideInRight,
+  useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useDerivedValue,
@@ -97,6 +101,24 @@ export const CARD_OVERLAP = 24;
 // The card's rounded top: its own strip, outside the scroll, so it can hold
 // still (round corners over the photo) while the details scroll under it.
 const CARD_CAP = 20;
+// Start cooking floats this far above the details' bottom edge (just over
+// the Save footer), at the content's right edge.
+const COOK_FLOAT_BOTTOM = 8;
+const COOK_FLOAT_RIGHT = 24;
+// Its shadow while floating, gone once it's docked (fading over the last
+// this-many points before it locks in). Only for the solid fallback:
+// liquid glass brings its own depth.
+const COOK_SHADOW_FADE = 24;
+// Start cooking floats as clear liquid glass (iOS 26+) with green words, and
+// when it lands in its spot it gives a subtle pulse while fading into the
+// plain green button. Without liquid glass it floats as frosted white
+// (blurred on iOS) with a shadow, and lands the same way.
+const LIQUID_GLASS = isLiquidGlassAvailable();
+const PILL = { borderRadius: 999 };
+const COOK_LAND_FADE_MS = 220;
+const COOK_PULSE = 1.04;
+const COOK_PULSE_UP_MS = 110;
+const COOK_PULSE_DOWN_MS = 200;
 // The photo scrolls up with the card until this much of it is off screen,
 // then both stop and the card's contents scroll instead.
 const PHOTO_SCROLL_AWAY = 0.75;
@@ -475,6 +497,53 @@ export function MealDetailContent({
   const pinnedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -Math.min(scrollY.value, photoStop) }],
   }));
+  // Start cooking: floats at the bottom right of the details until its own
+  // spot in the Steps header scrolls up to it, then locks into that spot
+  // and rides along with the page (scrolling back down lifts it off again).
+  // One button drawn over the scroll area, placed on the UI thread from the
+  // scroll; the Steps header keeps an invisible copy to hold its place.
+  const floatingCook = !preview && !!meal.procedure && meal.procedure.length > 0;
+  const stepsTop = useSharedValue(-1);
+  const cookSpotTop = useSharedValue(0);
+  const cookHeight = useSharedValue(0);
+  const scrollAreaHeight = useSharedValue(0);
+  // How far above its spot it floats (0 once landed), both in the scroll
+  // area's own coordinates.
+  const cookAbove = useDerivedValue(() => {
+    const spot = photoStop + stepsTop.value + cookSpotTop.value - scrollY.value;
+    const floating = scrollAreaHeight.value - COOK_FLOAT_BOTTOM - cookHeight.value;
+    return { y: Math.min(floating, spot), gap: Math.max(0, spot - floating) };
+  });
+  // 0: glass, floating. 1: the plain green button, landed.
+  const cookSolid = useSharedValue(0);
+  const cookPulse = useSharedValue(1);
+  const reduceMotion = useReduceMotion();
+  useAnimatedReaction(
+    () => cookAbove.value.gap <= 0.5 && stepsTop.value >= 0 && scrollAreaHeight.value > 0,
+    (landed, was) => {
+      if (landed === was) return;
+      cookSolid.value = withTiming(landed ? 1 : 0, { duration: COOK_LAND_FADE_MS, easing: Easing.inOut(Easing.cubic) });
+      if (landed && was != null && !reduceMotion) {
+        cookPulse.value = withSequence(
+          withTiming(COOK_PULSE, { duration: COOK_PULSE_UP_MS, easing: Easing.out(Easing.quad) }),
+          withTiming(1, { duration: COOK_PULSE_DOWN_MS, easing: Easing.inOut(Easing.quad) }),
+        );
+      }
+    },
+    [reduceMotion],
+  );
+  const cookFloatStyle = useAnimatedStyle(() => {
+    const lift = Math.min(1, Math.max(0, cookAbove.value.gap / COOK_SHADOW_FADE));
+    return {
+      opacity: stepsTop.value < 0 || scrollAreaHeight.value === 0 ? 0 : 1,
+      transform: [{ translateY: cookAbove.value.y }, { scale: cookPulse.value }],
+      shadowOpacity: LIQUID_GLASS ? 0 : 0.18 * lift,
+      elevation: LIQUID_GLASS ? 0 : 6 * lift,
+    };
+  });
+  // The green face (fill, white words) over the glass one (green words).
+  const cookSolidStyle = useAnimatedStyle(() => ({ opacity: cookSolid.value }));
+  const cookGlassWordsStyle = useAnimatedStyle(() => ({ opacity: 1 - cookSolid.value }));
   const [servings, setServings] = useState(initialServings ?? meal.serving_size ?? 1);
   // Cook mode over the page, and the share card being captured.
   // Cook mode keeps its own open state (CookModeHost), so Start cooking
@@ -734,6 +803,47 @@ export function MealDetailContent({
         )}
       </View>
     </>
+  );
+
+  const startCookingButton = (
+    <Pressable
+      onPress={() => cookMode.current?.open()}
+      accessibilityRole="button"
+      className="flex-row items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 active:opacity-80"
+    >
+      <ChefHat color={colors.white} size={14} />
+      <Text className="font-inter-semibold text-small text-white">Start cooking</Text>
+    </Pressable>
+  );
+  // The floating one: the same size as the plain button (so it lands in its
+  // spot exactly), two faces cross-fading over the glass, which stays fully
+  // opaque underneath (liquid glass renders badly at partial opacity).
+  const floatingStartCooking = (
+    <Pressable
+      onPress={() => cookMode.current?.open()}
+      accessibilityRole="button"
+      accessibilityLabel="Start cooking"
+      className="flex-row items-center gap-1.5 rounded-full px-3.5 py-2 active:opacity-80"
+    >
+      {LIQUID_GLASS ? (
+        // Clear: the page shows through. Interactive: it flexes under the finger.
+        <GlassView glassEffectStyle="clear" isInteractive style={[StyleSheet.absoluteFill, PILL]} />
+      ) : Platform.OS === "ios" ? (
+        <BlurView intensity={30} tint="light" pointerEvents="none" style={[StyleSheet.absoluteFill, PILL, { overflow: "hidden" }]} />
+      ) : (
+        <View pointerEvents="none" className="absolute inset-0 rounded-full border border-primary/20 bg-white" />
+      )}
+      <Animated.View pointerEvents="none" className="absolute inset-0 rounded-full bg-primary" style={cookSolidStyle} />
+      {/* Green words on the glass; white ones on the green face. */}
+      <Animated.View pointerEvents="none" className="absolute inset-0 flex-row items-center justify-center gap-1.5" style={cookGlassWordsStyle}>
+        <ChefHat color={colors.primary} size={14} />
+        <Text className="font-inter-semibold text-small text-primary">Start cooking</Text>
+      </Animated.View>
+      <Animated.View className="flex-row items-center gap-1.5" style={cookSolidStyle}>
+        <ChefHat color={colors.white} size={14} />
+        <Text className="font-inter-semibold text-small text-white">Start cooking</Text>
+      </Animated.View>
+    </Pressable>
   );
 
   // Meal name through the steps: the rounded details card's contents.
@@ -1026,18 +1136,31 @@ export function MealDetailContent({
       )}
 
       {meal.procedure && meal.procedure.length > 0 && (
-        <View className="mt-5">
+        <View
+          className="mt-5"
+          onLayout={floatingCook ? (e) => (stepsTop.value = e.nativeEvent.layout.y) : undefined}
+        >
           <View className="flex-row items-center justify-between">
             <SectionTitle>Steps</SectionTitle>
             {!preview && (
-              <Pressable
-                onPress={() => cookMode.current?.open()}
-                accessibilityRole="button"
-                className="flex-row items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 active:opacity-80"
+              // With the floating button (see cookFloatStyle) this is only its
+              // place: invisible, untouchable, measured.
+              <View
+                pointerEvents={floatingCook ? "none" : "auto"}
+                style={floatingCook ? { opacity: 0 } : undefined}
+                importantForAccessibility={floatingCook ? "no-hide-descendants" : "auto"}
+                accessibilityElementsHidden={floatingCook}
+                onLayout={
+                  floatingCook
+                    ? (e) => {
+                        cookSpotTop.value = e.nativeEvent.layout.y;
+                        cookHeight.value = e.nativeEvent.layout.height;
+                      }
+                    : undefined
+                }
               >
-                <ChefHat color={colors.white} size={14} />
-                <Text className="font-inter-semibold text-small text-white">Start cooking</Text>
-              </Pressable>
+                {startCookingButton}
+              </View>
             )}
           </View>
           {/* A numbered green circle per step, joined to the next one by a
@@ -1157,6 +1280,29 @@ export function MealDetailContent({
               {servings > 1 ? `${servings} Servings` : "Single Serve"}
             </Text>
           </Animated.View>
+          {/* Start cooking, floating over the details (see cookFloatStyle):
+              clipped to the scroll area, so once locked in place it scrolls
+              out under the card's cap like the rest of the page. */}
+          {floatingCook && (
+            <View
+              pointerEvents="box-none"
+              className="overflow-hidden"
+              style={{ position: "absolute", top: cardPinTop + CARD_CAP, left: 0, right: 0, bottom: 0 }}
+              onLayout={(e) => (scrollAreaHeight.value = e.nativeEvent.layout.height)}
+            >
+              {/* Rounded like the button and filled on Android, so its shadow
+                  (elevation) follows the shape. */}
+              <Animated.View
+                className={`absolute top-0 rounded-full ${LIQUID_GLASS || Platform.OS === "ios" ? "" : "bg-white"}`}
+                style={[
+                  { right: COOK_FLOAT_RIGHT, shadowColor: colors.black, shadowOffset: { width: 0, height: 4 }, shadowRadius: 8 },
+                  cookFloatStyle,
+                ]}
+              >
+                {floatingStartCooking}
+              </Animated.View>
+            </View>
+          )}
           {/* After the scroll so it stays on top and tappable. */}
           {topBar}
         </View>
