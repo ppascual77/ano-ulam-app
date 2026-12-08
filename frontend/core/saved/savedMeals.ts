@@ -1,3 +1,4 @@
+import { metricStep, toMetric } from "@/frontend/core/meals/utils/metricUnits";
 import { getMeal } from "@/api/meals";
 import { listPublicSavedMealRows } from "@/api/profiles";
 import {
@@ -47,8 +48,18 @@ function statusOf(row: SavedMealRow, snapshot: MealType, live: Map<string, MealS
   return "active";
 }
 
+// A snapshot taken before recipes read in metric still says "2 lbs": shown
+// in metric too (converting metric text changes nothing).
+function inMetric(meal: MealType): MealType {
+  return {
+    ...meal,
+    ingredients: meal.ingredients?.map((ing) => (ing.qty ? { ...ing, qty: toMetric(ing.qty) } : ing)),
+    procedure: meal.procedure?.map(metricStep),
+  };
+}
+
 function toSaved(row: SavedMealRow, status: CatalogStatus): SavedMeal {
-  const snapshot = row.meal_data as unknown as MealType;
+  const snapshot = inMetric(row.meal_data as unknown as MealType);
   return {
     ...snapshot,
     saved_id: row.id,

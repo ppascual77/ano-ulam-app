@@ -139,6 +139,7 @@ What we can use from the source: the dish name, the ingredient list and amounts,
 
 - Write the **steps fresh** from *our* linked ingredient list, amounts and sections, in plain, friendly English for a Filipino home cook. Don't paraphrase the source line by line; work out the method, then write it your own way. Keep every distinct sub-step of the method (don't drop or merge real steps). Every listed ingredient appears in the steps; no step uses something unlisted.
 - Write the **description fresh** from the dish's facts (what it is, how it tastes, why it's a good budget ulam). Never a reworded headnote.
+- **Units the way Filipinos cook and shop:** kg and g (never lb or oz, including can sizes: "1 can (400 g)"), L and ml (never quarts or pints), °C only ("heat the oven to 190°C", no °F). Cups, tablespoons, teaspoons and inches ("2-inch pieces") are fine. The app converts any imperial wording on display (frontend/core/meals/utils/metricUnits.ts), but write it in metric so the stored text is clean too.
 - `set-copy` it, run `copy-check` (must pass: no 8+ word run shared with `source`; aim for no overlap at all), then show Patrick the source steps and yours side by side and ask per step: **Approve / Edit / Rewrite**. When all are approved, `approve-copy`.
 
 ### 7. Fresh-eyes review

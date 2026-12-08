@@ -1,3 +1,4 @@
+import { metricStep, toMetric } from "./metricUnits";
 import {
   computeItemTotals,
   convertQuantityToBasis,
@@ -53,7 +54,8 @@ export function mealRowToMealType(meal: MealRow, mealIngredients?: MealWithIngre
     difficulty: (meal.difficulty as MealType["difficulty"]) ?? undefined,
     protein_type: meal.protein_type ?? undefined,
     ingredients: mealIngredients ? mealIngredients.map(mealIngredientToIngredientType).sort((a, b) => a.sortOrder - b.sortOrder).map(({ sortOrder: _sortOrder, ...rest }) => rest) : undefined,
-    procedure: meal.procedure ?? [],
+    // Steps read in °C, grams and litres (see metricUnits).
+    procedure: (meal.procedure ?? []).map(metricStep),
     procedure_audio: meal.procedure_audio ?? null,
     restaurant: meal.restaurant,
     source: meal.source,
@@ -141,7 +143,8 @@ function describeQuantity(
   mi: MealWithIngredients["meal_ingredients"][number],
 ): Pick<IngredientType, "qty" | "count"> {
   const text = mi.display_text;
-  if (mi.quantity_amount == null || (text.trim() !== "" && !BARE_NUMBER.test(text))) return { qty: text };
+  // Pounds and ounces read as metric (see metricUnits).
+  if (mi.quantity_amount == null || (text.trim() !== "" && !BARE_NUMBER.test(text))) return { qty: toMetric(text) };
   const unit = mi.quantity_unit;
   if (unit && unit !== "piece") return { qty: `${mi.quantity_amount} ${unit}` };
   const count = { amount: mi.quantity_amount, label: mi.ingredient.piece_label ?? "piece" };
