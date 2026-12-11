@@ -319,6 +319,21 @@ t "AR: admin's push off" svc ok "update users set push_enabled=false where id='$
 t "AR:  -> still one push" svc =1 "select count(*) from net.calls"
 t "AR: sending fails" svc ok "update users set push_enabled=true where id='$ADM'; alter table net.calls rename to calls_off; insert into meals(name,status,poster_id) values ('AR broken push','pending','$D'); alter table net.calls_off rename to calls"
 t "AR:  -> the recipe is still submitted" svc =1 "select count(*) from meals where name='AR broken push'"
+echo "### Recipe live push and the Pro reward"
+G=e1e1e1e1-0000-0000-0000-0000000000a7
+t "RL: G has a phone and a recipe waiting" svc ok "insert into auth.users(id,email) values ('$G','g@test'); truncate net.calls; delete from push_tokens; insert into push_tokens(token,user_id,platform) values ('ExponentPushToken[rl]','$G','ios'); insert into meals(id,name,status,poster_id) values ('33333333-0000-0000-0000-0000000000a1','RL One','pending','$G'), ('33333333-0000-0000-0000-0000000000a2','RL Two','pending','$G')"
+t "RL: first recipe approved" ADM ok "update meals set status='approved' where id='33333333-0000-0000-0000-0000000000a1'"
+t "RL:  -> says 7 days of Pro" svc ="RL One is now on AnoUlam. You've earned 7 days of Pro!" "select body->0->>'body' from net.calls order by id desc limit 1"
+t "RL: back to pending" ADM ok "update meals set status='pending' where id='33333333-0000-0000-0000-0000000000a1'"
+t "RL: approved again" ADM ok "update meals set status='approved' where id='33333333-0000-0000-0000-0000000000a1'"
+t "RL:  -> the reward isn't announced twice" svc ="RL One is now on AnoUlam for everyone to cook." "select body->0->>'body' from net.calls order by id desc limit 1"
+t "RL:  -> still kept" svc =t "select pro_reward_until > now() from users where id='$G'"
+t "RL: rejected (reward taken back)" ADM ok "update meals set status='rejected' where id='33333333-0000-0000-0000-0000000000a1'"
+t "RL: approved again" ADM ok "update meals set status='approved' where id='33333333-0000-0000-0000-0000000000a1'"
+t "RL:  -> no Pro in the message" svc ="RL One is now on AnoUlam for everyone to cook." "select body->0->>'body' from net.calls order by id desc limit 1"
+t "RL:  -> and none given" svc =f "select coalesce(pro_reward_until > now(), false) from users where id='$G'"
+t "RL: second recipe approved" ADM ok "update meals set status='approved' where id='33333333-0000-0000-0000-0000000000a2'"
+t "RL:  -> no Pro in the message" svc ="RL Two is now on AnoUlam for everyone to cook." "select body->0->>'body' from net.calls order by id desc limit 1"
 echo
 echo "TOTAL PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]
