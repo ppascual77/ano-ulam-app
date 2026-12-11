@@ -833,18 +833,21 @@ export type Database = {
       }
       push_tokens: {
         Row: {
+          community: boolean
           platform: string
           token: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          community?: boolean
           platform: string
           token: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          community?: boolean
           platform?: string
           token?: string
           updated_at?: string
@@ -952,6 +955,7 @@ export type Database = {
           pro_reward_until: string | null
           pro_until: string | null
           push_enabled: boolean
+          push_community: boolean
           push_new_meals: boolean
           push_price_alerts: boolean
           push_weekly_digest: boolean
@@ -973,6 +977,7 @@ export type Database = {
           pro_reward_until?: string | null
           pro_until?: string | null
           push_enabled?: boolean
+          push_community?: boolean
           push_new_meals?: boolean
           push_price_alerts?: boolean
           push_weekly_digest?: boolean
@@ -994,6 +999,7 @@ export type Database = {
           pro_reward_until?: string | null
           pro_until?: string | null
           push_enabled?: boolean
+          push_community?: boolean
           push_new_meals?: boolean
           push_price_alerts?: boolean
           push_weekly_digest?: boolean
@@ -1182,7 +1188,7 @@ export type Database = {
         Returns: undefined
       }
       register_push_token: {
-        Args: { p_platform: string; p_token: string }
+        Args: { p_community?: boolean; p_platform: string; p_token: string }
         Returns: undefined
       }
       remove_post: { Args: { p_post: string }; Returns: undefined }
@@ -1198,6 +1204,7 @@ export type Database = {
         Args: { p_anchor: string; p_next: string }
         Returns: boolean
       }
+      send_daily_community: { Args: never; Returns: string }
       send_daily_price_alert: { Args: never; Returns: string }
       send_expo_push: { Args: { p_messages: Json }; Returns: undefined }
       send_weekly_best_buys: { Args: never; Returns: string }

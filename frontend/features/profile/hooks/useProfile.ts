@@ -182,6 +182,8 @@ export type AccountSettings = {
   push_weekly_digest: boolean;
   /** Sunday's new meals of the week (users.push_new_meals). */
   push_new_meals: boolean;
+  /** The day's new food posts and user recipes (users.push_community). */
+  push_community: boolean;
 };
 
 // Privacy, newsletter and notifications, on the user's row
@@ -197,6 +199,7 @@ export function useAccountSettings(): { data: AccountSettings | undefined } {
           push_price_alerts: row.push_price_alerts,
           push_weekly_digest: row.push_weekly_digest,
           push_new_meals: row.push_new_meals,
+          push_community: row.push_community,
         }
       : undefined,
   };
@@ -221,5 +224,6 @@ export function useAccountSettingsActions() {
     setPriceAlerts: (on: boolean) => save({ push_price_alerts: on }),
     setWeeklyDigest: (on: boolean) => save({ push_weekly_digest: on }),
     setNewMeals: (on: boolean) => save({ push_new_meals: on }),
+    setCommunity: (on: boolean) => save({ push_community: on }),
   };
 }

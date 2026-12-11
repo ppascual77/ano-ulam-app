@@ -99,6 +99,7 @@ The full list stays in `docs/to-test.md`; this is the short, current one.
 | Restore purchases | [ ] | n/a |
 | Allow notifications, then get one (approve your own test recipe as admin) | [ ] | n/a (needs Firebase) |
 | Settings → Notifications → "New meals" toggle shows; Sunday 9:00 PH push lists up to 5 new meals, tap opens Home | [ ] | n/a (needs Firebase) |
+| Settings → Notifications → "Community" toggle shows; 7:00 PM PH push on a day others posted or had a recipe approved; tap opens Discover → Community, or the recipe when it's only one recipe (also from a closed app) | [ ] | [ ] |
 | Admin: Review Recipes approve/reject, Manage Meals edit, DA Daily Prices import | [ ] | [ ] |
 
 ## 9. Random meal inspection (every test round)

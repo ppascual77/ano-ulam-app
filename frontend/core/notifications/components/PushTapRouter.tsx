@@ -2,10 +2,11 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 import { listenForPushTaps } from "../push";
 import { track } from "@/frontend/core/analytics/analytics";
-import { resumeCookStep } from "@/frontend/core/meals/store/useCookResume";
+import { openMealFromLink, resumeCookStep } from "@/frontend/core/meals/store/useCookResume";
 
 // Where a tapped push lands. A cook timer's alert goes to its step. Price pushes (the Pro daily drop alert, the
-// Saturday best buys) open Price Watch; Sunday's new meals open Home; "Your
+// Saturday best buys) open Price Watch; Sunday's new meals open Home; the
+// day's community news opens Discover or the recipe; "Your
 // recipe is live" just opens the
 // app, where the reward celebration plays. Rendered once in the root layout,
 // inside the navigator's tree, so it can navigate.
@@ -24,6 +25,14 @@ export function PushTapRouter() {
         } else if (data.type === "new_meals") {
           // Sunday's new meals: Home, where they show in the lists.
           setTimeout(() => router.navigate("/home"), 300);
+        } else if (data.type === "community") {
+          // The day's new posts and recipes: one recipe opens itself, else
+          // Discover, on Community or Recipes.
+          if (typeof data.mealId === "string") openMealFromLink(data.mealId);
+          else {
+            const tab = data.tab === "recipes" ? "recipes" : "community";
+            setTimeout(() => router.navigate({ pathname: "/discover", params: { tab, at: String(Date.now()) } }), 300);
+          }
         } else if (data.type === "post_moderation") {
           // A post of theirs hidden, removed or restored: Profile → Created,
           // where it shows with its label.

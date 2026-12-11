@@ -60,7 +60,7 @@ matters), and, if built, whether a blurred preview of the locked meals lifts tap
 | `trial_started` / `purchase_completed` | Apple's purchase goes through | `plan`, `source` (the `pro_page_opened` source it came from) |
 | `app_opened` | The app starts or comes to the front | (the common ones below) |
 | `push_permission` | Notification permission changes (quiet at sign-in, banners via "Notify me" or Settings, refused) | `state` (quiet, granted, denied), `source` (sign_in, recipe_submitted, settings) |
-| `push_opened` | A push is tapped | `type` (recipe_approved, price_drop, weekly_best_buys, new_meals) |
+| `push_opened` | A push is tapped | `type` (recipe_approved, price_drop, weekly_best_buys, new_meals, community) |
 | `pro_mismatch` | An alarm, not a metric: RevenueCat says subscribed, but 10+ minutes after the purchase or renewal the database's `users.pro_until` isn't running (once per account per launch, `useProStore`) | `plan`, `status`, `minutes_since_purchase`, `db` (none: never written, ended: not renewed) |
 
 ### Core usage (added 2026-12-02, IMP-17)
