@@ -81,7 +81,7 @@ const SURFACES = [
 // (2026-10-30). Every angle shows the food's height and texture.
 const ANGLES = [
   "a 45-degree angle, like someone about to eat",
-  "a low side angle, almost level with the rim",
+  "a lower three-quarter angle, about 30 degrees above the table",
   "a three-quarter angle from slightly above the rim",
 ];
 const LIGHT = [
@@ -90,11 +90,19 @@ const LIGHT = [
   "gentle backlight from a window behind the dish",
   "bright, even overcast daylight",
 ];
+// A little zoomed in, always: modeled on the photos Patrick picked as the
+// best fit (Sinigang na Baboy, Chicken Adobo, Lechon Kawali, 2026-12-11).
+// The old list's medium and off-center shots left too much table.
+const FRAMING_BASE =
+  "Slightly zoomed-in close-up, as if the photographer leaned in. The dish is the hero: the plate or bowl spans almost the full width of the photo, with only a thin strip of table visible around it. The food is piled generously and fills most of the vessel, the pieces large enough to see their texture, glaze and cut edges, sharp focus on the nearest pieces and the background only gently soft. Still clearly a whole serving of the dish, not a macro shot";
 const FRAMING = [
-  "tight close-up, the food filling most of the frame",
-  "medium shot showing the whole vessel with some table around it",
-  "close-up with the vessel slightly off-center and a little negative space",
-];
+  // Sinigang
+  "the whole rim just fits inside the photo, close to the edges",
+  // Adobo
+  "the rim runs slightly off the top and bottom edges",
+  // Lechon kawali
+  "one side of the plate or bowl runs off the edge of the photo, the food in the foreground",
+].map((crop) => `${FRAMING_BASE}; ${crop}`);
 
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
