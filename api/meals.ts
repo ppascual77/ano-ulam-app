@@ -440,6 +440,8 @@ export async function generateMealImage(input: {
   name: string;
   description: string | null;
   referenceImageUrl?: string | null;
+  /** What the admin typed for this photo; wins over the usual scene. */
+  notes?: string | null;
 }): Promise<{ imageBase64: string; mimeType: string }> {
   const data = await invokeEdgeFunction<{ imageBase64: string; mimeType: string }>("generate-meal-image", input);
   if (!data.imageBase64) throw new Error("Image generation returned no data");

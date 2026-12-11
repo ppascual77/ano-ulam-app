@@ -104,6 +104,9 @@ const FRAMING = [
   "one side of the plate or bowl runs off the edge of the photo, the food in the foreground",
 ].map((crop) => `${FRAMING_BASE}; ${crop}`);
 
+// Longest admin notes used (the app caps its field at the same).
+const MAX_NOTES = 500;
+
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
 // `framing` lets the admin ask for a specific shot on a regenerate ("zoom
@@ -218,6 +221,9 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: "name is required" }), { status: 400 });
     }
 
+    // Edit Meal's "Notes for the AI photo": what the admin typed.
+    const notes = typeof body?.notes === "string" ? body.notes.trim().slice(0, MAX_NOTES) : "";
+
     const styleDescription = referenceImageUrl ? await describeReferenceStyle(referenceImageUrl) : null;
 
     const prompt = [
@@ -227,6 +233,10 @@ Deno.serve(async (req: Request) => {
       `SCENE: ${sceneFor(name, description, typeof body?.framing === "string" ? body.framing : null)}`,
       styleDescription
         ? `Reference note, for how the food itself is plated only (the SCENE above decides vessel, surface, angle, light and framing; do not copy or reproduce any specific photo, brand, watermark, or text, and do not add any side dish/drink/dipping sauce — the rice exception above still follows whatever this note says about rice): ${styleDescription}`
+        : "",
+      // Last, so it outranks the random scene and the rules above.
+      notes
+        ? `ADMIN'S NOTES for this photo. These take priority: where they differ from anything above (the scene, the framing, the dish-only and rice rules, garnishes), follow the notes, and keep everything else as described: ${notes}`
         : "",
     ]
       .filter(Boolean)

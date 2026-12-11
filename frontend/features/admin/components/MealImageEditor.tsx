@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { View, Pressable } from "react-native";
+import { Keyboard, View, Pressable } from "react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { Camera, ImageOff, Sparkles, X } from "lucide-react-native";
-import { AppText, Button, Spinner } from "@/frontend/components/ui";
+import { AppText, Button, Spinner, TextField } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { generateMealImage } from "@/api/meals";
 import { useUploadMealImage } from "../hooks/useMeals";
 import { base64ToTempFile, compressImageForUpload } from "../utils/imageCompression";
 
 const IMAGE_HEIGHT = 200;
+// The edge function reads this much.
+const MAX_NOTES = 500;
 
 type Props = {
   imageUrl: string | null;
@@ -43,6 +45,8 @@ export function MealImageEditor({
   const [generating, setGenerating] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
+  // Optional, read by the next Generate or Regenerate (kept between tries).
+  const [notes, setNotes] = useState("");
 
   const handlePickImage = async () => {
     setError(null);
@@ -66,6 +70,7 @@ export function MealImageEditor({
   };
 
   const handleGenerate = async () => {
+    Keyboard.dismiss();
     setError(null);
     setGenerating(true);
     setPreviewUri(null);
@@ -74,6 +79,7 @@ export function MealImageEditor({
         name: mealName,
         description: mealDescription,
         referenceImageUrl,
+        notes: notes.trim() || null,
       });
       const extension = mimeType.includes("png") ? "png" : "jpg";
       const tempFile = await base64ToTempFile(imageBase64, extension);
@@ -94,6 +100,7 @@ export function MealImageEditor({
       const uploaded = await uploadMealImage.mutateAsync({ localUri: compressed, mealId });
       onImageChange(uploaded);
       setPreviewUri(null);
+      setNotes("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -182,6 +189,17 @@ export function MealImageEditor({
           </Pressable>
         </View>
       )}
+
+      <TextField
+        className="mt-4"
+        label="Notes for the AI photo (optional)"
+        labelPosition="outside"
+        placeholder="e.g. in a white bowl, more broth, add calamansi"
+        value={notes}
+        onChangeText={setNotes}
+        maxLength={MAX_NOTES}
+        multiline
+      />
     </View>
   );
 }
