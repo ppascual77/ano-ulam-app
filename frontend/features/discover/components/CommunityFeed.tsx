@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { GestureDetector, type Gesture } from "react-native-gesture-handler";
 import { Text } from "@/frontend/components/ui/Text";
 import { ConfirmSheet } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
@@ -32,6 +33,9 @@ type CommunityFeedProps = {
   refreshKey: number;
   /** Opens a trending meal in Meal Details. */
   onOpenMeal: (meal: MealType) => void;
+  /** The list's own scrolling, which Discover's tab swipe runs alongside
+   *  (otherwise the list takes every touch). */
+  scrollGesture: ReturnType<typeof Gesture.Native>;
 };
 
 // Community tab body: a vertically scrolling feed of food posts as white
@@ -48,6 +52,7 @@ export function CommunityFeed({
   onEditPost,
   refreshKey,
   onOpenMeal,
+  scrollGesture,
 }: CommunityFeedProps) {
   const feed = usePostList({ userId: null, enabled: !isGuest, pageSize: 5, refreshKey });
   const trending = useTrendingMeals();
@@ -117,6 +122,7 @@ export function CommunityFeed({
 
   return (
     <>
+      <GestureDetector gesture={scrollGesture}>
       <FlatList
         data={feed.posts}
         keyExtractor={(post) => post.id}
@@ -186,6 +192,7 @@ export function CommunityFeed({
           )
         }
       />
+      </GestureDetector>
 
       {moderation.sheets}
       <ConfirmSheet

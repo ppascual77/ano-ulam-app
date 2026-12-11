@@ -375,6 +375,8 @@ export default function DiscoverScreen() {
   // on changes): a gesture rebuilt on a render re-attaches and cancels a
   // swipe in progress, and this screen renders often.
   const reelScroll = useMemo(() => Gesture.Native(), []);
+  // The same for Community's list.
+  const communityScroll = useMemo(() => Gesture.Native(), []);
   const finishTabSwipeRef = useRef((_to: DiscoverTab) => {});
   finishTabSwipeRef.current = (to: DiscoverTab) => {
     changeTabRef.current(to, false);
@@ -403,7 +405,7 @@ export default function DiscoverScreen() {
         // up or down first.
         .activeOffsetX(onCommunityTab ? 16 : -16)
         .failOffsetY([-24, 24])
-        .simultaneousWithExternalGesture(reelScroll)
+        .simultaneousWithExternalGesture(reelScroll, communityScroll)
         .onStart(() => {
           scheduleOnRN(setPeeking, true);
         })
@@ -423,7 +425,7 @@ export default function DiscoverScreen() {
     );
     // Shared values and setters are stable; the rest come through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [swipeEnabled, onCommunityTab, screenWidth, reelScroll]);
+  }, [swipeEnabled, onCommunityTab, screenWidth, reelScroll, communityScroll]);
 
   // Deep link from Profile (Community Feed row, or a post made there):
   // /discover?tab=community&at=<time>. `at` changes per visit, so the same
@@ -652,6 +654,7 @@ export default function DiscoverScreen() {
             onEditPost={(post) => setComposer({ open: true, editPost: post })}
             refreshKey={communityRefreshKey}
             onOpenMeal={detail.open}
+            scrollGesture={communityScroll}
           />
         </Animated.View>
       )}
