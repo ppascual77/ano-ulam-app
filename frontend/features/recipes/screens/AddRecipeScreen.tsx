@@ -217,7 +217,7 @@ export default function AddRecipeScreen() {
   // into view once its quantity box has focus (and the keyboard is up).
   // The form's scroll position, for keepInView.
   const scrollY = useRef(0);
-  // A focused field that's growing (Details' description): once the keyboard
+  // A focused field that's growing (Details' description, a step): once the keyboard
   // is up and the form has shrunk above it, scroll so the field's bottom (where
   // the typing is) sits just above the Back/Next bar. iOS scroll views don't
   // do this on their own (BUG-12).
@@ -367,7 +367,7 @@ export default function AddRecipeScreen() {
               {step === 1 && (
                 <IngredientsStep draft={draft} onChange={update} errors={errors} shakeKey={attempt} onLineAdded={scrollToNewLine} />
               )}
-              {step === 2 && <StepsStep draft={draft} onChange={update} errors={errors} onDraggingChange={handleDragging} />}
+              {step === 2 && <StepsStep draft={draft} onChange={update} errors={errors} onDraggingChange={handleDragging} onKeepInView={keepInView} />}
               {step === 3 && <ReviewStep draft={draft} onViewDetails={() => setPreviewOpen(true)} reduceMotion={reduceMotion} />}
             </Animated.View>
           </LayoutAnimationConfig>
