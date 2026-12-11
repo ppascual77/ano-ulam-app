@@ -1,8 +1,8 @@
 import { Pressable, View } from "react-native";
 import { openWebUrl } from "@/lib/openWebUrl";
 import { Text } from "@/frontend/components/ui/Text";
-import { Image } from "expo-image";
 import { X } from "lucide-react-native";
+import { SkeletonImage } from "./PostParts";
 import { colors } from "@/frontend/constants/theme";
 
 type LinkPreviewCardProps = {
@@ -30,7 +30,7 @@ export function LinkPreviewCard({ url, title, description, image, onRemove }: Li
       onPress={() => openWebUrl(url)}
       className="flex-row overflow-hidden rounded-xl border border-web-divider bg-web-divider/50"
     >
-      {image && <Image source={{ uri: image }} style={{ width: 80, height: 80 }} contentFit="cover" />}
+      {image && <SkeletonImage key={image} source={{ uri: image }} style={{ width: 80, height: 80 }} />}
       <View className="flex-1 justify-center gap-0.5 px-3 py-2.5">
         {title && (
           <Text className="font-inter-semibold text-small text-web-ink" numberOfLines={1}>

@@ -101,9 +101,16 @@ export function CommunityFeed({
 
   if (feed.loading) {
     return (
-      <View className="flex-1 gap-3 bg-web-divider px-3" style={{ paddingTop: topInset + 12 }}>
-        <PostSkeleton framed />
-        <PostSkeleton framed />
+      // The feed's own layout (Trending on white, cards on gray), so nothing
+      // moves when the posts arrive. Trending shows as soon as it's in.
+      <View className="flex-1 overflow-hidden bg-web-divider" accessibilityLabel="Loading community posts">
+        <View className="bg-white" style={{ paddingTop: topInset }}>
+          <TrendingStrip loading={trending.loading} entries={trending.entries} onOpenMeal={onOpenMeal} />
+        </View>
+        <View className="gap-3 px-3 pt-3">
+          <PostSkeleton framed />
+          <PostSkeleton framed />
+        </View>
       </View>
     );
   }
@@ -131,7 +138,7 @@ export function CommunityFeed({
         // White behind the tabs and Trending; the cards sit on gray below.
         ListHeaderComponent={
           <View className="bg-white" style={{ paddingTop: topInset }}>
-            <TrendingStrip entries={trending.entries} onOpenMeal={onOpenMeal} />
+            <TrendingStrip loading={trending.loading} entries={trending.entries} onOpenMeal={onOpenMeal} />
           </View>
         }
         renderItem={({ item: post, index }) => {

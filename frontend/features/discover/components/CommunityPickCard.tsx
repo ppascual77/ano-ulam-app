@@ -1,11 +1,11 @@
 import { Pressable, View } from "react-native";
-import { Image } from "expo-image";
 import { Bookmark } from "lucide-react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { communityPickLines, isToday, trendingSavesLine, type TrendingEntry } from "@/frontend/core/meals/trending";
+import { SkeletonImage } from "@/frontend/core/posts/components/PostParts";
 import { useSavedMealActions } from "@/frontend/core/saved/hooks/useSavedMeals";
 
 type CommunityPickCardProps = {
@@ -34,7 +34,7 @@ export function CommunityPickCard({ entry, onOpenMeal }: CommunityPickCardProps)
         accessibilityLabel={`Community pick: ${title}, ${subtitle}`}
         className="flex-1 flex-row items-center gap-3 active:opacity-80"
       >
-        <Image source={resolveMealImage(entry.meal)} style={{ width: 64, height: 64, borderRadius: 12 }} contentFit="cover" />
+        <SkeletonImage key={entry.meal.id} source={resolveMealImage(entry.meal)} style={{ width: 64, height: 64, borderRadius: 12, overflow: "hidden" }} />
         <View className="flex-1 gap-0.5">
           <Text className="font-inter-semibold text-small uppercase text-primary">
             {today ? "Community pick" : "Trending this week"}
