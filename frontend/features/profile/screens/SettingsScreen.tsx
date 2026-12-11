@@ -493,6 +493,14 @@ export default function SettingsScreen() {
                   onChange={settingsActions.setNewMeals}
                 />
               )}
+              {pushOn && (
+                <SettingsToggle
+                  label="Community"
+                  description="Once a day: new food posts and recipes."
+                  value={settings.data?.push_community ?? true}
+                  onChange={settingsActions.setCommunity}
+                />
+              )}
               {/* Quiet (the default): one tap to banners and sound. */}
               {push.permission === "quiet" && pushOn && (
                 <Pressable onPress={() => void showBanners()} hitSlop={6} className="-mt-2 self-start active:opacity-60">
