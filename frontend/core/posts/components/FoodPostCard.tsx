@@ -33,7 +33,7 @@ type FoodPostCardProps = {
   framed?: boolean;
 };
 
-// One community post: author, caption, then whichever attachment it has
+// One community post: author (and the place they ate, if tagged), caption, then whichever attachment it has
 // (link preview, GIF, sticker, photo), the poster's rating (on the photo,
 // or under the caption when there's none), then like + share.
 export function FoodPostCard({
@@ -93,6 +93,7 @@ export function FoodPostCard({
         name={post.display_name ?? UNNAMED_USER}
         avatarUrl={post.avatar_url}
         onPress={onPressAuthor}
+        place={post.place}
         trailing={
           menuItems.length > 0 && (
             <Dropdown

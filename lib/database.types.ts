@@ -181,6 +181,10 @@ export type Database = {
           link_image: string | null
           link_title: string | null
           link_url: string | null
+          place_area: string | null
+          place_lat: number | null
+          place_lng: number | null
+          place_name: string | null
           placeholder_likes: number
           rating: number | null
           sticker_url: string | null
@@ -199,6 +203,10 @@ export type Database = {
           link_image?: string | null
           link_title?: string | null
           link_url?: string | null
+          place_area?: string | null
+          place_lat?: number | null
+          place_lng?: number | null
+          place_name?: string | null
           placeholder_likes?: number
           rating?: number | null
           sticker_url?: string | null
@@ -217,6 +225,10 @@ export type Database = {
           link_image?: string | null
           link_title?: string | null
           link_url?: string | null
+          place_area?: string | null
+          place_lat?: number | null
+          place_lng?: number | null
+          place_name?: string | null
           placeholder_likes?: number
           rating?: number | null
           sticker_url?: string | null
@@ -1090,6 +1102,10 @@ export type Database = {
           link_image: string
           link_title: string
           link_url: string
+          place_area: string
+          place_lat: number
+          place_lng: number
+          place_name: string
           rating: number
           sticker_url: string
           updated_at: string

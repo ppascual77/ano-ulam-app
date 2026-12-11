@@ -43,6 +43,8 @@ export const colors = {
   priceRise: "#B8431D", // tailwind price-rise: Price Watch's "went up" board
   tintedBg: "#DFF3E3",
   like: "#EF4444",
+  // The composer's STK (sticker) pill: its gradient ring and letters.
+  rainbow: ["#EF4444", "#F59E0B", "#16A34A", "#3B82F6", "#8B5CF6"],
   // Same as tailwind.config.js's trend (icons take a color prop, not a class).
   trend: { down: "#16A34A", up: "#EF4444", flat: "#EAB308" },
   macro: {

@@ -15,8 +15,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
-import { Check, Gift, ImageIcon, X } from "lucide-react-native";
+import { Check, Gift, ImageIcon, MapPin, X } from "lucide-react-native";
 import { Avatar, BottomSheet, ConfirmSheet, Spinner } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
@@ -24,10 +25,11 @@ import { usePaysForPro } from "@/frontend/core/pro/store/useProStore";
 import { useProRewardProgress } from "@/frontend/core/pro/hooks/useProRewardProgress";
 import { rewardLossLine, useRewardAtStake } from "@/frontend/core/pro/hooks/useRewardAtStake";
 import { POST_REWARD_DAYS } from "@/frontend/core/pro/proContent";
-import { fetchLinkPreview, type FoodPost, type LinkFields, type PostInput } from "@/api/posts";
+import { fetchLinkPreview, type FoodPost, type LinkFields, type PostInput, type PostPlace } from "@/api/posts";
 import type { KlipyKind } from "@/api/klipy";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { KlipyPicker } from "./KlipyPicker";
+import { PickedPlace, PlacePickerSheet } from "./PlacePickerSheet";
 import { RatingPicker } from "./RatingPicker";
 import { compressPostPhoto } from "../utils/compressPostPhoto";
 
@@ -70,6 +72,25 @@ function ToolbarPill({
     <Pressable onPress={onPress} className={`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 ${tone}`}>
       {icon}
       <Text className={`font-inter-semibold text-small ${text}`}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// The STK pill: ToolbarPill's size in rainbow, with a gradient ring and a
+// color per letter. Picked, it fills with the same soft green as the rest.
+function StickerPill({ active, onPress }: { active: boolean; onPress: () => void }) {
+  const [red, , green, , violet] = colors.rainbow;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Sticker" accessibilityState={{ selected: active }}>
+      <LinearGradient colors={colors.rainbow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 999, padding: 1.5 }}>
+        <View className={`rounded-full px-3 py-1.5 ${active ? "bg-tinted-bg" : "bg-white"}`}>
+          <Text className="font-inter-bold text-small">
+            <Text style={{ color: red }}>S</Text>
+            <Text style={{ color: green }}>T</Text>
+            <Text style={{ color: violet }}>K</Text>
+          </Text>
+        </View>
+      </LinearGradient>
     </Pressable>
   );
 }
@@ -198,13 +219,17 @@ type AttachedLink = { url: string; preview: LinkFields | null };
 // New-post composer (and editor, for your own posts). Caption plus at most
 // one attachment among photo / GIF / sticker, with an optional link (taken
 // from the caption, see findLink). Can post once there's a caption, a link or
-// any attachment. The rating is optional and never enough to post alone.
+// any attachment. The place and the rating are optional and never enough to
+// post alone.
 export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }: CreatePostSheetProps) {
   const [caption, setCaption] = useState("");
   const [link, setLink] = useState<AttachedLink | null>(null);
   const [attachment, setAttachment] = useState<Attachment>(null);
   // The poster's optional 1-10 rating of the meal.
   const [rating, setRating] = useState<number | null>(null);
+  // Where it was eaten, also optional.
+  const [place, setPlace] = useState<PostPlace | null>(null);
+  const [pickingPlace, setPickingPlace] = useState(false);
   // Which Klipy picker is open inline, if any.
   const [picker, setPicker] = useState<KlipyKind | null>(null);
   // While saving: "preparing" (compressing a picked photo), then "posting".
@@ -275,6 +300,8 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
             : null,
     );
     setRating(editPost?.rating ?? null);
+    setPlace(editPost?.place ?? null);
+    setPickingPlace(false);
     setPicker(null);
     setPhase(null);
   }, [visible, editPost]);
@@ -317,6 +344,15 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
     setPicker((open) => (open === kind ? null : kind));
   };
 
+  const openPlacePicker = () => {
+    setPicker(null);
+    setPickingPlace(true);
+  };
+  const closePlacePicker = () => {
+    Keyboard.dismiss();
+    setPickingPlace(false);
+  };
+
   const submit = async (photoRemovalConfirmed = false) => {
     if (!canPost) return;
     if (!photoRemovalConfirmed && editPost?.image_url && attachment?.kind !== "photo") {
@@ -353,6 +389,7 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
         link_url: postLink?.url ?? null,
         link_preview: postLink?.preview ?? null,
         rating,
+        place,
       });
     } finally {
       setPhase(null);
@@ -369,7 +406,7 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
     </Pressable>
   );
 
-  // The Photo / GIF / STK toolbar, with the photo reward bar and a picker.
+  // The Photo / GIF / STK / Place toolbar, with the photo reward bar and a picker.
   // iPhone: at the bottom, riding on the keyboard (like Facebook's
   // composer), reward bar above, picker below. Android: right under the
   // header with a divider before the caption, picker straight under the
@@ -417,10 +454,15 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
         active={picker === "gifs" || attachment?.kind === "gif"}
         onPress={() => togglePicker("gifs")}
       />
-      <ToolbarPill
-        label="STK"
+      <StickerPill
         active={picker === "stickers" || attachment?.kind === "sticker"}
         onPress={() => togglePicker("stickers")}
+      />
+      <ToolbarPill
+        label="Place"
+        icon={<MapPin color={colors.like} size={14} />}
+        active={!!place}
+        onPress={openPlacePicker}
       />
     </View>
   );
@@ -439,24 +481,36 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
   );
 
   return (
-    // Can't be closed mid-save (the post would still go up, unseen).
+    // Can't be closed mid-save (the post would still go up, unseen). Android's
+    // back button closes the place search first, keeping the draft.
     <BottomSheet
       visible={visible}
-      onClose={posting ? () => {} : onClose}
+      onClose={posting ? () => {} : pickingPlace ? closePlacePicker : onClose}
       heightPercent={0.9}
       overlay={
-        <ConfirmSheet
-          presentation="inline"
-          visible={!!confirmPhotoRemoval}
-          title="Remove the photo?"
-          body={confirmPhotoRemoval ? rewardLossLine("post", confirmPhotoRemoval.days, "Removing its photo") : undefined}
-          confirmLabel="Remove and save"
-          onCancel={() => setConfirmPhotoRemoval(null)}
-          onConfirm={() => {
-            setConfirmPhotoRemoval(null);
-            void submit(true);
-          }}
-        />
+        <>
+          <PlacePickerSheet
+            visible={pickingPlace}
+            onClose={closePlacePicker}
+            onSelect={(picked) => {
+              setPlace(picked);
+              setPickingPlace(false);
+            }}
+            keyboardSpace={keyboardSpace}
+          />
+          <ConfirmSheet
+            presentation="inline"
+            visible={!!confirmPhotoRemoval}
+            title="Remove the photo?"
+            body={confirmPhotoRemoval ? rewardLossLine("post", confirmPhotoRemoval.days, "Removing its photo") : undefined}
+            confirmLabel="Remove and save"
+            onCancel={() => setConfirmPhotoRemoval(null)}
+            onConfirm={() => {
+              setConfirmPhotoRemoval(null);
+              void submit(true);
+            }}
+          />
+        </>
       }
     >
       <View className="flex-1 px-5 pt-10">
@@ -545,6 +599,8 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
               {removeAttachmentButton}
             </View>
           )}
+
+          {place && <PickedPlace place={place} onPress={openPlacePicker} onRemove={() => setPlace(null)} />}
 
           <RatingPicker value={rating} onChange={setRating} />
           <View className="h-4" />
