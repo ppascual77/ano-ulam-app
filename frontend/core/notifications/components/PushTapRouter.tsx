@@ -33,6 +33,9 @@ export function PushTapRouter() {
             const tab = data.tab === "recipes" ? "recipes" : "community";
             setTimeout(() => router.navigate({ pathname: "/discover", params: { tab, at: String(Date.now()) } }), 300);
           }
+        } else if (data.type === "recipe_submitted") {
+          // Admins: a user's recipe is waiting for review.
+          setTimeout(() => router.navigate("/review-recipes"), 300);
         } else if (data.type === "post_moderation") {
           // A post of theirs hidden, removed or restored: Profile → Created,
           // where it shows with its label.

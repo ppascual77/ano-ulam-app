@@ -307,6 +307,18 @@ t "FP: next day" svc ="community news to 2 phones" "truncate net.calls; update p
 t "FP:  -> A: both kinds in one push, D's recipe left out" svc =t "select e->>'body' like '1 new food post and 1 new recipe.%' and e->'data'->>'tab'='community' from net.calls, jsonb_array_elements(body::jsonb) e where e->>'to'='ExponentPushToken[fpA]'"
 t "FP:  -> C: only D's recipe" svc ="FP Sinigang. Try it at home!" "select e->>'body' from net.calls, jsonb_array_elements(body::jsonb) e where e->>'to'='ExponentPushToken[fpC]'"
 t "FP: scheduled daily 7 PM PH" svc ="0 11 * * *" "select schedule from cron.job where jobname='daily-community'"
+echo "### Admin review push"
+t "AR: the admin and B have phones" svc ok "truncate net.calls; delete from push_tokens; update users set push_enabled=true; insert into push_tokens(token,user_id,platform) values ('ExponentPushToken[adm]','$ADM','ios'),('ExponentPushToken[bob]','$B','ios')"
+t "AR: B submits a recipe" B ok "insert into meals(id,name,status,poster_id) values ('33333333-0000-0000-0000-0000000000d1','AR Tinola','pending','$B')"
+t "AR:  -> one push, to the admin only" svc ="ExponentPushToken[adm]" "select string_agg(e->>'to', ',') from net.calls, jsonb_array_elements(body) e"
+t "AR:  -> names the recipe" svc =t "select body->0->>'body' like '% submitted AR Tinola.' and body->0->'data'->>'type'='recipe_submitted' from net.calls"
+t "AR: B edits it" B ok "update meals set name='AR Tinola 2' where id='33333333-0000-0000-0000-0000000000d1'"
+t "AR: an official meal is added" svc ok "insert into meals(name,status) values ('AR official','approved'), ('AR official draft','pending')"
+t "AR:  -> still one push" svc =1 "select count(*) from net.calls"
+t "AR: admin's push off" svc ok "update users set push_enabled=false where id='$ADM'; insert into meals(name,status,poster_id) values ('AR quiet','pending','$D')"
+t "AR:  -> still one push" svc =1 "select count(*) from net.calls"
+t "AR: sending fails" svc ok "update users set push_enabled=true where id='$ADM'; alter table net.calls rename to calls_off; insert into meals(name,status,poster_id) values ('AR broken push','pending','$D'); alter table net.calls_off rename to calls"
+t "AR:  -> the recipe is still submitted" svc =1 "select count(*) from meals where name='AR broken push'"
 echo
 echo "TOTAL PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]
