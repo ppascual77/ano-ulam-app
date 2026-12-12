@@ -43,6 +43,13 @@ type MealPhotoTileProps = {
   caption?: string | ReactNode;
   /** The top right corner. Defaults to the saves pill; null leaves it empty. */
   topRight?: ReactNode;
+  /** The stat's and its dot's text color classes (default white and the
+   *  accent), e.g. gold and cream in the holiday section. */
+  statClassName?: string;
+  dotClassName?: string;
+  /** Extra classes on the tile itself, e.g. the holiday section's gold
+   *  hairline border. */
+  frameClassName?: string;
   onPress: () => void;
   accessibilityLabel: string;
 };
@@ -51,7 +58,7 @@ type MealPhotoTileProps = {
 // with the accent dot top left, the saves top right, and the name (and price,
 // except on small tiles) over the photo at the bottom. Used by Home's
 // Community Favorites spread and Browse's ulam moods.
-export function MealPhotoTile({ meal, size, height, stat, caption, topRight, onPress, accessibilityLabel }: MealPhotoTileProps) {
+export function MealPhotoTile({ meal, size, height, stat, caption, topRight, statClassName = "text-white", dotClassName = "text-accent", frameClassName = "", onPress, accessibilityLabel }: MealPhotoTileProps) {
   const big = size === "large";
   const small = size === "small";
   return (
@@ -60,15 +67,15 @@ export function MealPhotoTile({ meal, size, height, stat, caption, topRight, onP
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={{ height }}
-      className="overflow-hidden rounded-2xl bg-ink-emphasis/5 active:opacity-90"
+      className={`overflow-hidden rounded-2xl bg-ink-emphasis/5 active:opacity-90 ${frameClassName}`}
     >
       <Image source={resolveMealImage(meal)} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" transition={250} />
       <LinearGradient colors={PHOTO_SHADE} locations={[0, 0.28, 0.45, 1]} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
 
       <View className={`absolute flex-row items-start justify-between ${small ? "left-3 right-2.5 top-2.5" : "left-4 right-3 top-3"}`}>
-        <Text className={`font-inter-extrabold tracking-display text-white ${big ? "text-heading" : "text-subheading"}`}>
+        <Text className={`font-inter-extrabold tracking-display ${statClassName} ${big ? "text-heading" : "text-subheading"}`}>
           {stat}
-          <Text className="text-accent">.</Text>
+          <Text className={dotClassName}>.</Text>
         </Text>
         {topRight === undefined ? <SavesPill meal={meal} compact={small} /> : topRight}
       </View>

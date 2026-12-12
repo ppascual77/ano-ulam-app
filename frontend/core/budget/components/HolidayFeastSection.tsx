@@ -16,13 +16,15 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { HangingOrnaments, ORNAMENTS_HEIGHT, ORNAMENTS_WIDTH, SnowDots } from "./HolidayDecor";
 
 const GAP = 8;
-const HERO_HEIGHT = 210;
-const PAIR_HEIGHT = 180;
-const CLOSER_HEIGHT = 160;
-const SWEET_HEIGHT = 150;
+const HERO_HEIGHT = 200;
+const PAIR_HEIGHT = 160;
+const CLOSER_HEIGHT = 150;
+const SWEET_HEIGHT = 140;
 const SWEETS_PER_ROW = 3;
 const EASE = Easing.out(Easing.cubic);
-const BAND = [colors.festive.red, colors.festive.redDeep] as const;
+const BAND = [colors.festive.red, colors.festive.redDeep, colors.festive.redDeep] as const;
+// Gold hairline on every tile, the one detail that reads "special edition".
+const FRAME = "border border-festive-gold/50";
 
 const chunk = <T,>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
@@ -49,6 +51,9 @@ function FeastTile({ meal, size, height, onPress }: { meal: MealType; size: Meal
       size={size}
       height={height}
       stat={price}
+      statClassName="text-festive-gold"
+      dotClassName="text-festive-cream"
+      frameClassName={FRAME}
       caption={feedsLabel(meal)}
       // New feast dishes have few saves yet; a "0" pill would undersell them.
       topRight={null}
@@ -58,12 +63,13 @@ function FeastTile({ meal, size, height, onPress }: { meal: MealType; size: Meal
   );
 }
 
-// The countdown in the band: a white pill with a red star.
+// The countdown in the band: gold outline and gold text on a faint white
+// wash, quieter than a solid pill.
 function CountdownChip({ label }: { label: string }) {
   return (
-    <View className="flex-row items-center gap-1.5 self-start rounded-full bg-white px-3 py-1.5">
-      <Star color={colors.festive.red} fill={colors.festive.red} size={12} />
-      <Text className="font-inter-semibold text-small text-festive-red">{label}</Text>
+    <View className="flex-row items-center gap-1.5 self-start rounded-full border border-festive-gold bg-white/10 px-3 py-1.5">
+      <Star color={colors.festive.gold} fill={colors.festive.gold} size={12} />
+      <Text className="font-inter-semibold text-small text-festive-gold">{label}</Text>
     </View>
   );
 }
@@ -86,9 +92,10 @@ function FeastSkeleton() {
 // Favorites: the feast-day dishes for Noche Buena and Media Noche.
 //
 // Edge to edge, one deep red block with rounded corners: glossy baubles, a
-// gold star and a gift hanging at its top right, faint snow dots, the title
-// and, in December, a countdown, then the dishes right on the red, all as
-// the same photo tiles: the mains as one spread (the priciest, the
+// gold star and a gift hanging at its top right, faint snow dots, a gold
+// "Noche Buena · Media Noche" eyebrow over the title and, in December, a
+// countdown, then the dishes right on the red, all as the same photo tiles
+// (gold price, gold hairline frame): the mains as one spread (the priciest, the
 // showpiece, as a wide hero; the rest in pairs; an odd one out full width),
 // then "Sweets." as a row of compact tiles. Every tile leads with the whole
 // dish's price, like every meal card; mains add how many it's good for and
@@ -127,6 +134,7 @@ export function HolidayFeastSection() {
     <View className="-mx-5 overflow-hidden rounded-3xl">
       <LinearGradient
         colors={BAND}
+        locations={[0, 0.55, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         onLayout={(e) => setBand({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
@@ -141,6 +149,7 @@ export function HolidayFeastSection() {
             dishes start below them. */}
         <View className="gap-3 pl-5 pt-5" style={{ paddingRight: ORNAMENTS_WIDTH - 24, minHeight: ORNAMENTS_HEIGHT - 6 }}>
           <View className="gap-1">
+            <Text className="font-inter-bold text-sub uppercase tracking-widest text-festive-gold">Noche Buena · Media Noche</Text>
             <Text className="font-inter-extrabold text-heading tracking-display text-white">
               Handa for the Holidays
               {/* The section-title dot, in gold: orange won't read on red. */}
@@ -176,6 +185,8 @@ export function HolidayFeastSection() {
 
               {sweets.length > 0 && (
                 <View className="gap-2.5">
+                  {/* A gold hairline sets dessert apart from the mains. */}
+                  <View className="mb-1 h-px bg-festive-gold/30" />
                   <Text className="font-inter-extrabold text-subheading tracking-tight text-white">
                     Sweets
                     <Text className="text-festive-gold">.</Text>
