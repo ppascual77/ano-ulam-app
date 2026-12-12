@@ -5,6 +5,7 @@ import { AppText, Button, ChipSelect, TextField } from "@/frontend/components/ui
 import { colors } from "@/frontend/constants/theme";
 import type { IngredientRow } from "@/api/ingredients";
 import { MEAL_TIME_IDS, MEAL_TIME_OPTIONS } from "@/frontend/core/meals/utils/mealTimes";
+import { HOLIDAY_TAG_IDS, HOLIDAY_TAG_OPTIONS } from "@/frontend/core/meals/utils/holiday";
 import { PILL_TAG_IDS, PILL_TAG_OPTIONS } from "../utils/pillTags";
 import { SeedMealIngredientsEditor, type PendingMealIngredient } from "./SeedMealIngredientsEditor";
 import { FieldLabel } from "./AdminUi";
@@ -219,6 +220,18 @@ export function MealFormFields({ value, onChange, allIngredients }: Props) {
             options={COOKING_METHOD_OPTIONS}
             value={value.tags.filter((t) => COOKING_METHOD_IDS.has(t))}
             onChange={(v) => setTagGroup(COOKING_METHOD_IDS, v)}
+          />
+        </View>
+
+        <View className="gap-2">
+          <FieldLabel hint="Puts the meal in Home's Handa for the Holidays: a main in the spread, or a sweet in the row under it.">
+            Holiday section
+          </FieldLabel>
+          <ChipSelect
+            mode="single"
+            options={HOLIDAY_TAG_OPTIONS}
+            value={value.tags.filter((t) => HOLIDAY_TAG_IDS.has(t))}
+            onChange={(v) => setTagGroup(HOLIDAY_TAG_IDS, v)}
           />
         </View>
 

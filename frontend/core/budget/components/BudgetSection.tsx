@@ -14,6 +14,7 @@ import { PreferencesBanner } from "./PreferencesBanner";
 import type { CategoryId } from "../utils/categories";
 import { RecommendationsSection } from "./RecommendationsSection";
 import { CommunityFavoritesSection } from "./CommunityFavoritesSection";
+import { HolidayFeastSection } from "./HolidayFeastSection";
 import { BestValueMealsSection } from "@/frontend/core/meals/components/BestValueMealsSection";
 
 // Everything Budget mode shows on Home, as one unit — HomeScreen just
@@ -77,6 +78,7 @@ function BudgetSectionInner({ categoriesLanding }: BudgetSectionProps) {
           <PreferencesBanner onlyWhenSet />
           <CategoriesSection landing={categoriesLanding} onChange={pickHomeCategory} />
           <RecommendationsSection category={homeCategory} switching={switchingCategory} />
+          <HolidayFeastSection />
           <CommunityFavoritesSection />
           <BestValueMealsSection />
         </>

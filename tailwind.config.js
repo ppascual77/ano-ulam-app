@@ -63,6 +63,9 @@ module.exports = {
         // Price Watch's "went up" board: the accent orange pushed toward red,
         // dark enough for white text (the drops board's twin of brand-green.dark).
         "price-rise": "#B8431D",
+        // Home's "Handa for the Holidays" section only (added 2026-12-12):
+        // its red band (red into redDeep), and the ornaments' gold and cream.
+        festive: { red: "#B3261E", redDeep: "#7A1712", gold: "#E8B14A", cream: "#FBF4E8" },
         // Liked-heart red (MealCard). Not a general-purpose brand color.
         // soft: destructive icon tile behind a red icon (Delete Recipe confirm).
         like: { DEFAULT: "#EF4444", soft: "#FEE2E2" },
