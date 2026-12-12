@@ -1,6 +1,7 @@
 import { ScrollView, View } from "react-native";
 import Animated, { Easing, FadeInRight } from "react-native-reanimated";
 import { Bookmark, TrendingUp } from "lucide-react-native";
+import { Breathing } from "@/frontend/components/ui/Breathing";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { MealPhotoTile } from "@/frontend/core/meals/components/card/MealPhotoTile";
@@ -13,7 +14,29 @@ const STAGGER_MS = 70;
 
 const rank = (n: number) => String(n).padStart(2, "0");
 
+// The strip's shape while it loads: the title and the first tiles (the last
+// one runs off the edge, like the real row), so the posts under it don't
+// jump down when it arrives.
+function TrendingSkeleton() {
+  return (
+    <View className="pb-4 pt-1" accessibilityLabel="Loading trending meals">
+      <Breathing>
+        <View className="mb-3 h-6 justify-center px-4">
+          <View className="h-4 w-36 rounded bg-web-divider" />
+        </View>
+        <View className="flex-row gap-2 overflow-hidden pl-4">
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={TILE} className="shrink-0 rounded-2xl bg-web-divider" />
+          ))}
+        </View>
+      </Breathing>
+    </View>
+  );
+}
+
 type TrendingStripProps = {
+  /** Still loading: shows the placeholder until there are entries. */
+  loading?: boolean;
   entries: TrendingEntry<MealType>[];
   onOpenMeal: (meal: MealType) => void;
 };
@@ -26,9 +49,9 @@ type TrendingStripProps = {
 // it's picking up speed (no total-saves pill here: today's count is the
 // point). The tiles slide in one after another, eased (Reduce motion: none).
 // Totals only, never who.
-export function TrendingStrip({ entries, onOpenMeal }: TrendingStripProps) {
+export function TrendingStrip({ loading = false, entries, onOpenMeal }: TrendingStripProps) {
   const reduceMotion = useReduceMotion();
-  if (entries.length === 0) return null;
+  if (entries.length === 0) return loading ? <TrendingSkeleton /> : null;
   return (
     <View className="pb-4 pt-1">
       <View className="mb-3 flex-row items-center gap-1.5 px-4">

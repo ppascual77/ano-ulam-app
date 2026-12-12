@@ -145,7 +145,7 @@ export default function EditMealScreen() {
       ) : isError || !meal || !form || ingredientsError || !allIngredients ? (
         <ErrorState />
       ) : (
-        <ScrollView className="flex-1 px-5" contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView className="flex-1 px-5" contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <MealImageEditor
             imageUrl={imageUrl}
             mealId={meal.id}

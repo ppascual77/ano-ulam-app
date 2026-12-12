@@ -1,6 +1,5 @@
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
-import { Image } from "expo-image";
 import { Ban, Clock, Flag, Heart, MoreHorizontal, Pencil, Share2, ShieldOff, Trash2 } from "lucide-react-native";
 import { Confetti, Dropdown, useBurstOnActivate } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
@@ -128,7 +127,7 @@ export function FoodPostCard({
 
       {post.sticker_url && (
         <View className="mt-2.5 items-center">
-          <Image source={{ uri: post.sticker_url }} style={{ width: 128, height: 128 }} contentFit="contain" />
+          <SkeletonImage source={{ uri: post.sticker_url }} style={{ width: 128, height: 128, borderRadius: 16, overflow: "hidden" }} contentFit="contain" />
         </View>
       )}
 

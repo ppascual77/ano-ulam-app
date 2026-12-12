@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Pressable, View, type TextInputInstance } from "react-native";
+import { Pressable, View, type TextInputInstance, type ViewInstance } from "react-native";
 import { Text, TextInput } from "@/frontend/components/ui/Text";
 import * as Haptics from "expo-haptics";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -76,11 +76,13 @@ type StepRowProps = {
   onRemove: () => void;
   onDrop: (from: number, to: number) => void;
   onDragActive: (active: boolean) => void;
+  onKeepInView?: (field: ViewInstance | null) => void;
 };
 
-function StepRow({ index, count, text, drag, mentions, inputRef, onChangeText, onSubmit, onRemove, onDrop, onDragActive }: StepRowProps) {
+function StepRow({ index, count, text, drag, mentions, inputRef, onChangeText, onSubmit, onRemove, onDrop, onDragActive, onKeepInView }: StepRowProps) {
   const { from, to, dragY, heights } = drag;
   const [focused, setFocused] = useState(false);
+  const cardRef = useRef<ViewInstance>(null);
 
   // Two ways to pick a step up: a long press anywhere on its card, or the
   // grip right away. The card's long press is off while its text is being
@@ -164,7 +166,13 @@ function StepRow({ index, count, text, drag, mentions, inputRef, onChangeText, o
       <GestureDetector gesture={cardPan}>
         {/* A soft card, like the step will read when cooking: the number in a
             circle, the text at the cooking-read size (body-lg). */}
+        {/* Kept above the keyboard while it's typed in, and as it grows (a new
+            line, an ingredient tag). */}
         <View
+          ref={cardRef}
+          onLayout={() => {
+            if (focused) onKeepInView?.(cardRef.current);
+          }}
           className={`flex-row items-start gap-3 rounded-2xl border p-3 ${
             focused ? "border-primary/40 bg-white" : "border-transparent bg-ink-emphasis/5"
           }`}
@@ -177,7 +185,10 @@ function StepRow({ index, count, text, drag, mentions, inputRef, onChangeText, o
               ref={inputRef}
               value={text}
               onChangeText={onChangeText}
-              onFocus={() => setFocused(true)}
+              onFocus={() => {
+                setFocused(true);
+                onKeepInView?.(cardRef.current);
+              }}
               onBlur={() => setFocused(false)}
               placeholder={index === 0 ? "e.g. Sauté the garlic and onion until fragrant." : "What's next?"}
               placeholderTextColor={colors.ink.placeholder}
@@ -228,13 +239,16 @@ type StepsStepProps = {
   /** While a step is being dragged: the screen pauses its scrolling so the
    *  two gestures don't compete. */
   onDraggingChange?: (dragging: boolean) => void;
+  /** A step got focus or grew while typing: the screen scrolls it above the
+   *  keyboard and the Back/Next bar. */
+  onKeepInView?: (field: ViewInstance | null) => void;
 };
 
 // Step 3: the cooking instructions, one numbered card per step, up to 12
 // (same cap as the web). Return starts the next step (focus moves there);
 // long-press a card, or drag its grip, to reorder. Ingredients from the
 // list that a step mentions show as tags under it.
-export function StepsStep({ draft, onChange, errors, onDraggingChange }: StepsStepProps) {
+export function StepsStep({ draft, onChange, errors, onDraggingChange, onKeepInView }: StepsStepProps) {
   const from = useSharedValue(-1);
   const to = useSharedValue(-1);
   const dragY = useSharedValue(0);
@@ -313,6 +327,7 @@ export function StepsStep({ draft, onChange, errors, onDraggingChange }: StepsSt
           onRemove={() => setSteps(draft.steps.filter((_, j) => j !== i))}
           onDrop={drop}
           onDragActive={onDragActive}
+          onKeepInView={onKeepInView}
         />
       ))}
 

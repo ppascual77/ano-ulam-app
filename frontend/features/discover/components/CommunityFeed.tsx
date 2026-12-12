@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
+import { GestureDetector, type Gesture } from "react-native-gesture-handler";
 import { Text } from "@/frontend/components/ui/Text";
 import { ConfirmSheet } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
@@ -32,6 +33,9 @@ type CommunityFeedProps = {
   refreshKey: number;
   /** Opens a trending meal in Meal Details. */
   onOpenMeal: (meal: MealType) => void;
+  /** The list's own scrolling, which Discover's tab swipe runs alongside
+   *  (otherwise the list takes every touch). */
+  scrollGesture: ReturnType<typeof Gesture.Native>;
 };
 
 // Community tab body: a vertically scrolling feed of food posts as white
@@ -48,6 +52,7 @@ export function CommunityFeed({
   onEditPost,
   refreshKey,
   onOpenMeal,
+  scrollGesture,
 }: CommunityFeedProps) {
   const feed = usePostList({ userId: null, enabled: !isGuest, pageSize: 5, refreshKey });
   const trending = useTrendingMeals();
@@ -101,15 +106,23 @@ export function CommunityFeed({
 
   if (feed.loading) {
     return (
-      <View className="flex-1 gap-3 bg-web-divider px-3" style={{ paddingTop: topInset + 12 }}>
-        <PostSkeleton framed />
-        <PostSkeleton framed />
+      // The feed's own layout (Trending on white, cards on gray), so nothing
+      // moves when the posts arrive. Trending shows as soon as it's in.
+      <View className="flex-1 overflow-hidden bg-web-divider" accessibilityLabel="Loading community posts">
+        <View className="bg-white" style={{ paddingTop: topInset }}>
+          <TrendingStrip loading={trending.loading} entries={trending.entries} onOpenMeal={onOpenMeal} />
+        </View>
+        <View className="gap-3 px-3 pt-3">
+          <PostSkeleton framed />
+          <PostSkeleton framed />
+        </View>
       </View>
     );
   }
 
   return (
     <>
+      <GestureDetector gesture={scrollGesture}>
       <FlatList
         data={feed.posts}
         keyExtractor={(post) => post.id}
@@ -131,7 +144,7 @@ export function CommunityFeed({
         // White behind the tabs and Trending; the cards sit on gray below.
         ListHeaderComponent={
           <View className="bg-white" style={{ paddingTop: topInset }}>
-            <TrendingStrip entries={trending.entries} onOpenMeal={onOpenMeal} />
+            <TrendingStrip loading={trending.loading} entries={trending.entries} onOpenMeal={onOpenMeal} />
           </View>
         }
         renderItem={({ item: post, index }) => {
@@ -179,6 +192,7 @@ export function CommunityFeed({
           )
         }
       />
+      </GestureDetector>
 
       {moderation.sheets}
       <ConfirmSheet
