@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
-import { ConfirmSheet } from "@/frontend/components/ui";
+import { ConfirmSheet, Spinner } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import type { FoodPost } from "@/api/posts";
 import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
+import { useOpenPostRecipe } from "@/frontend/core/posts/hooks/useOpenPostRecipe";
 import { usePostModeration } from "@/frontend/core/posts/hooks/usePostModeration";
 import { FoodPostCard } from "@/frontend/core/posts/components/FoodPostCard";
 import { OFFICIAL_POSTS, OfficialPostCard } from "@/frontend/core/posts/components/OfficialPostCard";
@@ -30,7 +31,7 @@ type CommunityFeedProps = {
   onEditPost: (post: FoodPost) => void;
   /** Bump to reload from the top (after a post is created or edited). */
   refreshKey: number;
-  /** Opens a trending meal in Meal Details. */
+  /** Opens a trending meal, or a post's recipe, in Meal Details. */
   onOpenMeal: (meal: MealType) => void;
 };
 
@@ -52,6 +53,7 @@ export function CommunityFeed({
   const feed = usePostList({ userId: null, enabled: !isGuest, pageSize: 5, refreshKey });
   const trending = useTrendingMeals();
   const topPick = trending.entries[0];
+  const openRecipe = useOpenPostRecipe(onOpenMeal);
   const [confirmPost, setConfirmPost] = useState<FoodPost | null>(null);
   // The confirm's line, set as it opens (kept while it slides away): the
   // post that earned Pro days says deleting takes them back.
@@ -116,7 +118,8 @@ export function CommunityFeed({
         className="bg-web-divider"
         contentContainerStyle={{ paddingBottom: 24 }}
         onEndReached={feed.loadMore}
-        onEndReachedThreshold={0.5}
+        // Only once you reach the last card, not half a screen before.
+        onEndReachedThreshold={0.1}
         refreshControl={
           <RefreshControl
             refreshing={feed.refreshing}
@@ -148,6 +151,7 @@ export function CommunityFeed({
                 onDelete={isOwn ? () => void askDelete(post) : undefined}
                 {...moderation.actionsFor(post)}
                 onPressAuthor={() => openProfile(post.user_id, currentUserId)}
+                onOpenRecipe={openRecipe}
               />
               {index === 0 && topPick && <CommunityPickCard entry={topPick} onOpenMeal={onOpenMeal} />}
             </View>
@@ -161,8 +165,15 @@ export function CommunityFeed({
         }
         ListFooterComponent={
           feed.hasMore ? (
-            // The next page's placeholder, while it loads.
-            <View className="px-3 pb-4 pt-3">{feed.loadingMore && <PostSkeleton framed />}</View>
+            // Button's wavy line while the next page loads. The height is
+            // always reserved, so the list doesn't jump.
+            <View className="h-20 items-center justify-center">
+              {feed.loadingMore && (
+                <View className="w-full px-8">
+                  <Spinner variant="wave" size={16} color={colors.accent} />
+                </View>
+              )}
+            </View>
           ) : (
             // The list has ended: AnoUlam's official posts close it out.
             <View className="gap-3 px-3 pt-3">

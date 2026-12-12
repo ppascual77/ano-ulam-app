@@ -187,6 +187,7 @@ export type Database = {
           place_name: string | null
           placeholder_likes: number
           rating: number | null
+          recipe_id: string | null
           sticker_url: string | null
           updated_at: string
           user_id: string
@@ -209,6 +210,7 @@ export type Database = {
           place_name?: string | null
           placeholder_likes?: number
           rating?: number | null
+          recipe_id?: string | null
           sticker_url?: string | null
           updated_at?: string
           user_id: string
@@ -231,11 +233,19 @@ export type Database = {
           place_name?: string | null
           placeholder_likes?: number
           rating?: number | null
+          recipe_id?: string | null
           sticker_url?: string | null
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "food_posts_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "food_posts_user_id_fkey"
             columns: ["user_id"]
@@ -467,6 +477,7 @@ export type Database = {
           days: Json
           goal: string | null
           rice_cups: number | null
+          rice_cups_others: number | null
           servings: number
           start_date: string
           targets: Json | null
@@ -478,6 +489,7 @@ export type Database = {
           days: Json
           goal?: string | null
           rice_cups?: number | null
+          rice_cups_others?: number | null
           servings: number
           start_date: string
           targets?: Json | null
@@ -489,6 +501,7 @@ export type Database = {
           days?: Json
           goal?: string | null
           rice_cups?: number | null
+          rice_cups_others?: number | null
           servings?: number
           start_date?: string
           targets?: Json | null
@@ -1107,6 +1120,9 @@ export type Database = {
           place_lng: number
           place_name: string
           rating: number
+          recipe_id: string
+          recipe_image: string
+          recipe_name: string
           sticker_url: string
           updated_at: string
           user_id: string

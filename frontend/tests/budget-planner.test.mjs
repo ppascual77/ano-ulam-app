@@ -158,3 +158,64 @@ test("goal: with a goal, the planner picks the combination that lands on target"
     assert.ok(t.calories >= 1700 && t.calories <= 2300, `day at ${t.calories} kcal`);
   }
 });
+
+// ---- Skipped meals and household rice ------------------------------------------
+test("skips: each day plans only its meals, and the whole budget goes to them", async () => {
+  const { dayBudgetOf, regenerateDay } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const pool = [pm("l1", 80, ["lunch"]), pm("l2", 90, ["lunch"]), pm("d1", 100, ["dinner"]), pm("d2", 90, ["dinner"])];
+  // No breakfasts in the catalog: fine when none is planned.
+  const daySlots = [["dinner", "lunch"], ["lunch"]];
+  const plan = generatePlan({ pool, budget: 600, servings: 1, targets: null, length: 2, daySlots });
+  assert.deepEqual(plan.days.map((d) => d.meals.map((m) => m.slot)), [["lunch", "dinner"], ["lunch"]]);
+  assert.deepEqual(plan.days.map((d) => dayBudgetOf(plan, d)), [400, 200]);
+  assert.deepEqual(regenerateDay(pool, plan, 1).map((m) => m.slot), ["lunch"]);
+  assert.equal(generatePlan({ pool, budget: 600, servings: 1, targets: null, length: 2 }), null);
+});
+test("skips: the goal shrinks to the planned meals", async () => {
+  const { targetsForMeals } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const t = { calories: 2100, protein: 90, carbs: 240, fats: 60 };
+  assert.deepEqual(targetsForMeals(t, 2), { calories: 1400, protein: 60, carbs: 160, fats: 40 });
+  assert.equal(targetsForMeals(t, 3), t);
+  assert.equal(targetsForMeals(null, 1), null);
+});
+test("skips: up next never points back at breakfast when dinner is skipped", async () => {
+  const { upNextMeal } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const meals = ["breakfast", "lunch"].map((slot) => ({ slot, meal: pm(slot, 1, [slot]) }));
+  const at = (h) => upNextMeal(meals, new Date(2026, 11, 11, h));
+  assert.deepEqual([at(8).slot, at(12).slot, at(19).slot, at(19).passed], ["breakfast", "lunch", "lunch", true]);
+  assert.equal(upNextMeal([meals[1]], new Date(2026, 11, 11, 8)).slot, "lunch");
+});
+test("rice: others' cups change the cost, never your nutrition", () => {
+  const cup = { calories: 200, protein: 4, carbs: 44, fats: 1, price: 3 };
+  const day = { date: new Date(), meals: [{ slot: "lunch", meal: pm("l", 50, ["lunch"]) }, { slot: "dinner", meal: { ...pm("p", 50, ["dinner"]), ownCarb: true } }] };
+  const same = dayTotals(day, 2, { cups: 1, cup });
+  const more = dayTotals(day, 2, { cups: 1, others: 2, cup });
+  assert.equal(same.cost, 206);
+  assert.equal(more.cost, 209);
+  assert.equal(more.calories, same.calories);
+  assert.equal(dayTotals(day, 2, { cups: 0, others: 2, cup }).calories, 1000);
+});
+
+test("goal: a day that fits is found even when almost nothing does", async () => {
+  // One pair out of 60 x 60 is both affordable and on goal.
+  const many = (slot) => Array.from({ length: 59 }, (_, i) => pm(`${slot}${i}`, 40 + i, [slot], 200, 5));
+  const pool = [...many("lunch"), ...many("dinner"), pm("L", 70, ["lunch"], 700, 30), pm("D", 70, ["dinner"], 700, 30)];
+  const targets = { calories: 2100, protein: 90, carbs: 200, fats: 60 };
+  const plan = generatePlan({ pool, budget: 140, servings: 1, targets, length: 1, daySlots: [["lunch", "dinner"]] });
+  assert.deepEqual(plan.days[0].meals.map((m) => m.meal.id), ["L", "D"]);
+});
+test("advice: says what budget reaches the goal, and that budget does", async () => {
+  const { planAdvice, daysOnGoal, FALLBACK_RICE_CUP } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const slots = ["breakfast", "lunch", "dinner"];
+  const pool = slots.flatMap((s) => [1, 2, 3].flatMap((i) => [pm(`${s}lo${i}`, 30, [s], 200, 8), pm(`${s}hi${i}`, 70, [s], 690, 31)]));
+  const targets = { calories: 2050, protein: 90, carbs: 250, fats: 60 };
+  const input = { pool, budget: 600, servings: 1, targets, length: 5 };
+  const advice = planAdvice(input, FALLBACK_RICE_CUP);
+  assert.equal(advice.onGoal, 0);
+  assert.ok(advice.budget > 600);
+  const fixed = generatePlan({ ...input, budget: advice.budget });
+  assert.equal(daysOnGoal(fixed, targets), 5);
+  assert.equal(planAdvice({ ...input, budget: advice.budget }, FALLBACK_RICE_CUP), null);
+  // No goal, but too little for any plan.
+  assert.equal(planAdvice({ ...input, targets: null, budget: 100 }, FALLBACK_RICE_CUP).onGoal, null);
+});

@@ -4,8 +4,10 @@ import { Image } from "expo-image";
 import { Ban, Clock, Flag, Heart, MoreHorizontal, Pencil, Share2, ShieldOff, Trash2 } from "lucide-react-native";
 import { Confetti, Dropdown, useBurstOnActivate } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
-import type { FoodPost } from "@/api/posts";
+import type { FoodPost, PostRecipe } from "@/api/posts";
 import { LinkPreviewCard } from "./LinkPreviewCard";
+import { OFFICIAL_NAME, isOfficialUser } from "@/frontend/core/users/official";
+import { PostRecipeCard } from "./PostRecipeCard";
 import { UNNAMED_USER } from "@/frontend/features/auth/hooks/useDisplayName";
 import { FRAMED_POST_CLASS, PostAuthor, PostCaption, PostPhoto, RatingBadge, SkeletonImage } from "./PostParts";
 
@@ -28,14 +30,17 @@ type FoodPostCardProps = {
   onAdminRemove?: () => void;
   /** Tapping the author (opens their profile). */
   onPressAuthor?: () => void;
+  /** Opens the recipe they cooked (useOpenPostRecipe). */
+  onOpenRecipe: (recipe: PostRecipe) => void;
   /** A card of its own (rounded, bordered, inset photo) instead of a feed
    *  row with a divider under it: the Community feed, Profile's Created. */
   framed?: boolean;
 };
 
-// One community post: author (and the place they ate, if tagged), caption, then whichever attachment it has
+// One community post (the official account's reads as AnoUlam): author (and the place they ate, if tagged), caption, then whichever attachment it has
 // (link preview, GIF, sticker, photo), the poster's rating (on the photo,
-// or under the caption when there's none), then like + share.
+// or under the caption when there's none), the recipe they cooked, then like
+// + share.
 export function FoodPostCard({
   post,
   currentUserId,
@@ -48,10 +53,12 @@ export function FoodPostCard({
   onBlock,
   onAdminRemove,
   onPressAuthor,
+  onOpenRecipe,
   framed = false,
 }: FoodPostCardProps) {
   const liked = !!currentUserId && post.liked;
   const likeCount = post.like_count;
+  const official = isOfficialUser(post.user_id);
   // Hearts burst when a like lands (not on unlike, not on first render).
   const likeBurstId = useBurstOnActivate(liked);
 
@@ -90,7 +97,8 @@ export function FoodPostCard({
           </View>
         ))}
       <PostAuthor
-        name={post.display_name ?? UNNAMED_USER}
+        name={official ? OFFICIAL_NAME : (post.display_name ?? UNNAMED_USER)}
+        official={official}
         avatarUrl={post.avatar_url}
         onPress={onPressAuthor}
         place={post.place}
@@ -139,6 +147,13 @@ export function FoodPostCard({
         </PostPhoto>
       )}
       {!post.image_url && post.rating != null && <RatingBadge rating={post.rating} variant="inline" />}
+
+      {/* Lined up with the photo above it. */}
+      {post.recipe && (
+        <View className={`mt-2.5 ${framed ? "mx-2.5" : "mx-4"}`}>
+          <PostRecipeCard recipe={post.recipe} onPress={() => onOpenRecipe(post.recipe as PostRecipe)} />
+        </View>
+      )}
 
       <View className="mt-1 flex-row items-center px-2">
         <Pressable

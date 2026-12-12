@@ -5,7 +5,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { ChevronLeft, Quote } from "lucide-react-native";
 import { Text } from "@/frontend/components/ui/Text";
-import { Avatar } from "@/frontend/components/ui";
+import { UserAvatar } from "@/frontend/core/users/components/UserAvatar";
+import { OFFICIAL_NAME, isOfficialUser } from "@/frontend/core/users/official";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import type { FoodPost } from "@/api/posts";
@@ -34,6 +35,7 @@ type CommunitySlideProps = {
 };
 
 const visualOf = (post: FoodPost) => post.image_url ?? post.gif_url ?? post.link_image ?? post.sticker_url;
+const nameOf = (post: FoodPost) => (isOfficialUser(post.user_id) ? OFFICIAL_NAME : (post.display_name ?? "A home cook"));
 const lineOf = (post: FoodPost) => post.caption?.trim() || post.link_title || "";
 
 // One post in the mosaic, like a small post card: its photo with the
@@ -43,10 +45,10 @@ const lineOf = (post: FoodPost) => post.caption?.trim() || post.link_title || ""
 function Tile({ post, big }: { post: FoodPost; big: boolean }) {
   const visual = visualOf(post);
   const line = lineOf(post);
-  const name = post.display_name ?? "A home cook";
+  const name = nameOf(post);
   const poster = (
     <View className="flex-row items-center gap-1.5">
-      <Avatar name={name} imageUri={post.avatar_url ?? undefined} size={big ? 20 : 16} />
+      <UserAvatar userId={post.user_id} name={name} imageUri={post.avatar_url} size={big ? 20 : 16} />
       <Text numberOfLines={1} className={`flex-shrink font-inter-semibold text-white ${big ? "text-small" : "text-sub"}`}>
         {name}
       </Text>
@@ -108,7 +110,7 @@ export function CommunitySlide({ posts, topInset, textBottom, onOpenCommunity }:
   if (!lead) return null;
   const others = posts.filter((p) => p.id !== lead.id).slice(0, SLIDE_POSTS - 1);
   const leadLine = lineOf(lead);
-  const name = lead.display_name ?? "A home cook";
+  const name = nameOf(lead);
 
   return (
     <Pressable

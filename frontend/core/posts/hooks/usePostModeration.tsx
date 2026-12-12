@@ -3,6 +3,7 @@ import { Text } from "@/frontend/components/ui/Text";
 import { ConfirmSheet } from "@/frontend/components/ui";
 import type { FoodPost } from "@/api/posts";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
+import { isOfficialUser } from "@/frontend/core/users/official";
 import { ReportPostSheet } from "../components/ReportPostSheet";
 import type { usePostList } from "./usePosts";
 
@@ -22,7 +23,8 @@ export function usePostModeration(list: PostList, viewerId: string | null, onToa
     const own = !!viewerId && post.user_id === viewerId;
     return {
       onReport: !own && viewerId ? () => setReporting(post) : undefined,
-      onBlock: !own && viewerId ? () => setBlocking(post) : undefined,
+      // Blocking the app itself would only hide its announcements by mistake.
+      onBlock: !own && viewerId && !isOfficialUser(post.user_id) ? () => setBlocking(post) : undefined,
       onAdminRemove: isAdmin && !own ? () => setRemoving(post) : undefined,
     };
   };

@@ -1,12 +1,14 @@
-import { ReactNode, useRef } from "react";
+import { useRef } from "react";
 import { Pressable, View, type TextInputInstance } from "react-native";
+import Animated, { FadeInUp, ZoomIn, ZoomOut } from "react-native-reanimated";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Path } from "react-native-svg";
 import { Text, TextInput } from "@/frontend/components/ui/Text";
-import { CalendarDays, ChartColumn, ChevronRight, CookingPot, Lock, Users, type LucideIcon } from "lucide-react-native";
-import { RollingText, Stepper, Toggle } from "@/frontend/components/ui";
+import { Check } from "lucide-react-native";
+import { AppText, RollingText, SegmentedSwitch, Stepper } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
-import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
-import { GOAL_OPTIONS, type Goal, type MacroTargets } from "@/frontend/core/nutrition/macros";
-import { monthDay, type RiceCups } from "../utils/generatePlan";
+import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
+import { PLAN_LENGTHS, maxOthersCups, othersCups, planDates, type RiceCups } from "../utils/generatePlan";
 
 export const MAX_SERVINGS = 10;
 
@@ -17,242 +19,287 @@ const formatBudget = (text: string) => {
   return digits ? Number(digits).toLocaleString("en-PH") : "";
 };
 
-const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+// One letter, so seven days fit across a narrow phone at any text size.
+const WEEKDAY_LETTER = new Intl.DateTimeFormat("en-US", { weekday: "narrow" });
+export const CARD = "rounded-3xl border border-ink-emphasis/5 bg-white p-5";
+// Barely there (ink.emphasis at 4%): the border does most of the work.
+export const CARD_SHADOW = { boxShadow: "0 1px 3px rgba(43, 52, 55, 0.04)" } as const;
 
 // ---- Budget ----------------------------------------------------------------
 
-type BudgetHeroProps = {
+type BudgetFieldProps = {
   value: string;
   onChange: (value: string) => void;
-  /** People and days, for the "per person, per day" line. */
   servings: number;
-  days: number;
 };
 
-// The setup's hero: the weekly budget as one big figure you type straight
-// into, and what it works out to per person per day (rolls as either
-// changes), so the number means something before planning.
-export function BudgetHero({ value, onChange, servings, days }: BudgetHeroProps) {
+const FILL = { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } as const;
+
+// Two soft hills rolling in from the panel's right, stretched to its size.
+export function PanelBackdrop() {
+  return (
+    <View style={FILL} pointerEvents="none">
+      <LinearGradient colors={[colors.primary, colors.home.top]} style={FILL} />
+      <Svg width="100%" height="100%" viewBox="0 0 360 150" preserveAspectRatio="none">
+        <Path d="M301 0C283 28 290 62 270 84C250 104 215 108 195 150H360V0Z" fill={colors.home.pale} fillOpacity={0.12} />
+        <Path d="M250 150C275 122 300 101 325 101C340 101 352 105 360 109V150Z" fill={colors.home.pale} fillOpacity={0.16} />
+      </Svg>
+    </View>
+  );
+}
+
+// The one thing the planner needs, so the one solid block on the page: the
+// whole plan's budget as a figure you type straight into, and under it each
+// person's share (what it is a day shows on the next step, with the days).
+export function BudgetField({ value, onChange, servings }: BudgetFieldProps) {
   const input = useRef<TextInputInstance | null>(null);
   const budget = parseBudget(value);
-  const perDay = budget > 0 ? Math.round(budget / Math.max(1, servings) / Math.max(1, days)) : 0;
+  const perPerson = budget > 0 ? Math.round(budget / Math.max(1, servings)) : 0;
 
   return (
-    <View className="rounded-3xl bg-mood-bg p-5">
-      <Text className="font-inter-semibold text-sub uppercase tracking-widest text-ink-subtle">Weekly budget</Text>
-      {/* The whole row focuses the field, so the ₱ is a tap target too. */}
-      <Pressable onPress={() => input.current?.focus()} accessible={false} className="mt-2 flex-row items-center">
-        <Text className="font-inter-extrabold text-heading-lg text-primary">₱</Text>
+    // The whole panel focuses the field.
+    <Pressable onPress={() => input.current?.focus()} accessible={false} className="overflow-hidden rounded-3xl p-5">
+      <PanelBackdrop />
+      <Text className="font-inter-bold text-subheading text-white">What&apos;s your budget?</Text>
+      <View className="mt-1 flex-row items-center">
+        <Text className="font-inter-extrabold text-subhero tracking-display text-white">₱</Text>
         <TextInput
           ref={input}
           value={value}
           onChangeText={(text) => onChange(formatBudget(text))}
           placeholder="0"
-          placeholderTextColor={colors.ink.placeholder}
+          placeholderTextColor={`${colors.white}59`}
+          selectionColor={colors.home.name}
           keyboardType="number-pad"
           returnKeyType="done"
-          accessibilityLabel="Weekly budget in pesos"
-          className="ml-1.5 flex-1 font-inter-extrabold text-subhero tracking-display text-ink-emphasis"
+          accessibilityLabel="Budget in pesos for the whole plan"
+          className="ml-1 flex-1 font-inter-extrabold text-subhero tracking-display text-white"
           style={{ padding: 0 }}
         />
-      </Pressable>
-      <View className="mt-4 flex-row items-center justify-between border-t border-primary/10 pt-3">
-        <Text className="font-inter-regular text-small text-ink-subtle">About per person, per day</Text>
-        <View className="flex-row items-center gap-1">
-          {perDay > 0 ? (
-            <RollingText value={`₱${perDay.toLocaleString("en-PH")}`} rank={perDay} className="font-inter-extrabold text-subheading text-primary" />
-          ) : (
-            <Text className="font-inter-extrabold text-subheading text-ink-placeholder">₱–</Text>
-          )}
-          <Text className="font-inter-semibold text-small text-ink-subtle">/ day</Text>
-        </View>
       </View>
+      <View className="mt-1 flex-row items-center">
+        {perPerson > 0 && servings > 1 ? (
+          <>
+            <RollingText value={`₱${perPerson.toLocaleString("en-PH")}`} rank={perPerson} className="font-inter-bold text-body text-white" />
+            <Text className="shrink font-inter-regular text-body text-home-name"> per person, for the whole plan</Text>
+          </>
+        ) : perPerson > 0 ? (
+          <Text className="font-inter-regular text-body text-home-name">For the whole plan</Text>
+        ) : (
+          <Text className="font-inter-regular text-body text-home-name">Tap to enter your budget</Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
 
+// ---- The steps ---------------------------------------------------------------
+
+/** A step's question, and one line on answering it. */
+export function StepTitle({ title, detail }: { title: string; detail: string }) {
+  return (
+    <View className="gap-1.5 pb-1">
+      <Text accessibilityRole="header" className="font-inter-extrabold text-heading-lg tracking-display text-ink-emphasis">
+        {title}
+      </Text>
+      <AppText variant="caption">{detail}</AppText>
     </View>
   );
 }
 
-// ---- Plan details (people, days, macro goal) ---------------------------------
-
-/** One row of the details card: icon tile, title, one-line detail, and
- *  whatever control sits on the right. */
-function DetailRow({
-  Icon,
-  tile = "green",
-  title,
-  detail,
-  trailing,
-  divided,
-  onPress,
-  accessibilityLabel,
-}: {
-  Icon: LucideIcon;
-  /** "accent": a solid orange tile (Pro), "accentSoft": a tinted one. */
-  tile?: "green" | "accent" | "accentSoft";
-  title: ReactNode;
-  detail: string;
-  trailing?: ReactNode;
-  divided?: boolean;
-  onPress?: () => void;
-  accessibilityLabel?: string;
-}) {
-  const tileClass = tile === "accent" ? "bg-accent" : tile === "accentSoft" ? "bg-accent/15" : "bg-primary/10";
-  const iconColor = tile === "accent" ? colors.white : tile === "accentSoft" ? colors.accent : colors.primary;
-  const content = (
-    <>
-      <View className={`h-9 w-9 items-center justify-center rounded-xl ${tileClass}`}>
-        <Icon color={iconColor} size={18} />
+/** Takes whatever height is left on its step. */
+export function PeopleCard({ value, onChange }: { value: number; onChange: (value: number) => void }) {
+  return (
+    <View className={`flex-1 justify-center gap-4 ${CARD}`} style={CARD_SHADOW}>
+      <View>
+        <Text className="font-inter-bold text-subheading text-ink-emphasis">How many people?</Text>
+        <AppText variant="caption">We&apos;ll size every dish and your grocery list.</AppText>
       </View>
-      <View className="flex-1">
-        <View className="flex-row items-center gap-1.5">{title}</View>
-        <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">{detail}</Text>
-      </View>
-      {trailing}
-    </>
-  );
-  const rowClass = `flex-row items-center gap-3 px-4 py-3.5 ${divided ? "border-t border-ink-emphasis/5" : ""}`;
-  return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} className={`${rowClass} active:bg-primary/5`}>
-      {content}
-    </Pressable>
-  ) : (
-    <View className={rowClass}>{content}</View>
+      <Stepper
+        size="hero"
+        value={value}
+        onChange={onChange}
+        min={1}
+        max={MAX_SERVINGS}
+        decrementLabel="Fewer people"
+        incrementLabel="More people"
+      />
+    </View>
   );
 }
 
-function RowTitle({ children }: { children: ReactNode }) {
-  return <Text className="font-inter-semibold text-body text-ink-emphasis">{children}</Text>;
-}
-
-type PlanDetailsCardProps = {
-  servings: number;
-  onServingsChange: (value: number) => void;
-  /** Days in a new plan (5, or Pro's 5/7 from Settings), starting today. */
+type DaysChoiceProps = {
+  /** Days in a new plan, starting today. The same setting as Settings'
+   *  "Meal plan length". */
   days: number;
-  /** Cups of rice per person with lunch and dinner (0 = not counted). */
-  riceCups: RiceCups;
-  onRiceCupsChange: (value: RiceCups) => void;
-  targets: MacroTargets | null;
-  goal: Goal | null;
-  /** Toggle on: opens the nutrition sheet. */
-  onEnableMacros: () => void;
-  /** Tap the set goal: edit it. */
-  onEditMacros: () => void;
-  /** The targets are your saved nutrition goals (Pro): labelled as such. */
-  fromGoals?: boolean;
-  /** Free: macro goals are Pro (they're nutrition goals). The row shows the
-   *  PRO badge and a lock, and opens the Pro page. */
-  macrosLocked?: boolean;
-  onMacrosLocked?: () => void;
+  onChange: (days: 5 | 7) => void;
+  /** Free: plans are 5 days; picking 7 opens the Pro sheet. */
+  locked?: boolean;
+  onLocked: () => void;
+  /** For what the budget comes to per person, per day. */
+  budget: number;
+  servings: number;
 };
 
-// Everything after the budget, as one grouped card: how many people, how
-// many days, and the optional macro goal.
-export function PlanDetailsCard({
-  servings,
-  onServingsChange,
-  days,
-  riceCups,
-  onRiceCupsChange,
-  targets,
-  goal,
-  onEnableMacros,
-  onEditMacros,
-  fromGoals = false,
-  macrosLocked = false,
-  onMacrosLocked,
-}: PlanDetailsCardProps) {
-  const today = new Date();
-  const goalLabel = GOAL_OPTIONS.find((o) => o.value === goal)?.label;
+const MAX_DAYS = Math.max(...PLAN_LENGTHS);
 
+// 5 or 7 days: one sliding switch, and under it what that choice means. The
+// price rolls to its new amount and the last two days pop in or out.
+export function DaysChoice({ days, onChange, locked = false, onLocked, budget, servings }: DaysChoiceProps) {
+  const reduceMotion = useReduceMotion();
+  const perDay = Math.round(budget / Math.max(1, servings) / Math.max(1, days));
   return (
-    <View className="overflow-hidden rounded-2xl border border-primary/10 bg-white">
-      <DetailRow
-        Icon={Users}
-        title={<RowTitle>People</RowTitle>}
-        detail="Quantities and costs scale to fit"
-        trailing={
-          <Stepper
-            value={servings}
-            onChange={onServingsChange}
-            min={1}
-            max={MAX_SERVINGS}
-            decrementLabel="Fewer people"
-            incrementLabel="More people"
-          />
-        }
+    <View className="gap-4">
+      <SegmentedSwitch
+        fill
+        size="lg"
+        tone="solid"
+        options={PLAN_LENGTHS.map((length) => ({ value: String(length), label: `${length} days${locked && length === 7 ? " · Pro" : ""}` }))}
+        value={String(days)}
+        onChange={(value) => {
+          const next = value === "7" ? 7 : 5;
+          if (next === days) return;
+          if (locked) onLocked();
+          else onChange(next);
+        }}
       />
-      <DetailRow
-        Icon={CalendarDays}
-        divided
-        title={<RowTitle>Days</RowTitle>}
-        detail={`Starting today, ${WEEKDAY.format(today)} ${monthDay(today)}`}
-        trailing={<Text className="font-inter-semibold text-body text-ink-emphasis">{days} days</Text>}
-      />
-      {/* Rice with every meal that goes with rice, counted in the plan's nutrition, cost and
-          grocery list (BUG-9). Chosen before building: the plan is fitted
-          around it. Same stepper as People. */}
-      <DetailRow
-        Icon={CookingPot}
-        divided
-        title={<RowTitle>Rice</RowTitle>}
-        detail={
-          riceCups === 0
-            ? "Not counted in the plan"
-            : `${riceCups} ${riceCups === 1 ? "cup" : "cups"} with each ulam, per person`
-        }
-        trailing={
-          <Stepper
-            value={riceCups}
-            onChange={(value) => onRiceCupsChange(Math.max(0, Math.min(2, value)) as RiceCups)}
-            min={0}
-            max={2}
-            decrementLabel="Less rice"
-            incrementLabel="More rice"
-          />
-        }
-      />
-      {macrosLocked ? (
-        <DetailRow
-          Icon={ChartColumn}
-          tile="accent"
-          divided
-          onPress={onMacrosLocked}
-          accessibilityLabel="Macro goal, a Pro feature. Unlock with Pro"
-          title={
-            <>
-              <RowTitle>Macro goal</RowTitle>
-              <ProBadge />
-            </>
-          }
-          detail="Aim every day at your calories and protein"
-          trailing={<Lock color={colors.accent} size={16} strokeWidth={2.5} />}
+      <View className="overflow-hidden rounded-3xl p-5">
+        <PanelBackdrop />
+        <Text className="font-inter-semibold text-body-lg text-home-name">You can spend</Text>
+        <RollingText
+          value={`₱${perDay.toLocaleString("en-PH")}`}
+          rank={perDay}
+          className="font-inter-extrabold text-hero tracking-display text-white"
         />
-      ) : targets ? (
-        <DetailRow
-          Icon={ChartColumn}
-          tile="accentSoft"
-          divided
-          onPress={onEditMacros}
-          accessibilityLabel="Edit macro goal"
-          title={<RowTitle>{fromGoals ? "Your nutrition goals" : "Macro goal"}</RowTitle>}
-          detail={`${targets.calories.toLocaleString("en-PH")} kcal · ${targets.protein}g protein${goalLabel ? ` · ${goalLabel}` : ""}`}
-          trailing={<ChevronRight color={colors.ink.subtle} size={18} />}
+        <Text className="font-inter-semibold text-body-lg text-white">{servings > 1 ? "per person, per day" : "per day"}</Text>
+        {/* The days it covers. Seven columns either way, so the first five
+            stay put. */}
+        <View
+          className="mt-5 flex-row"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+        >
+          {planDates(new Date(), MAX_DAYS).map((date, i) => (
+            <View key={i} className="h-9 flex-1 items-center">
+              {i < days && (
+                <Animated.View
+                  entering={reduceMotion || i < 5 ? undefined : ZoomIn.delay((i - 5) * 70).springify()}
+                  exiting={reduceMotion ? undefined : ZoomOut.duration(150)}
+                >
+                  <View className="h-9 w-9 items-center justify-center rounded-full bg-white/15">
+                    <Text className="font-inter-semibold text-body text-white">{WEEKDAY_LETTER.format(date)}</Text>
+                  </View>
+                </Animated.View>
+              )}
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** The round check on a choice: filled when it's on, an empty ring when not. */
+export function ChoiceMark({ on }: { on: boolean }) {
+  return (
+    <View className={`h-8 w-8 items-center justify-center rounded-full border ${on ? "border-primary bg-primary" : "border-ink-emphasis/15 bg-white"}`}>
+      {on && <Check color={colors.white} size={18} strokeWidth={3} />}
+    </View>
+  );
+}
+
+type RiceChoiceProps = {
+  servings: number;
+  /** Your cups of rice with each meal that goes with rice (0 = not
+   *  counted); everyone's, until they're split. */
+  cups: RiceCups;
+  onChange: (value: RiceCups) => void;
+  /** Everyone else's cups per meal, together. null: the same as you each. */
+  others: number | null;
+  onOthersChange: (cups: number | null) => void;
+};
+
+// Rice with every meal that goes with rice, counted in the plan's nutrition,
+// cost and grocery list (BUG-9). Chosen before building: the plan is fitted
+// around it. One amount for everyone; only when someone eats differently
+// does it split into you and everyone else.
+export function RiceChoice({ servings, cups, onChange, others, onOthersChange }: RiceChoiceProps) {
+  const reduceMotion = useReduceMotion();
+  const alone = servings === 1;
+  const split = !alone && others !== null;
+  const othersTotal = othersCups(cups, others, servings);
+  const total = cups + othersTotal;
+  return (
+    <View className="gap-3">
+      <View className={`gap-2 ${CARD}`} style={CARD_SHADOW}>
+        <Text className="font-inter-bold text-body-lg text-ink-emphasis">{alone ? "Cups per meal" : split ? "Your cups per meal" : "Cups per person, per meal"}</Text>
+        <Stepper
+          size="hero"
+          value={cups}
+          onChange={(value) => onChange(Math.max(0, Math.min(2, value)) as RiceCups)}
+          min={0}
+          max={2}
+          decrementLabel={split ? "Less rice for you" : "Less rice"}
+          incrementLabel={split ? "More rice for you" : "More rice"}
         />
-      ) : (
-        <DetailRow
-          Icon={ChartColumn}
-          tile="accentSoft"
-          divided
-          title={
-            <RowTitle>
-              Macro goal <Text className="font-inter-regular text-ink-subtle">(Optional)</Text>
-            </RowTitle>
-          }
-          detail="Plan around calories and macros"
-          trailing={<Toggle checked={false} onChange={(on) => on && onEnableMacros()} />}
-        />
+      </View>
+
+      {split && (
+        <Animated.View entering={reduceMotion ? undefined : FadeInUp.duration(240)}>
+          <View className={`gap-2 ${CARD}`} style={CARD_SHADOW}>
+            <Text className="font-inter-bold text-body-lg text-ink-emphasis">
+              {servings === 2 ? "The other person's cups per meal" : `Total cups per meal for the other ${servings - 1}`}
+            </Text>
+            <Stepper
+              size="hero"
+              value={othersTotal}
+              onChange={onOthersChange}
+              min={0}
+              max={maxOthersCups(servings)}
+              decrementLabel="Less rice for everyone else"
+              incrementLabel="More rice for everyone else"
+            />
+          </View>
+        </Animated.View>
       )}
+
+      {!alone && (
+        <>
+          <Text className="text-center font-inter-regular text-body text-ink-subtle">
+            {total === 0 ? (
+              "No rice in this plan"
+            ) : (
+              <>
+                <Text className="font-inter-bold text-primary">
+                  {total} {total === 1 ? "cup" : "cups"}
+                </Text>{" "}
+                in total per meal
+              </>
+            )}
+          </Text>
+          <Pressable
+            onPress={() => onOthersChange(split ? null : othersTotal)}
+            accessibilityRole="button"
+            className="min-h-11 items-center justify-center active:opacity-60"
+          >
+            <Text className="font-inter-semibold text-body text-primary">
+              {split ? "Same amount for everyone" : "Different amount for others?"}
+            </Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** How far along the setup is: one bar per step. */
+export function StepBars({ step, of }: { step: number; of: number }) {
+  return (
+    <View className="flex-1 flex-row gap-1.5" accessible accessibilityRole="progressbar" accessibilityLabel={`Step ${step} of ${of}`}>
+      {Array.from({ length: of }, (_, i) => (
+        <View key={i} className={`h-1.5 flex-1 rounded-full ${i < step ? "bg-primary" : "bg-ink-emphasis/10"}`} />
+      ))}
     </View>
   );
 }

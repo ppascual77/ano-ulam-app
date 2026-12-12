@@ -18,6 +18,9 @@ export type PostPlace = {
   lng: number | null;
 };
 
+/** The AnoUlam recipe the poster cooked. */
+export type PostRecipe = { id: string; name: string; image_url: string | null };
+
 export type FoodPost = {
   id: string;
   user_id: string;
@@ -44,6 +47,8 @@ export type FoodPost = {
   rating: number | null;
   /** Where it was eaten, or null when not tagged. */
   place: PostPlace | null;
+  /** The recipe they cooked, or null when none (or it was taken down). */
+  recipe: PostRecipe | null;
 };
 
 /** Why a post was reported (post_reports.reason). */
@@ -64,6 +69,8 @@ export type PostInput = {
   rating?: number | null;
   /** Null for no place. */
   place?: PostPlace | null;
+  /** Null for no recipe. */
+  recipe?: PostRecipe | null;
 };
 
 const BUCKET = "post-images";
@@ -99,6 +106,7 @@ function toPost(row: FeedRow): FoodPost {
     place: row.place_name
       ? { name: row.place_name, area: row.place_area ?? null, lat: row.place_lat ?? null, lng: row.place_lng ?? null }
       : null,
+    recipe: row.recipe_id ? { id: row.recipe_id, name: row.recipe_name, image_url: row.recipe_image ?? null } : null,
   };
 }
 
@@ -271,6 +279,13 @@ function placeFields(place: PostPlace | null | undefined, previous?: PostPlace |
   };
 }
 
+// The recipe's column: only sent when there's one to save or take off. (A
+// post whose recipe was taken down reads as having none, and keeps its link
+// in case the recipe comes back.)
+function recipeFields(recipe: PostRecipe | null | undefined, previous?: PostRecipe | null) {
+  return recipe || previous ? { recipe_id: recipe?.id ?? null } : {};
+}
+
 /** A new post by the signed-in user. Uploads the photo and reads the link's
  *  preview first. */
 export async function createPost(input: PostInput): Promise<void> {
@@ -281,7 +296,7 @@ export async function createPost(input: PostInput): Promise<void> {
   ]);
   const { error } = await supabase
     .from("food_posts")
-    .insert({ user_id: userId, image_url: imageUrl, ...contentFields(input), ...placeFields(input.place), ...link });
+    .insert({ user_id: userId, image_url: imageUrl, ...contentFields(input), ...placeFields(input.place), ...recipeFields(input.recipe), ...link });
   if (error) {
     await removePostImage(imageUrl === input.image_uri ? null : imageUrl);
     throw error;
@@ -309,7 +324,13 @@ export async function updatePost(previous: FoodPost, input: PostInput): Promise<
   ]);
   const { error } = await supabase
     .from("food_posts")
-    .update({ image_url: imageUrl, ...contentFields(input), ...placeFields(input.place, previous.place), ...link })
+    .update({
+      image_url: imageUrl,
+      ...contentFields(input),
+      ...placeFields(input.place, previous.place),
+      ...recipeFields(input.recipe, previous.recipe),
+      ...link,
+    })
     .eq("id", previous.id);
   if (error) {
     if (newPhoto) await removePostImage(imageUrl);

@@ -14,6 +14,7 @@ import { FoodPostCard } from "@/frontend/core/posts/components/FoodPostCard";
 import { ImageLightbox } from "@/frontend/core/posts/components/ImageLightbox";
 import { PostSkeleton } from "@/frontend/core/posts/components/PostSkeleton";
 import type { FoodPost } from "@/api/posts";
+import { useOpenPostRecipe } from "@/frontend/core/posts/hooks/useOpenPostRecipe";
 import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
 import { useDeleteRecipe, useMyRecipes } from "../../hooks/useProfile";
 import { useLastDefined } from "../../hooks/useLastDefined";
@@ -95,6 +96,9 @@ export function CreatedTab({ posterId, canCreate, onCreate, onEditPost, loadMore
   // (with ingredients) swaps in.
   const detail = useMealDetail();
   const detailMeal = detail.meal;
+  const openRecipe = useOpenPostRecipe(detail.open);
+  // A post's recipe is usually someone else's: no Edit or Delete on those.
+  const ownsDetailMeal = !!detailMeal && recipes.some((meal) => meal.id === detailMeal.id);
 
   const [confirmLive, setConfirmLive] = useState<MealType | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ meal: MealType; fromDetails: boolean } | null>(null);
@@ -195,6 +199,7 @@ export function CreatedTab({ posterId, canCreate, onCreate, onEditPost, loadMore
                   onLike={() => void posts.toggleLike(post)}
                   onOpenPhoto={(uri) => setLightbox({ uri })}
                   onEdit={() => onEditPost(post)}
+                  onOpenRecipe={openRecipe}
                   onDelete={() =>
                     void rewardAtStake("photo_post", post.id).then((stake) => setConfirmRewardPost({ post, days: stake?.days ?? null }))
                   }
@@ -217,7 +222,7 @@ export function CreatedTab({ posterId, canCreate, onCreate, onEditPost, loadMore
         }}
         onNotify={onToast}
         recipeOwner={
-          detailMeal
+          ownsDetailMeal
             ? {
                 onEditRecipe: () => {
                   detail.close();

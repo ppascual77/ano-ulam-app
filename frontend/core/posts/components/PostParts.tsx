@@ -1,11 +1,12 @@
 import { ReactNode, useState } from "react";
-import { Image as RNImage, Platform, Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { Breathing } from "@/frontend/components/ui/Breathing";
 import { openWebUrl } from "@/lib/openWebUrl";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image, type ImageSource } from "expo-image";
 import { BadgeCheck, MapPin, Star } from "lucide-react-native";
-import { Avatar } from "@/frontend/components/ui";
+import { UserAvatar } from "@/frontend/core/users/components/UserAvatar";
+import { OFFICIAL_USER_ID } from "@/frontend/core/users/official";
 import { colors } from "@/frontend/constants/theme";
 import type { PostPlace } from "@/api/posts";
 import { mapsUrl } from "../utils/mapsUrl";
@@ -33,6 +34,15 @@ export function PostAuthor({
   onPress?: () => void;
   place?: PostPlace | null;
 }) {
+  const avatar = <UserAvatar userId={official ? OFFICIAL_USER_ID : null} name={name} imageUri={avatarUrl} size={32} />;
+  const nameRow = (
+    <View className="flex-row items-center gap-1">
+      <Text numberOfLines={1} className="flex-shrink font-inter-semibold text-body text-web-ink">
+        {name}
+      </Text>
+      {official && <BadgeCheck color={colors.white} fill={colors.verified} size={14} />}
+    </View>
+  );
   if (place) {
     return (
       <View className="flex-row items-start gap-2.5 px-4 pt-4">
@@ -45,13 +55,11 @@ export function PostAuthor({
           importantForAccessibility="no-hide-descendants"
           className="pt-0.5"
         >
-          <Avatar name={name} imageUri={avatarUrl ?? undefined} size={32} />
+          {avatar}
         </Pressable>
         <View className="flex-1">
           <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? "button" : undefined}>
-            <Text numberOfLines={1} className="font-inter-semibold text-body text-web-ink">
-              {name}
-            </Text>
+            {nameRow}
           </Pressable>
           <PlaceLine place={place} />
         </View>
@@ -62,15 +70,8 @@ export function PostAuthor({
   return (
     <View className="flex-row items-center gap-2.5 px-4 pt-4">
       <Pressable onPress={onPress} disabled={!onPress} className="flex-1 flex-row items-center gap-2.5">
-        {official ? (
-          <RNImage source={require("@/assets/icon.png")} className="h-8 w-8 rounded-full border border-web-divider" />
-        ) : (
-          <Avatar name={name} imageUri={avatarUrl ?? undefined} size={32} />
-        )}
-        <View className="flex-1 flex-row items-center gap-1">
-          <Text className="font-inter-semibold text-body text-web-ink">{name}</Text>
-          {official && <BadgeCheck color={colors.white} fill={colors.verified} size={14} />}
-        </View>
+        {avatar}
+        <View className="flex-1">{nameRow}</View>
       </Pressable>
       {trailing}
     </View>

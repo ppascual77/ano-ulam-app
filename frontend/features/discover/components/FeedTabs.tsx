@@ -7,7 +7,7 @@ import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Users, Utensils, type LucideIcon } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
-import { Avatar } from "@/frontend/components/ui";
+import { UserAvatar } from "@/frontend/core/users/components/UserAvatar";
 import type { CommunityFace } from "../hooks/useCommunityActivity";
 
 export type DiscoverTab = "recipes" | "community";
@@ -75,7 +75,7 @@ function FaceStack({ faces }: { faces: CommunityFace[] }) {
           className="rounded-full border-white bg-white"
           style={{ borderWidth: FACE_RING, marginLeft: i === 0 ? 0 : -6, zIndex: faces.length - i }}
         >
-          <Avatar name={face.name} imageUri={face.avatarUrl ?? undefined} size={FACE} />
+          <UserAvatar userId={face.id} name={face.name} imageUri={face.avatarUrl} size={FACE} />
         </View>
       ))}
     </View>

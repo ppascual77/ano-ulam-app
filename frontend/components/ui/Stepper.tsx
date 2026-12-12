@@ -9,6 +9,9 @@ import { RollingText } from "./RollingText";
 const SIZES = {
   md: { button: 30, icon: 14, gap: "gap-2", minWidth: 20 },
   lg: { button: 40, icon: 16, gap: "gap-5", minWidth: 28 },
+  // The control is the point of the screen (the planner's steps): a display
+  // number, − and + at the edges of its space, + filled.
+  hero: { button: 52, icon: 22, gap: "justify-between self-stretch", minWidth: 64 },
 } as const;
 
 type StepperProps = {
@@ -27,12 +30,14 @@ function StepButton({
   disabled,
   size,
   label,
+  filled = false,
   children,
 }: {
   onPress: () => void;
   disabled: boolean;
   size: number;
   label: string;
+  filled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -42,9 +47,9 @@ function StepButton({
       pulse="subtle"
       accessibilityLabel={label}
       style={{ width: size, height: size }}
-      className={`items-center justify-center rounded-full border border-ink-emphasis/15 bg-white ${
-        disabled ? "opacity-30" : "active:bg-ink-emphasis/5"
-      }`}
+      className={`items-center justify-center rounded-full border ${
+        filled ? "border-primary bg-primary" : "border-ink-emphasis/15 bg-white"
+      } ${disabled ? "opacity-30" : filled ? "active:opacity-80" : "active:bg-ink-emphasis/5"}`}
     >
       {children}
     </PulsePressable>
@@ -65,16 +70,22 @@ export function Stepper({
   const canDecrement = value > min;
   const canIncrement = max === undefined || value < max;
 
+  const hero = size === "hero";
+
   return (
     <View className={`flex-row items-center ${s.gap}`}>
       <StepButton onPress={() => onChange(value - 1)} disabled={!canDecrement} size={s.button} label={decrementLabel}>
         <Minus color={colors.ink.emphasis} size={s.icon} strokeWidth={2.5} />
       </StepButton>
       <View style={{ minWidth: s.minWidth }} className="items-center">
-        <RollingText value={value} rank={value} className="text-center font-inter-extrabold text-subheading text-ink-emphasis" />
+        <RollingText
+          value={value}
+          rank={value}
+          className={`text-center font-inter-extrabold text-ink-emphasis ${hero ? "text-subhero tracking-display" : "text-subheading"}`}
+        />
       </View>
-      <StepButton onPress={() => onChange(value + 1)} disabled={!canIncrement} size={s.button} label={incrementLabel}>
-        <Plus color={colors.ink.emphasis} size={s.icon} strokeWidth={2.5} />
+      <StepButton onPress={() => onChange(value + 1)} disabled={!canIncrement} size={s.button} label={incrementLabel} filled={hero}>
+        <Plus color={hero ? colors.white : colors.ink.emphasis} size={s.icon} strokeWidth={2.5} />
       </StepButton>
     </View>
   );
