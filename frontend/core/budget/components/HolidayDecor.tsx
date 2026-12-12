@@ -88,14 +88,20 @@ export function HangingOrnaments() {
   );
 }
 
-// Snow dots scattered over the band, as fractions of its size, so they sit
-// the same on any width. Kept off the title's side.
-const SNOW = [
-  [0.52, 0.12, 2.2], [0.6, 0.46, 1.6], [0.47, 0.7, 2], [0.72, 0.84, 1.4],
-  [0.9, 0.64, 2.4], [0.38, 0.92, 1.4], [0.97, 0.3, 1.6], [0.8, 0.08, 1.8],
-] as const;
+// Glitter over the whole band: 38 dots (42 less the ones behind the title)
+// placed by a golden-ratio sequence,
+// which spreads them evenly with no clumps, at fractions of the band's size
+// so they sit the same on any width or height. Most show in the margins and
+// gaps between the tiles; none sit behind the title. Every third is gold.
+const GLITTER = Array.from({ length: 42 }, (_, i) => {
+  const fx = (0.5 + i * 0.6180339887) % 1;
+  const fy = (i + 0.5) / 42;
+  const r = 1.2 + ((i * 7) % 5) * 0.3;
+  return { fx, fy, r, gold: i % 3 === 0 };
+})
+  .filter(({ fx, fy }) => !(fy < 0.14 && fx < 0.62));
 
-/** Faint snow dots over the whole band (sized by its parent). */
+/** Faint white and gold glitter over the whole band (sized by its parent). */
 export function SnowDots({ width, height }: { width: number; height: number }) {
   if (!width || !height) return null;
   return (
@@ -106,8 +112,8 @@ export function SnowDots({ width, height }: { width: number; height: number }) {
       style={{ position: "absolute", top: 0, left: 0, width, height }}
     >
       <Svg width={width} height={height}>
-        {SNOW.map(([fx, fy, r], i) => (
-          <Circle key={i} cx={fx * width} cy={fy * height} r={r} fill={colors.white} fillOpacity={0.35} />
+        {GLITTER.map(({ fx, fy, r, gold }, i) => (
+          <Circle key={i} cx={fx * width} cy={fy * height} r={r} fill={gold ? colors.festive.gold : colors.white} fillOpacity={gold ? 0.55 : 0.35} />
         ))}
       </Svg>
     </View>
