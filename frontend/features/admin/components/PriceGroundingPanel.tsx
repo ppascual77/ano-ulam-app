@@ -112,7 +112,7 @@ export function PriceGroundingPanel() {
 
     setRunError(null);
     setRunning({ done: 0, total: batch.length });
-    // One chunk at a time, not in parallel: parallel chunks hit gpt-5-mini's
+    // One chunk at a time, not in parallel: parallel chunks hit the model's
     // per-minute rate limit. Results still land per chunk, so the first ones
     // are reviewable while the rest are searching.
     for (const part of chunk(batch, PRICE_GROUNDING_MAX_PER_CALL)) {

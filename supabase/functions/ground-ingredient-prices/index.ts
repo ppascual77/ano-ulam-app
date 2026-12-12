@@ -15,21 +15,26 @@
 // (citations + consulted sources), so a made-up link can't slip through
 // as a HIGH match.
 //
-// Cost (OpenAI pricing, Oct 2026): $10 / 1k web_search calls + search
-// content tokens at gpt-5-mini's rate ($0.25 / 1M input). Roughly 2-4¢
-// per ingredient; check the usage dashboard after the first run. The client runs small chunks (see PriceGroundingPanel), never
-// the whole table at once, so spend stays admin-controlled.
+// Cost (OpenAI pricing, Dec 2026): $10 / 1k web_search calls + search
+// content tokens at the model's input rate (gpt-6.1-terra: $1 / 1M).
+// Check the usage dashboard after a run. The client runs small chunks (see
+// PriceGroundingPanel), never the whole table at once, so spend stays
+// admin-controlled.
 import { requireAdmin } from "../_shared/requireAdmin.ts";
+import { TEXT_MODEL } from "../_shared/openai.ts";
 
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
 const OPENAI_URL = "https://api.openai.com/v1/responses";
-// A reasoning model: gpt-4.1-mini supports web_search but rejected the
-// `filters` (allowed_domains) parameter with a 400.
-const MODEL = "gpt-5-mini";
+// The shared admin text model (OPENAI_TEXT_MODEL secret), so a retired model
+// is swapped in one place. It has to be a reasoning model: gpt-4.1-mini
+// supports web_search but rejected the `filters` (allowed_domains) parameter
+// with a 400. This was hard-coded to gpt-5-mini until it shut down on
+// 2026-12-11.
+const MODEL = TEXT_MODEL;
 // Each lookup is one web-searching request (~10-30s with a reasoning
 // model). Kept small so a call (plus rate-limit retries) finishes well
 // inside the edge function's wall-clock limit. CONCURRENCY was 5, which
-// with the client running chunks in parallel hit gpt-5-mini's per-minute
+// with the client running chunks in parallel hit the model's per-minute
 // rate limit; the client now runs chunks one at a time.
 const MAX_PER_CALL = 5;
 const CONCURRENCY = 3;
@@ -112,14 +117,15 @@ type Candidate = {
 };
 
 // What one lookup actually cost, from OpenAI's own response, so the admin
-// sees real spend instead of an estimate. costUsd uses gpt-5-mini list
-// prices (OpenAI pricing page, Oct 2026): $10 / 1k web_search calls,
-// $0.25 / 1M input tokens (search content is billed as input), $2 / 1M
-// output tokens (includes reasoning). Update these if MODEL changes.
+// sees real spend instead of an estimate. costUsd uses gpt-6.1-terra list
+// prices (OpenAI pricing page, Dec 2026, context up to 272K): $10 / 1k
+// web_search calls, $1 / 1M input tokens (search content is billed as
+// input), $5 / 1M output tokens (includes reasoning). Update these if the
+// OPENAI_TEXT_MODEL secret points at another model.
 type Usage = { searchCalls: number; inputTokens: number; outputTokens: number; costUsd: number };
 const COST_PER_SEARCH_CALL = 10 / 1000;
-const COST_PER_INPUT_TOKEN = 0.25 / 1_000_000;
-const COST_PER_OUTPUT_TOKEN = 2 / 1_000_000;
+const COST_PER_INPUT_TOKEN = 1 / 1_000_000;
+const COST_PER_OUTPUT_TOKEN = 5 / 1_000_000;
 
 type PriceResult = (
   | { id: string; confidence: "NONE"; reason: string }
@@ -305,10 +311,11 @@ function sendOpenAIRequest(item: PriceInput, withDomainFilter: boolean) {
       ],
       tool_choice: "required",
       include: ["web_search_call.action.sources"],
-      // Reasoning models reject `temperature`; web_search doesn't work
-      // with "minimal" effort, so "low" is the cheapest that does.
+      // Reasoning models reject `temperature`; web_search didn't work
+      // with gpt-5's "minimal" effort, so "low" (valid on gpt-5 and gpt-6)
+      // is the cheapest setting kept here.
       reasoning: { effort: "low" },
-      // gpt-5 models tend to fire off many searches per request, each
+      // Reasoning models tend to fire off many searches per request, each
       // billed separately; this was the main cost driver (~8¢/ingredient).
       // With allowed_domains, one search usually surfaces several stores.
       max_tool_calls: MAX_SEARCHES_PER_LOOKUP,
