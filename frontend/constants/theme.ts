@@ -43,7 +43,7 @@ export const colors = {
   priceRise: "#B8431D", // tailwind price-rise: Price Watch's "went up" board
   // Same as tailwind.config.js's festive: "Handa for the Holidays" decor
   // (SVG fills take raw values).
-  festive: { red: "#B3261E", gold: "#E8B14A", cream: "#FBF4E8" },
+  festive: { red: "#B3261E", redDeep: "#7A1712", gold: "#E8B14A", cream: "#FBF4E8", blush: "#FCE9E7" },
   tintedBg: "#DFF3E3",
   like: "#EF4444",
   // The composer's STK (sticker) pill: its gradient ring and letters.

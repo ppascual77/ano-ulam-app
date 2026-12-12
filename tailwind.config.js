@@ -64,9 +64,9 @@ module.exports = {
         // dark enough for white text (the drops board's twin of brand-green.dark).
         "price-rise": "#B8431D",
         // Home's "Handa for the Holidays" section only (added 2026-12-12):
-        // the parol red and star gold of its decorations, and the warm cream
-        // panel behind it. Kept to small parts so the photos stay the hero.
-        festive: { red: "#B3261E", gold: "#E8B14A", cream: "#FBF4E8" },
+        // its red band (red into redDeep), the ornaments' gold and cream, and
+        // the blush backing behind the Sweets cards' photos.
+        festive: { red: "#B3261E", redDeep: "#7A1712", gold: "#E8B14A", cream: "#FBF4E8", blush: "#FCE9E7" },
         // Liked-heart red (MealCard). Not a general-purpose brand color.
         // soft: destructive icon tile behind a red icon (Delete Recipe confirm).
         like: { DEFAULT: "#EF4444", soft: "#FEE2E2" },
