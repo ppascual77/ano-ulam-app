@@ -114,9 +114,10 @@ function FeastSkeleton() {
 // Home's "Handa for the Holidays", between Recommendations and Community
 // Favorites: the feast-day dishes for Noche Buena and Media Noche.
 //
-// A deep red band (glossy baubles, a gold star and a gift hanging at its top
-// right, faint snow dots) holds the title and, in December, a countdown. A
-// white sheet rises over the band's lower edge with the dishes: the mains as
+// Edge to edge. A deep red band (glossy baubles, a gold star and a gift
+// hanging at its top right, faint snow dots) holds the title and, in
+// December, a countdown. A white sheet rises over the band's lower edge with
+// the dishes: the mains as
 // one spread (the priciest, the showpiece, as a wide hero; the rest in
 // pairs; an odd one out full width), then "Sweets." as white cards. Red is
 // the frame, the photos stay the hero. Every tile leads with the whole
@@ -150,7 +151,9 @@ export function HolidayFeastSection() {
   let block = 0;
 
   return (
-    <View className="overflow-hidden rounded-3xl bg-festive-redDeep">
+    // Edge to edge: -mx-5 undoes Home's px-5, so the band runs the full
+    // screen width. The sheet's own px-5 lines the dishes up with the page.
+    <View className="-mx-5">
       <LinearGradient
         colors={BAND}
         start={{ x: 0, y: 0 }}
@@ -179,7 +182,10 @@ export function HolidayFeastSection() {
         </View>
       </LinearGradient>
 
-      <View className="mx-2 mb-2 gap-5 rounded-2xl bg-white p-3" style={{ marginTop: -SHEET_OVERLAP }}>
+      {/* The white sheet: rises over the band's lower edge with rounded
+          top corners, then runs on into Home's white page below, so the
+          photos sit on calm white rather than framed in red. */}
+      <View className="gap-5 rounded-t-3xl bg-white px-5 pt-5" style={{ marginTop: -SHEET_OVERLAP }}>
         {isLoading ? (
           <FeastSkeleton />
         ) : (
