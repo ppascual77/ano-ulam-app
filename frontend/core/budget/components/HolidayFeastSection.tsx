@@ -33,39 +33,41 @@ const chunk = <T,>(items: T[], size: number): T[][] =>
 
 const peso = (n: number) => `₱${Math.round(n).toLocaleString("en-PH")}`;
 
-// Under a main's name, the way party trays say it: how many the whole dish
-// is good for and what it costs in all (the big number is one plate's).
+// meal.price is the whole dish (every recipe's ingredients together), as on
+// every meal card. Under a main's name, the way party trays say it: how many
+// it's good for, and that split into one plate.
 function feedsLabel(meal: MealType): string {
   const price = Number(meal.price) || 0;
   const servings = meal.serving_size ?? 0;
-  return servings > 0 ? `Good for ${servings} · ${peso(price * servings)} in all` : `${peso(price)} a plate`;
+  return servings > 0 ? `Good for ${servings} · ${peso(price / servings)} a plate` : "Whole dish";
 }
 
 function MainTile({ meal, size, height, onPress }: { meal: MealType; size: MealPhotoTileSize; height: number; onPress: () => void }) {
+  const price = peso(Number(meal.price) || 0);
   return (
     <MealPhotoTile
       meal={meal}
       size={size}
       height={height}
-      stat={peso(Number(meal.price) || 0)}
+      stat={price}
       caption={feedsLabel(meal)}
       // New feast dishes have few saves yet; a "0" pill would undersell them.
       topRight={null}
       onPress={onPress}
-      accessibilityLabel={`${meal.name}, ${peso(Number(meal.price) || 0)} a plate, ${feedsLabel(meal)}`}
+      accessibilityLabel={`${meal.name}, ${price} for the whole dish, ${feedsLabel(meal)}`}
     />
   );
 }
 
-// A Sweets card: the photo on a blush backing, the name, then the plate
-// price with a round red arrow.
+// A Sweets card: the photo on a blush backing, the name, then the whole
+// dish's price with a round red arrow.
 function SweetCard({ meal, onPress }: { meal: MealType; onPress: () => void }) {
   const price = peso(Number(meal.price) || 0);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${meal.name}, ${price} a plate`}
+      accessibilityLabel={`${meal.name}, ${price} for the whole dish`}
       className="flex-1 gap-2 rounded-2xl border border-web-divider bg-white p-1.5 active:opacity-90"
     >
       <View className="overflow-hidden rounded-xl bg-festive-blush" style={{ height: SWEET_PHOTO_HEIGHT }}>
@@ -117,8 +119,9 @@ function FeastSkeleton() {
 // white sheet rises over the band's lower edge with the dishes: the mains as
 // one spread (the priciest, the showpiece, as a wide hero; the rest in
 // pairs; an odd one out full width), then "Sweets." as white cards. Red is
-// the frame, the photos stay the hero. Every tile leads with one plate's
-// price; mains add what the whole dish feeds and costs.
+// the frame, the photos stay the hero. Every tile leads with the whole
+// dish's price, like every meal card; mains add how many it's good for and
+// what that comes to a plate.
 //
 // Meals come from tags (see core/meals/utils/holiday.ts), filtered by the
 // user's preferences like every Home section. With none to show, the
