@@ -201,7 +201,8 @@ export function HolidayFeastSection() {
   return (
     // Edge to edge: -mx-5 undoes Home's px-5, so the band runs the full
     // screen width; the content's own px-5 lines it up with the page.
-    <View className="-mx-5">
+    // Rounded corners, clipped so the gradient and ornaments follow them.
+    <View className="-mx-5 overflow-hidden rounded-3xl">
       <LinearGradient
         colors={BAND}
         start={{ x: 0, y: 0 }}
