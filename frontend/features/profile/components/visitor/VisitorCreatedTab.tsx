@@ -8,6 +8,7 @@ import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDet
 import { FoodPostCard } from "@/frontend/core/posts/components/FoodPostCard";
 import { ImageLightbox } from "@/frontend/core/posts/components/ImageLightbox";
 import { PostSkeleton } from "@/frontend/core/posts/components/PostSkeleton";
+import { useOpenPostRecipe } from "@/frontend/core/posts/hooks/useOpenPostRecipe";
 import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
 import { usePostModeration } from "@/frontend/core/posts/hooks/usePostModeration";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
@@ -36,6 +37,7 @@ export function VisitorCreatedTab({ userId, loadMoreSignal, onToast }: VisitorCr
   // Report and admin Remove in each post's menu.
   const moderation = usePostModeration(posts, viewerId, onToast);
   const detail = useMealDetail();
+  const openRecipe = useOpenPostRecipe(detail.open);
   const [lightbox, setLightbox] = useState<{ uri: string } | null>(null);
 
   useEffect(() => {
@@ -95,6 +97,7 @@ export function VisitorCreatedTab({ userId, loadMoreSignal, onToast }: VisitorCr
                   currentUserId={viewerId}
                   {...moderation.actionsFor(post)}
                   onLike={() => void posts.toggleLike(post)}
+                  onOpenRecipe={openRecipe}
                   onOpenPhoto={(uri) => setLightbox({ uri })}
                 />
               ))}

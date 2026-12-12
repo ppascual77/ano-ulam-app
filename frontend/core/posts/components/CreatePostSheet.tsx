@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "@/frontend/components/ui/Text";
 import Animated, {
@@ -15,20 +15,27 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
-import { Check, Gift, ImageIcon, X } from "lucide-react-native";
-import { Avatar, BottomSheet, ConfirmSheet, Spinner } from "@/frontend/components/ui";
+import { Check, ChefHat, Gift, ImageIcon, MapPin, Star, X } from "lucide-react-native";
+import { BottomSheet, ConfirmSheet, Spinner } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
+import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
+import { UserAvatar } from "@/frontend/core/users/components/UserAvatar";
+import { OFFICIAL_NAME, isOfficialUser } from "@/frontend/core/users/official";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { usePaysForPro } from "@/frontend/core/pro/store/useProStore";
 import { useProRewardProgress } from "@/frontend/core/pro/hooks/useProRewardProgress";
 import { rewardLossLine, useRewardAtStake } from "@/frontend/core/pro/hooks/useRewardAtStake";
 import { POST_REWARD_DAYS } from "@/frontend/core/pro/proContent";
-import { fetchLinkPreview, type FoodPost, type LinkFields, type PostInput } from "@/api/posts";
+import { fetchLinkPreview, type FoodPost, type LinkFields, type PostInput, type PostPlace, type PostRecipe } from "@/api/posts";
 import type { KlipyKind } from "@/api/klipy";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { KlipyPicker } from "./KlipyPicker";
-import { RatingPicker } from "./RatingPicker";
+import { PlacePickerSheet } from "./PlacePickerSheet";
+import { ComposerAuthor, ComposerChip } from "./ComposerChip";
+import { RatingScores, SHOW_PICK_MS } from "./RatingScores";
+import { RecipePickerSheet } from "./RecipePickerSheet";
 import { compressPostPhoto } from "../utils/compressPostPhoto";
 
 type CreatePostSheetProps = {
@@ -70,6 +77,25 @@ function ToolbarPill({
     <Pressable onPress={onPress} className={`flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 ${tone}`}>
       {icon}
       <Text className={`font-inter-semibold text-small ${text}`}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// The STK pill: ToolbarPill's size in rainbow, with a gradient ring and a
+// color per letter. Picked, it fills with the same soft green as the rest.
+function StickerPill({ active, onPress }: { active: boolean; onPress: () => void }) {
+  const [red, , green, , violet] = colors.rainbow;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Sticker" accessibilityState={{ selected: active }}>
+      <LinearGradient colors={colors.rainbow} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 999, padding: 1.5 }}>
+        <View className={`rounded-full px-3 py-1.5 ${active ? "bg-tinted-bg" : "bg-white"}`}>
+          <Text className="font-inter-bold text-small">
+            <Text style={{ color: red }}>S</Text>
+            <Text style={{ color: green }}>T</Text>
+            <Text style={{ color: violet }}>K</Text>
+          </Text>
+        </View>
+      </LinearGradient>
     </Pressable>
   );
 }
@@ -198,13 +224,31 @@ type AttachedLink = { url: string; preview: LinkFields | null };
 // New-post composer (and editor, for your own posts). Caption plus at most
 // one attachment among photo / GIF / sticker, with an optional link (taken
 // from the caption, see findLink). Can post once there's a caption, a link or
-// any attachment. The rating is optional and never enough to post alone.
+// any attachment. The place, the recipe and the rating are optional and
+// never enough to post alone.
 export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }: CreatePostSheetProps) {
+  // The official account posts as AnoUlam.
+  const userId = useAuth().session?.user.id ?? null;
+  const official = isOfficialUser(userId);
   const [caption, setCaption] = useState("");
   const [link, setLink] = useState<AttachedLink | null>(null);
   const [attachment, setAttachment] = useState<Attachment>(null);
   // The poster's optional 1-10 rating of the meal.
   const [rating, setRating] = useState<number | null>(null);
+  // Its 1-10 is open, under the chips. Picking one closes it a moment later.
+  const [rateOpen, setRateOpen] = useState(false);
+  const rateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pickRating = (score: number) => {
+    setRating(score);
+    if (rateTimer.current) clearTimeout(rateTimer.current);
+    rateTimer.current = setTimeout(() => setRateOpen(false), SHOW_PICK_MS);
+  };
+  // Where it was eaten, also optional.
+  const [place, setPlace] = useState<PostPlace | null>(null);
+  // The AnoUlam recipe they cooked, optional too.
+  const [recipe, setRecipe] = useState<PostRecipe | null>(null);
+  // Which of the two is being picked, in a sheet over this one.
+  const [picking, setPicking] = useState<"place" | "recipe" | null>(null);
   // Which Klipy picker is open inline, if any.
   const [picker, setPicker] = useState<KlipyKind | null>(null);
   // While saving: "preparing" (compressing a picked photo), then "posting".
@@ -275,6 +319,10 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
             : null,
     );
     setRating(editPost?.rating ?? null);
+    setPlace(editPost?.place ?? null);
+    setRecipe(editPost?.recipe ?? null);
+    setRateOpen(false);
+    setPicking(null);
     setPicker(null);
     setPhase(null);
   }, [visible, editPost]);
@@ -317,6 +365,17 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
     setPicker((open) => (open === kind ? null : kind));
   };
 
+  const startPicking = (what: "place" | "recipe") => {
+    // The place search brings its own keyboard up; recipes start as a list.
+    if (what === "recipe") Keyboard.dismiss();
+    setPicker(null);
+    setPicking(what);
+  };
+  const stopPicking = () => {
+    Keyboard.dismiss();
+    setPicking(null);
+  };
+
   const submit = async (photoRemovalConfirmed = false) => {
     if (!canPost) return;
     if (!photoRemovalConfirmed && editPost?.image_url && attachment?.kind !== "photo") {
@@ -353,6 +412,8 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
         link_url: postLink?.url ?? null,
         link_preview: postLink?.preview ?? null,
         rating,
+        place,
+        recipe,
       });
     } finally {
       setPhase(null);
@@ -417,8 +478,7 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
         active={picker === "gifs" || attachment?.kind === "gif"}
         onPress={() => togglePicker("gifs")}
       />
-      <ToolbarPill
-        label="STK"
+      <StickerPill
         active={picker === "stickers" || attachment?.kind === "sticker"}
         onPress={() => togglePicker("stickers")}
       />
@@ -439,24 +499,45 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
   );
 
   return (
-    // Can't be closed mid-save (the post would still go up, unseen).
+    // Can't be closed mid-save (the post would still go up, unseen). Android's
+    // back button closes the place or recipe search first, keeping the draft.
     <BottomSheet
       visible={visible}
-      onClose={posting ? () => {} : onClose}
+      onClose={posting ? () => {} : picking ? stopPicking : onClose}
       heightPercent={0.9}
       overlay={
-        <ConfirmSheet
-          presentation="inline"
-          visible={!!confirmPhotoRemoval}
-          title="Remove the photo?"
-          body={confirmPhotoRemoval ? rewardLossLine("post", confirmPhotoRemoval.days, "Removing its photo") : undefined}
-          confirmLabel="Remove and save"
-          onCancel={() => setConfirmPhotoRemoval(null)}
-          onConfirm={() => {
-            setConfirmPhotoRemoval(null);
-            void submit(true);
-          }}
-        />
+        <>
+          <PlacePickerSheet
+            visible={picking === "place"}
+            onClose={stopPicking}
+            onSelect={(picked) => {
+              setPlace(picked);
+              setPicking(null);
+            }}
+            keyboardSpace={keyboardSpace}
+          />
+          <RecipePickerSheet
+            visible={picking === "recipe"}
+            onClose={stopPicking}
+            onSelect={(picked) => {
+              setRecipe(picked);
+              setPicking(null);
+            }}
+            keyboardSpace={keyboardSpace}
+          />
+          <ConfirmSheet
+            presentation="inline"
+            visible={!!confirmPhotoRemoval}
+            title="Remove the photo?"
+            body={confirmPhotoRemoval ? rewardLossLine("post", confirmPhotoRemoval.days, "Removing its photo") : undefined}
+            confirmLabel="Remove and save"
+            onCancel={() => setConfirmPhotoRemoval(null)}
+            onConfirm={() => {
+              setConfirmPhotoRemoval(null);
+              void submit(true);
+            }}
+          />
+        </>
       }
     >
       <View className="flex-1 px-5 pt-10">
@@ -493,26 +574,71 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
             the toolbar, so they stay reachable when the keyboard or a picker
             takes space. */}
         <ScrollView
-          className={`flex-1 ${posting ? "opacity-50" : ""}`}
+          // To the sheet's edges, so the chips can scroll off them.
+          className={`-mx-5 flex-1 ${posting ? "opacity-50" : ""}`}
+          contentContainerClassName="px-5"
           pointerEvents={posting ? "none" : "auto"}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View className="mt-5 flex-row gap-3">
-            <Avatar name={author.name} imageUri={author.avatarUrl ?? undefined} size={40} />
-            <TextInput
-              value={caption}
-              onChangeText={changeCaption}
-              placeholder="What did you eat?"
-              placeholderTextColor={colors.webInk.muted}
-              multiline
-              autoFocus
-              // Typing again closes a GIF/sticker picker: the keyboard takes
-              // its place under the toolbar.
-              onFocus={() => setPicker(null)}
-              className="flex-1 pt-2 font-inter-regular text-body text-web-ink"
+          <View className="mt-4">
+            <ComposerAuthor
+              name={official ? OFFICIAL_NAME : author.name}
+              recipe={recipe?.name}
+              place={place?.name}
+              avatar={<UserAvatar userId={userId} name={author.name} imageUri={author.avatarUrl} size={48} />}
             />
           </View>
+
+          {/* What can be added to the post. Edge to edge: a chip cut off at
+              the side says there's more. */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            className="-mx-5 mt-4"
+            contentContainerClassName="gap-2 px-5"
+          >
+            <ComposerChip
+              icon={<MapPin color={colors.like} size={16} />}
+              label="Place"
+              value={place?.name}
+              onPress={() => startPicking("place")}
+              onRemove={() => setPlace(null)}
+            />
+            <ComposerChip
+              icon={<ChefHat color={colors.brandGreen.DEFAULT} size={16} />}
+              label="Recipe"
+              value={recipe?.name}
+              onPress={() => startPicking("recipe")}
+              onRemove={() => setRecipe(null)}
+            />
+            <ComposerChip
+              icon={<Star color={colors.accent} fill={rating != null ? colors.accent : "none"} size={16} />}
+              label="Rate"
+              value={rating != null ? `${rating}/10` : null}
+              expanded={rateOpen}
+              onPress={() => setRateOpen(!rateOpen)}
+              onRemove={() => {
+                setRating(null);
+                setRateOpen(false);
+              }}
+            />
+          </ScrollView>
+          <RatingScores open={rateOpen} value={rating} onPick={pickRating} />
+
+          <TextInput
+            value={caption}
+            onChangeText={changeCaption}
+            placeholder="What did you eat?"
+            placeholderTextColor={colors.webInk.muted}
+            multiline
+            autoFocus
+            // Typing again closes a GIF/sticker picker: the keyboard takes
+            // its place under the toolbar.
+            onFocus={() => setPicker(null)}
+            className="mt-4 font-inter-regular text-body-lg text-web-ink"
+          />
 
           {link && (
             <Animated.View entering={FadeIn.duration(150)} className="mt-4">
@@ -545,8 +671,6 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
               {removeAttachmentButton}
             </View>
           )}
-
-          <RatingPicker value={rating} onChange={setRating} />
           <View className="h-4" />
         </ScrollView>
 

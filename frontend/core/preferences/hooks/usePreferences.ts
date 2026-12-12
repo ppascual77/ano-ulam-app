@@ -91,7 +91,13 @@ export function usePreferences() {
   const guest = useLocalPreferences((s) => s.guest);
   const prefs = local ?? (isSignedIn ? parseUserPreferences(profile.data?.preferences) : guest ?? parseUserPreferences(null));
 
+  // Signed in but the account's preferences aren't here yet: `prefs` is only
+  // the defaults, and saving those would wipe what the account has (its
+  // allergies too). Changes wait until they've loaded.
+  const unknown = isSignedIn && !local && !profile.data;
+
   const setPrefs = (next: UserPreferences) => {
+    if (unknown && !useLocalPreferences.getState().prefs) return;
     useLocalPreferences.setState({ prefs: next });
     if (isSignedIn) updateProfile.mutate({ preferences: next });
     else saveGuest(next);

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { router } from "expo-router";
@@ -10,8 +10,15 @@ import { MealCard } from "@/frontend/core/meals/components/card/MealCard";
 import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDetailSheet";
 import { useRealMeals } from "@/frontend/core/meals/hooks/useRealMeals";
 import { useStableShuffle } from "@/frontend/core/meals/hooks/useStableShuffle";
+import { FoodPostCard } from "@/frontend/core/posts/components/FoodPostCard";
 import { ImageLightbox } from "@/frontend/core/posts/components/ImageLightbox";
 import { OFFICIAL_POSTS, OfficialPostCard } from "@/frontend/core/posts/components/OfficialPostCard";
+import { PostSkeleton } from "@/frontend/core/posts/components/PostSkeleton";
+import { useOpenPostRecipe } from "@/frontend/core/posts/hooks/useOpenPostRecipe";
+import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
+import { usePostModeration } from "@/frontend/core/posts/hooks/usePostModeration";
+import { OFFICIAL_USER_ID } from "@/frontend/core/users/official";
+import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { ProfileHeader } from "../ProfileHeader";
 import { ProfileScaffold } from "../ProfileScaffold";
 import { OFFICIAL_TABS, type ProfileTab } from "../ProfileTabBar";
@@ -120,28 +127,53 @@ function OfficialRecipesTab({ onToast }: { onToast: Toast }) {
   );
 }
 
-// The official account's posts (none yet) then the two guide posts.
-function OfficialPostsTab() {
-  const [lightbox, setLightbox] = useState<number | null>(null);
+// The official account's posts, newest first, then the two guide posts.
+// Guests (who can't read the feed) get the guides alone.
+function OfficialPostsTab({ loadMoreSignal, onToast }: { loadMoreSignal: number; onToast: Toast }) {
+  const viewerId = useAuth().session?.user.id ?? null;
+  const posts = usePostList({ userId: OFFICIAL_USER_ID, pageSize: 10 });
+  const moderation = usePostModeration(posts, viewerId, onToast);
+  const detail = useMealDetail();
+  const openRecipe = useOpenPostRecipe(detail.open);
+  const [lightbox, setLightbox] = useState<{ uri: string } | number | null>(null);
+
+  useEffect(() => {
+    if (loadMoreSignal > 0) void posts.loadMore();
+    // Only on a new signal.
+  }, [loadMoreSignal]);
 
   return (
-    <View className="gap-6 pb-6">
-      {OFFICIAL_POSTS.map((post) => (
-        <OfficialPostCard
-          key={post.guideRoute}
+    <View className="gap-3 pb-6">
+      {posts.loading && <PostSkeleton framed />}
+      {posts.posts.map((post) => (
+        <FoodPostCard
+          key={post.id}
           post={post}
-          onOpenPhoto={(image) => setLightbox(image)}
+          framed
+          currentUserId={viewerId}
+          {...moderation.actionsFor(post)}
+          onLike={() => void posts.toggleLike(post)}
+          onOpenPhoto={(uri) => setLightbox({ uri })}
+          onOpenRecipe={openRecipe}
         />
       ))}
+      {posts.loadingMore && <PostSkeleton framed />}
+      {!posts.hasMore &&
+        OFFICIAL_POSTS.map((post) => (
+          <OfficialPostCard key={post.guideRoute} post={post} framed onOpenPhoto={(image) => setLightbox(image)} />
+        ))}
+      <MealDetailSheet meal={detail.meal} loading={detail.loading} onClose={detail.close} onNotify={onToast} />
+      {moderation.sheets}
       <ImageLightbox source={lightbox} onClose={() => setLightbox(null)} />
     </View>
   );
 }
 
 // The official AnoUlam profile body: branded header, Recipes / Posts tabs.
-// Used by /profile/anoulam and by the own profile of the official account.
-export function OfficialProfileView({ onToast }: { onToast: Toast }) {
-  const [tab, setTab] = useState<ProfileTab>("recipes");
+export function OfficialProfileView({ initialTab = "recipes", onToast }: { initialTab?: "recipes" | "posts"; onToast: Toast }) {
+  const [tab, setTab] = useState<ProfileTab>(initialTab);
+  // Bumped near the bottom: load more posts.
+  const [loadMoreSignal, setLoadMoreSignal] = useState(0);
 
   return (
     <ProfileScaffold
@@ -173,12 +205,13 @@ export function OfficialProfileView({ onToast }: { onToast: Toast }) {
       tabs={OFFICIAL_TABS}
       activeTab={tab}
       onTabChange={setTab}
+      onNearEnd={() => tab === "posts" && setLoadMoreSignal((n) => n + 1)}
       miniName="AnoUlam"
       miniAvatar={(size) => (
         <Image source={require("@/assets/icon.png")} className="rounded-full" style={{ width: size, height: size }} />
       )}
     >
-      {tab === "recipes" ? <OfficialRecipesTab onToast={onToast} /> : <OfficialPostsTab />}
+      {tab === "recipes" ? <OfficialRecipesTab onToast={onToast} /> : <OfficialPostsTab loadMoreSignal={loadMoreSignal} onToast={onToast} />}
     </ProfileScaffold>
   );
 }

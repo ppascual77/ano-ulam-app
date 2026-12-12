@@ -29,7 +29,27 @@ export type RiceCup = { calories: number; protein: number; carbs: number; fats: 
 export type RiceIngredient = { id: string; name: string; displayName: string | null; category: string | null };
 /** A plan's rice: how many cups, one cup's numbers, and the catalog rice
  *  (absent while it loads: the grocery list then has no Rice line yet). */
-export type PlanRice = { cups: RiceCups; cup: RiceCup; ingredient?: RiceIngredient };
+export type PlanRice = {
+  /** Your cups per meal: what your calories and macro goal count. */
+  cups: RiceCups;
+  /** Everyone else's cups per meal, added together. Absent: they each eat
+   *  as much as you. Only the cost and the grocery list use it. */
+  others?: number;
+  cup: RiceCup;
+  ingredient?: RiceIngredient;
+};
+
+/** The most rice one person is planned for, for everyone else's total. */
+const MAX_CUPS_EACH = 3;
+export const maxOthersCups = (servings: number) => MAX_CUPS_EACH * Math.max(0, servings - 1);
+
+/** Everyone else's cups per meal: their own total, or the same as you each. */
+export const othersCups = (cups: number, others: number | null | undefined, servings: number) =>
+  servings <= 1 ? 0 : Math.min(others ?? cups * (servings - 1), maxOthersCups(servings));
+
+/** Cups cooked per meal, for everyone. */
+export const potCups = (rice: Pick<PlanRice, "cups" | "others"> | null | undefined, servings: number) =>
+  rice ? rice.cups + othersCups(rice.cups, rice.others, servings) : 0;
 
 type RiceRow = {
   calories: number | string | null;
@@ -90,11 +110,14 @@ export function riceCupsFor(_slot: MealSlot, meal: PlannerMeal, rice: PlanRice |
 }
 
 /** A plan's length when nothing else says (free accounts; Pro can pick 7
- *  in Settings). A plan's own length is plan.days.length. */
+ *  in the planner or Settings). A plan's own length is plan.days.length. */
 export const PLAN_DAYS = 5;
 export const PLAN_LENGTHS = [5, 7] as const;
 export const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
 export const SLOT_LABELS: Record<MealSlot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
+
+/** Which meals a day plans, always in the day's order. */
+export const inSlotOrder = (slots: readonly MealSlot[]) => SLOTS.filter((slot) => slots.includes(slot));
 
 // Which of today's meals is up next, by the time of day: breakfast until
 // 10, lunch until 3, then dinner ("Tonight"). Home's plan card and
@@ -102,6 +125,14 @@ export const SLOT_LABELS: Record<MealSlot, string> = { breakfast: "Breakfast", l
 export function upNextSlot(now = new Date()): MealSlot {
   const h = now.getHours();
   return h < 10 ? "breakfast" : h < 15 ? "lunch" : "dinner";
+}
+
+/** The day's meal that's up next, skipping ones that aren't planned. With
+ *  nothing left today, its last meal, as `passed`. */
+export function upNextMeal(meals: PlannedMeal[], now = new Date()): PlannedMeal & { passed: boolean } {
+  const from = SLOTS.indexOf(upNextSlot(now));
+  const next = meals.find((m) => SLOTS.indexOf(m.slot) >= from);
+  return next ? { ...next, passed: false } : { ...meals[meals.length - 1], passed: true };
 }
 
 export type PlannedMeal = { slot: MealSlot; meal: PlannerMeal };
@@ -120,7 +151,19 @@ export const perServing = (meal: PlannerMeal) => Number(meal.price) / (meal.serv
 
 /** One meal's cost for everyone, with its rice. */
 export const mealCost = (slot: MealSlot, meal: PlannerMeal, servings: number, rice?: PlanRice | null) =>
-  (perServing(meal) + riceCupsFor(slot, meal, rice) * (rice?.cup.price ?? 0)) * servings;
+  perServing(meal) * servings + (meal.ownCarb ? 0 : potCups(rice, servings) * (rice?.cup.price ?? 0));
+
+/** A day's share of the budget, by how many of the plan's meals it has. */
+export const dayBudgetOf = (plan: MealPlan, day: PlanDay) =>
+  (plan.budget * day.meals.length) / plan.days.reduce((sum, d) => sum + d.meals.length, 0);
+
+/** The daily goal for a day that plans only some meals (a third each, like
+ *  fitsGoals): the rest is eaten somewhere else. */
+export function targetsForMeals<T extends MacroTargets | null>(targets: T, meals: number): T {
+  if (!targets || meals >= SLOTS.length) return targets;
+  const part = (n: number) => Math.round((n * meals) / SLOTS.length);
+  return { calories: part(targets.calories), protein: part(targets.protein), carbs: part(targets.carbs), fats: part(targets.fats) } as T;
+}
 
 // The day's totals for one person (macros) and for everyone (cost), with
 // the plan's rice.
@@ -170,12 +213,6 @@ export function planDates(from = new Date(), length: number = PLAN_DAYS): Date[]
   });
 }
 
-const COMBO_TRIES = 60;
-// With a nutrition goal: many more combinations a day, so days that land on
-// target are found when the catalog has them (BUG-9: 60 random tries left
-// days at 38-70% of a 2,050 kcal goal).
-const GOAL_TRIES = 400;
-
 // ---- Fitting a day to the goal --------------------------------------------------
 // On target: calories within 85-115% of the goal and protein at 85% or more,
 // for one person (rice included). Off target scores far worse than any repeat,
@@ -223,11 +260,14 @@ type GenerateInput = {
   /** Days in the plan (PLAN_LENGTHS). */
   length?: number;
   rice?: PlanRice | null;
+  /** The meals each day plans, by day (at least one); all three if absent. */
+  daySlots?: MealSlot[][];
 };
 
 type PickDayInput = {
   bySlot: Record<MealSlot, PlannerMeal[]>;
-  date: Date;
+  /** The meals this day plans. */
+  slots: MealSlot[];
   servings: number;
   dayBudget: number;
   targets: MacroTargets | null;
@@ -235,25 +275,89 @@ type PickDayInput = {
   used: Map<string, number>;
   random: () => number;
   rice: PlanRice | null;
+  /** Look for the cheapest day instead (still on goal first), for what a
+   *  budget would have to be. */
+  cheapest?: boolean;
 };
 
-// The best of COMBO_TRIES random breakfast/lunch/dinner combinations for one
-// day: within budget, then closest to the targets, then least repetitive.
-function pickDay({ bySlot, date, servings, dayBudget, targets, used, random, rice }: PickDayInput): PlannedMeal[] | null {
-  let best: { meals: PlannedMeal[]; score: number } | null = null;
-  const tries = targets ? GOAL_TRIES : COMBO_TRIES;
-  for (let i = 0; i < tries; i++) {
-    const meals = SLOTS.map((slot) => ({ slot, meal: bySlot[slot][Math.floor(random() * bySlot[slot].length)] }));
-    // No dish twice in one day (a meal tagged for breakfast and lunch, e.g.
-    // silog, could otherwise fill both).
-    if (new Set(meals.map(({ meal }) => meal.id)).size < meals.length) continue;
-    const totals = dayTotals({ date, meals }, servings, rice);
-    if (totals.cost > dayBudget) continue;
-    let score = meals.reduce((sum, { meal }) => sum + (used.get(meal.id as string) ?? 0) * 1.5, 0);
-    if (targets) score += goalPenalty(totals, targets);
-    if (!best || score < best.score) best = { meals, score };
-  }
-  return best?.meals ?? null;
+// Per slot, the dishes a day is picked from: enough to find a day that fits
+// when there is one, few enough to try every combination on a phone.
+const BEST_VALUE = 25;
+const CHEAPEST = 10;
+const ANY = 20;
+// A day off the goal loses to any on it, short of heavy repeats.
+const MISS_PENALTY = 6;
+const REPEAT_PENALTY = 1.5;
+
+// Every combination of the day's meals (one per slot, from a shortlist) is
+// tried: within budget, then on goal, then least repetitive. Random picks
+// used to miss days that fit (264 combinations at ₱150 a person hit a 2,050
+// kcal goal; 400 random tries found one day in seven).
+function pickDay({ bySlot, slots, servings, dayBudget, targets, used, random, rice, cheapest = false }: PickDayInput): PlannedMeal[] | null {
+  const shortlists = slots.map((slot) => {
+    const all = bySlot[slot].map((meal) => {
+      const cups = riceCupsFor(slot, meal, rice);
+      return {
+        slot,
+        meal,
+        cost: mealCost(slot, meal, servings, rice),
+        calories: meal.calories + cups * (rice?.cup.calories ?? 0),
+        protein: meal.protein + cups * (rice?.cup.protein ?? 0),
+        repeat: (used.get(meal.id as string) ?? 0) * REPEAT_PENALTY + random() * 0.4,
+        value: 0,
+      };
+    });
+    if (targets) {
+      for (const c of all) c.value = (c.calories / targets.calories + c.protein / targets.protein) / Math.max(1, c.cost);
+    }
+    const chosen = new Set(all.slice().sort((x, y) => y.value - x.value || x.repeat - y.repeat).slice(0, BEST_VALUE));
+    for (const c of all.slice().sort((x, y) => x.cost - y.cost).slice(0, CHEAPEST)) chosen.add(c);
+    let extra = 0;
+    for (const c of all.slice().sort((x, y) => x.repeat - y.repeat)) {
+      if (extra >= ANY) break;
+      if (!chosen.has(c)) {
+        chosen.add(c);
+        extra++;
+      }
+    }
+    return [...chosen].sort((x, y) => x.cost - y.cost);
+  });
+  if (shortlists.some((list) => list.length === 0)) return null;
+  // The least the slots after each one can cost, to stop early.
+  const restMin = shortlists.map((_, i) => shortlists.slice(i + 1).reduce((sum, list) => sum + list[0].cost, 0));
+
+  type Candidate = (typeof shortlists)[number][number];
+  let best: Candidate[] | null = null;
+  let bestScore = Infinity;
+  const picked: Candidate[] = [];
+  const visit = (depth: number, cost: number, calories: number, protein: number, repeat: number) => {
+    if (depth === shortlists.length) {
+      let score = repeat;
+      if (targets) {
+        score += goalPenalty({ calories, protein }, targets);
+        if (dayGoalGap({ calories, protein }, targets)) score += MISS_PENALTY;
+      }
+      // On goal first, then pesos (a repeat weighs about ₱10 a person).
+      if (cheapest) score = (score - repeat) * 1000 + cost / servings + repeat * 7;
+      if (score < bestScore) {
+        bestScore = score;
+        best = picked.slice();
+      }
+      return;
+    }
+    for (const c of shortlists[depth]) {
+      const total = cost + c.cost;
+      if (total + restMin[depth] > dayBudget) break; // Cheapest first: the rest cost more.
+      // No dish twice in one day (a meal tagged for breakfast and lunch,
+      // e.g. silog, could otherwise fill both).
+      if (picked.some((other) => other.meal.id === c.meal.id)) continue;
+      picked.push(c);
+      visit(depth + 1, total, calories + c.calories, protein + c.protein, repeat + c.repeat);
+      picked.pop();
+    }
+  };
+  visit(0, 0, 0, 0, 0);
+  return (best as Candidate[] | null)?.map(({ slot, meal }) => ({ slot, meal })) ?? null;
 }
 
 const groupBySlot = (pool: PlannerMeal[]) =>
@@ -269,10 +373,10 @@ export function regenerateDay(pool: PlannerMeal[], plan: MealPlan, dayIndex: num
   );
   return pickDay({
     bySlot: groupBySlot(pool),
-    date: plan.days[dayIndex].date,
+    slots: plan.days[dayIndex].meals.map((m) => m.slot),
     servings: plan.servings,
-    dayBudget: plan.budget / plan.days.length,
-    targets: plan.targets,
+    dayBudget: dayBudgetOf(plan, plan.days[dayIndex]),
+    targets: targetsForMeals(plan.targets, plan.days[dayIndex].meals.length),
     used,
     random: Math.random,
     rice: plan.rice ?? null,
@@ -280,28 +384,95 @@ export function regenerateDay(pool: PlannerMeal[], plan: MealPlan, dayIndex: num
 }
 
 // Builds a plan of `length` days (5, or 7 for Pro; breakfast, lunch, dinner)
-// within budget: each day may spend an equal share of it. Tries random combinations
-// per day and keeps the best one: under budget first, then (with a macro
+// within budget: each day may spend a share of it by its number of meals.
+// Keeps each day's best combination: under budget first, then (with a macro
 // goal) closest to the calorie and protein targets, and least repetitive.
 // Returns null when no day can be filled within budget.
-export function generatePlan({ pool, budget, servings, targets, from = new Date(), seed = 0, length = PLAN_DAYS, rice = null }: GenerateInput): MealPlan | null {
+export function generatePlan({ pool, budget, servings, targets, from = new Date(), seed = 0, length = PLAN_DAYS, rice = null, daySlots }: GenerateInput): MealPlan | null {
   const dates = planDates(from, length);
   const bySlot = groupBySlot(pool);
-  if (SLOTS.some((slot) => bySlot[slot].length === 0)) return null;
+  const slotsByDay = dates.map((_, i) => inSlotOrder(daySlots?.[i] ?? SLOTS));
+  if (slotsByDay.some((slots) => slots.length === 0 || slots.some((slot) => bySlot[slot].length === 0))) return null;
 
-  const dayBudget = budget / dates.length;
+  const mealCount = slotsByDay.reduce((sum, slots) => sum + slots.length, 0);
   const random = seededRandom(Math.round(budget) * 31 + servings * 7 + startOfDay(from).getTime() / 86400000 + seed);
   const used = new Map<string, number>();
   const days: PlanDay[] = [];
 
-  for (const date of dates) {
-    const meals = pickDay({ bySlot, date, servings, dayBudget, targets, used, random, rice });
+  for (const [i, date] of dates.entries()) {
+    const slots = slotsByDay[i];
+    const dayBudget = (budget * slots.length) / mealCount;
+    const dayTargets = targetsForMeals(targets, slots.length);
+    const meals = pickDay({ bySlot, slots, servings, dayBudget, targets: dayTargets, used, random, rice });
     if (!meals) return null;
     for (const { meal } of meals) used.set(meal.id as string, (used.get(meal.id as string) ?? 0) + 1);
     days.push({ date, meals });
   }
 
   return { days, budget, servings, targets, rice };
+}
+
+/** How many of the plan's days land on `targets` (per person, a day). */
+export const daysOnGoal = (plan: MealPlan, targets: MacroTargets) =>
+  plan.days.filter((d) => !dayGoalGap(dayTotals(d, plan.servings, plan.rice), targetsForMeals(targets, d.meals.length))).length;
+
+// Suggested budgets are rounded up to this.
+const BUDGET_STEP = 50;
+
+// The least budget that gets every day planned, and on goal when there is
+// one; null when no budget does.
+function budgetThatWorks(input: GenerateInput): number | null {
+  const { pool, servings, targets, length = PLAN_DAYS, rice = null, daySlots } = input;
+  const bySlot = groupBySlot(pool);
+  const slotsByDay = Array.from({ length }, (_, i) => inSlotOrder(daySlots?.[i] ?? SLOTS));
+  const used = new Map<string, number>();
+  const random = seededRandom(1);
+  let perMeal = 0;
+  for (const slots of slotsByDay) {
+    const meals = pickDay({ bySlot, slots, servings, dayBudget: Infinity, targets: targetsForMeals(targets, slots.length), used, random, rice, cheapest: true });
+    if (!meals) return null;
+    for (const { meal } of meals) used.set(meal.id as string, (used.get(meal.id as string) ?? 0) + 1);
+    // A day's share of the budget goes by its meals, so the priciest day
+    // per meal decides.
+    perMeal = Math.max(perMeal, meals.reduce((sum, m) => sum + mealCost(m.slot, m.meal, servings, rice), 0) / slots.length);
+  }
+  let budget = perMeal * slotsByDay.reduce((sum, slots) => sum + slots.length, 0);
+  // The real planner has the last word.
+  for (let i = 0; i < 4; i++) {
+    const rounded = Math.ceil(budget / BUDGET_STEP) * BUDGET_STEP;
+    const plan = generatePlan({ ...input, budget: rounded });
+    if (plan && (!targets || daysOnGoal(plan, targets) === plan.days.length)) return rounded;
+    budget *= 1.1;
+  }
+  return null;
+}
+
+export type PlanAdvice = {
+  /** Days that would hit the goal; null when there'd be no plan at all. */
+  onGoal: number | null;
+  days: number;
+  /** A budget that would fix it, when one would. */
+  budget: number | null;
+  /** One more cup of rice a meal would fix it on this budget. */
+  moreRice: boolean;
+};
+
+/** What's wrong with a plan before it's built: no plan on this budget, or
+ *  days that would miss the goal. null when it's all fine. */
+export function planAdvice(input: GenerateInput, cup: RiceCup): PlanAdvice | null {
+  const days = input.length ?? PLAN_DAYS;
+  const works = (plan: MealPlan | null) => !!plan && (!input.targets || daysOnGoal(plan, input.targets) === plan.days.length);
+  const plan = generatePlan(input);
+  if (works(plan)) return null;
+  const cups = input.rice?.cups ?? 0;
+  const moreRice = !!plan && cups < 2 && works(generatePlan({ ...input, rice: { cup, ...input.rice, cups: (cups + 1) as RiceCups } }));
+  const budget = budgetThatWorks(input);
+  return {
+    onGoal: plan && input.targets ? daysOnGoal(plan, input.targets) : null,
+    days,
+    budget: budget !== null && budget > input.budget ? budget : null,
+    moreRice,
+  };
 }
 
 // Other meals for a slot (the Swap sheet), cheapest first, excluding the
@@ -312,7 +483,7 @@ export function swapOptions(pool: PlannerMeal[], plan: MealPlan, dayIndex: numbe
   const othersCost = day.meals
     .filter((m) => m.slot !== slot)
     .reduce((sum, m) => sum + mealCost(m.slot, m.meal, plan.servings, plan.rice), 0);
-  const dayBudget = plan.budget / plan.days.length;
+  const dayBudget = dayBudgetOf(plan, day);
   // Not the current pick, nor a dish already in another of the day's slots.
   const inDay = new Set(day.meals.map(({ meal }) => meal.id));
   return pool

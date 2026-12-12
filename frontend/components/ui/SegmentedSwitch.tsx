@@ -26,6 +26,8 @@ const THUMB_BASE = {
   backgroundColor: colors.white,
 } as const;
 
+const THUMB_SOLID = { borderColor: colors.primary, backgroundColor: colors.primary } as const;
+
 type SegmentedSwitchOption<T extends string> = { value: T; label: string };
 
 // Label size + padding per size. The thumb measures the options, so it
@@ -45,9 +47,12 @@ type SegmentedSwitchProps<T extends string> = {
   /** Spans its parent's width, options sharing it equally (the Meal
    *  Planner's Breakfast / Lunch / Dinner tabs). */
   fill?: boolean;
+  /** "soft" (default): white thumb, green label. "solid": green thumb, white
+   *  label, for a switch that's the main choice on its screen. */
+  tone?: "soft" | "solid";
 };
 
-export function SegmentedSwitch<T extends string>({ options, value, onChange, size = "sm", fill = false }: SegmentedSwitchProps<T>) {
+export function SegmentedSwitch<T extends string>({ options, value, onChange, size = "sm", fill = false, tone = "soft" }: SegmentedSwitchProps<T>) {
   const sizing = SIZES[size];
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
   // Each option's measured width; the thumb's position and size come from
@@ -84,7 +89,7 @@ export function SegmentedSwitch<T extends string>({ options, value, onChange, si
     <View className={`flex-row overflow-hidden rounded-full bg-web-divider/70 p-1 ${fill ? "self-stretch" : "self-start"}`} accessibilityRole="radiogroup">
       {/* Plain style, no className: NativeWind re-applies className styles
           on re-render and can knock out Reanimated's animated values. */}
-      <Animated.View style={[THUMB_BASE, thumbStyle]} />
+      <Animated.View style={[THUMB_BASE, tone === "solid" && THUMB_SOLID, thumbStyle]} />
       {options.map((option, index) => {
         const selected = index === selectedIndex;
         return (
@@ -99,7 +104,7 @@ export function SegmentedSwitch<T extends string>({ options, value, onChange, si
             accessibilityState={{ selected }}
             className={`rounded-full ${sizing.option} ${fill ? "flex-1 items-center" : ""}`}
           >
-            <Text className={`font-inter-semibold ${sizing.text} ${selected ? "text-primary" : "text-ink-subtle"}`}>{option.label}</Text>
+            <Text className={`font-inter-semibold ${sizing.text} ${selected ? (tone === "solid" ? "text-white" : "text-primary") : "text-ink-subtle"}`}>{option.label}</Text>
           </Pressable>
         );
       })}

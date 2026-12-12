@@ -9,6 +9,18 @@ import type { Database } from "@/lib/database.types";
 
 type FeedRow = Database["public"]["Functions"]["get_food_posts"]["Returns"][number];
 
+/** Where the meal was eaten. A place typed by hand has only its name. */
+export type PostPlace = {
+  name: string;
+  /** "9th Avenue, Taguig". */
+  area: string | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+/** The AnoUlam recipe the poster cooked. */
+export type PostRecipe = { id: string; name: string; image_url: string | null };
+
 export type FoodPost = {
   id: string;
   user_id: string;
@@ -33,6 +45,10 @@ export type FoodPost = {
   hidden_reason: "reports" | "admin" | null;
   /** The poster's own 1-10 rating of the meal, or null when not rated. */
   rating: number | null;
+  /** Where it was eaten, or null when not tagged. */
+  place: PostPlace | null;
+  /** The recipe they cooked, or null when none (or it was taken down). */
+  recipe: PostRecipe | null;
 };
 
 /** Why a post was reported (post_reports.reason). */
@@ -51,6 +67,10 @@ export type PostInput = {
   sticker_url?: string | null;
   /** 1-10, or null for no rating. */
   rating?: number | null;
+  /** Null for no place. */
+  place?: PostPlace | null;
+  /** Null for no recipe. */
+  recipe?: PostRecipe | null;
 };
 
 const BUCKET = "post-images";
@@ -83,6 +103,10 @@ function toPost(row: FeedRow): FoodPost {
     hidden: !!row.hidden,
     hidden_reason: row.hidden_reason === "reports" || row.hidden_reason === "admin" ? row.hidden_reason : null,
     rating: row.rating ?? null,
+    place: row.place_name
+      ? { name: row.place_name, area: row.place_area ?? null, lat: row.place_lat ?? null, lng: row.place_lng ?? null }
+      : null,
+    recipe: row.recipe_id ? { id: row.recipe_id, name: row.recipe_name, image_url: row.recipe_image ?? null } : null,
   };
 }
 
@@ -244,6 +268,24 @@ function contentFields(input: PostInput) {
   };
 }
 
+// The place's columns: only sent when there's one to save or take off.
+function placeFields(place: PostPlace | null | undefined, previous?: PostPlace | null) {
+  if (!place && !previous) return {};
+  return {
+    place_name: place?.name ?? null,
+    place_area: place?.area ?? null,
+    place_lat: place?.lat ?? null,
+    place_lng: place?.lng ?? null,
+  };
+}
+
+// The recipe's column: only sent when there's one to save or take off. (A
+// post whose recipe was taken down reads as having none, and keeps its link
+// in case the recipe comes back.)
+function recipeFields(recipe: PostRecipe | null | undefined, previous?: PostRecipe | null) {
+  return recipe || previous ? { recipe_id: recipe?.id ?? null } : {};
+}
+
 /** A new post by the signed-in user. Uploads the photo and reads the link's
  *  preview first. */
 export async function createPost(input: PostInput): Promise<void> {
@@ -252,7 +294,9 @@ export async function createPost(input: PostInput): Promise<void> {
     input.image_uri ? (isLocalUri(input.image_uri) ? uploadPostImage(input.image_uri, userId) : input.image_uri) : null,
     input.link_url ? linkFieldsFor(input) : NO_LINK,
   ]);
-  const { error } = await supabase.from("food_posts").insert({ user_id: userId, image_url: imageUrl, ...contentFields(input), ...link });
+  const { error } = await supabase
+    .from("food_posts")
+    .insert({ user_id: userId, image_url: imageUrl, ...contentFields(input), ...placeFields(input.place), ...recipeFields(input.recipe), ...link });
   if (error) {
     await removePostImage(imageUrl === input.image_uri ? null : imageUrl);
     throw error;
@@ -280,7 +324,13 @@ export async function updatePost(previous: FoodPost, input: PostInput): Promise<
   ]);
   const { error } = await supabase
     .from("food_posts")
-    .update({ image_url: imageUrl, ...contentFields(input), ...link })
+    .update({
+      image_url: imageUrl,
+      ...contentFields(input),
+      ...placeFields(input.place, previous.place),
+      ...recipeFields(input.recipe, previous.recipe),
+      ...link,
+    })
     .eq("id", previous.id);
   if (error) {
     if (newPhoto) await removePostImage(imageUrl);

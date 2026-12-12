@@ -1,8 +1,8 @@
 import { useProStore } from "@/frontend/core/pro/store/useProStore";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { BackHandler, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInDown, FadeInLeft, FadeInRight, FadeInUp } from "react-native-reanimated";
 import { Image } from "expo-image";
@@ -23,11 +23,13 @@ import { useSavedGroceryList } from "@/frontend/core/grocery/hooks/useSavedGroce
 import { FullGroceryListSheet } from "@/frontend/core/grocery/components/FullGroceryListSheet";
 import { GroceryMealPicker } from "@/frontend/core/grocery/components/GroceryMealPicker";
 import { usePantry } from "@/frontend/core/pantry/hooks/usePantry";
-import { PLAN_DAYS, dayGoalGap, dayLabel, dayTotals, formatPeso, generatePlan, monthDay, mealCost, regenerateDay, riceCupsFor, swapOptions, type MealPlan, type MealSlot, type PlannerMeal } from "../utils/generatePlan";
+import { PLAN_DAYS, dayGoalGap, dayLabel, dayTotals, formatPeso, generatePlan, monthDay, mealCost, othersCups, planAdvice, planDates, regenerateDay, riceCupsFor, swapOptions, targetsForMeals, type MealPlan, type MealSlot, type PlanAdvice, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
 import { goalsFromTargets, targetsFromGoals, type MacroTargets } from "@/frontend/core/nutrition/macros";
 import { useNutritionGoals } from "@/frontend/core/preferences/hooks/useNutritionGoals";
 import { usePreferences } from "@/frontend/core/preferences/hooks/usePreferences";
-import { BudgetHero, PlanDetailsCard, parseBudget } from "../components/PlannerInputs";
+import { BudgetField, DaysChoice, PeopleCard, RiceChoice, StepBars, StepTitle, parseBudget } from "../components/PlannerInputs";
+import { MacroGoalCard, MealsChoice } from "../components/PlannerMealsPage";
+import { PlanAdviceCard, PlannerSummary } from "../components/PlannerSummary";
 import { MacroGoalSheet } from "@/frontend/core/nutrition/components/MacroGoalSheet";
 import { GeneratingView } from "../components/GeneratingView";
 import { MealPlannerIntro } from "../components/MealPlannerIntro";
@@ -38,7 +40,8 @@ import { SwapMealSheet } from "../components/PlannerSheets";
 import { ProFeatureSheet, type ProFeatureKey } from "@/frontend/core/pro/components/ProFeatureSheet";
 import { track } from "@/frontend/core/analytics/analytics";
 
-// Meal Planner: setup (budget, people, optional macro goal) -> a short
+// Meal Planner: setup in five steps (budget and people; days;
+// which meals; rice and an optional macro goal; a summary) -> a short
 // timed "Planning your week" checklist -> a 5-day plan from today, from the
 // real catalog within budget. The plan is saved to the account and opens
 // again until it ends (useSavedMealPlan). Free users get day 1; days 2-5
@@ -57,6 +60,12 @@ const LOCKED_DAYS_COPY = (days: number) => ({
 // TODO: gate this behind a first-time-user flag (the auto tour).
 const SHOW_INTRO = true;
 
+const SETUP_STEPS = 5;
+const ADVICE_DELAY_MS = 350;
+// Shorter phones drop the first step's illustration, so both its questions
+// fit without scrolling.
+const ILLUSTRATION_MIN_HEIGHT = 800;
+
 
 export default function MealPlannerScreen() {
   const store = usePlannerStore();
@@ -69,19 +78,72 @@ export default function MealPlannerScreen() {
   // The intro's dot lands as the period of "Let's plan your week.".
   // Never with Reduce motion on (Settings, or the phone's own setting).
   const reduceMotion = useReduceMotion();
+  // The setup's steps: budget and people, days, meals, rice and goal, then
+  // a summary of them all.
+  const [step, setStep] = useState(1);
   const introOnce = useIntroOnce("meal-planner");
   const intro = usePageIntro({
-    enabled: SHOW_INTRO && !reduceMotion && store.stage === "setup" && !savedPlan.loading && introOnce.due,
+    enabled: SHOW_INTRO && !reduceMotion && store.stage === "setup" && step === 1 && !savedPlan.loading && introOnce.due,
     onFinish: introOnce.markSeen,
   });
 
+  const stepDirection = useRef<1 | -1 | 0>(0);
+  const goToStep = (next: number) => {
+    stepDirection.current = next > step ? 1 : -1;
+    setStep(next);
+  };
+  // Opened from the summary to change one thing: Done (or back) returns
+  // there, not through the other steps.
+  const [editing, setEditing] = useState(false);
+  const editStep = (next: number) => {
+    setEditing(true);
+    goToStep(next);
+  };
+  const toSummary = () => {
+    setEditing(false);
+    goToStep(SETUP_STEPS);
+  };
+  const stepBack = () => (editing ? toSummary() : goToStep(step - 1));
+  const { height: windowHeight } = useWindowDimensions();
+  const pastFirstStep = store.stage === "setup" && (step > 1 || editing);
+  // Past the first step, going back (Android's button, like the arrow) is
+  // one step back (or to the summary). The iPhone's back swipe would leave the planner, so it
+  // waits for the first step.
+  const navigation = useNavigation();
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !pastFirstStep });
+    if (!pastFirstStep) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      stepBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [navigation, pastFirstStep, step, editing]);
   const [macroSheetOpen, setMacroSheetOpen] = useState(false);
   const [featureSheet, setFeatureSheet] = useState<ProFeatureKey | null>(null);
   // Pro: the nutrition goals from Settings, offered as the macro goal.
   const nutritionGoals = useNutritionGoals();
-  // Pro: 5 or 7 days per new plan (Settings); everyone else 5.
+  // Pro: 5 or 7 days per new plan (chosen here or in Settings, one saved
+  // preference); everyone else 5.
   const { prefs, update } = usePreferences();
   const planLength = isPro ? prefs.planner_defaults.days : PLAN_DAYS;
+  // The meals planned every day, and on one day (its own, when it differs).
+  const usualMeals = prefs.planner_defaults.meals;
+  const mealsOn = (date: Date) => usePlannerStore.getState().dayMeals[date.toDateString()] ?? usualMeals;
+  const riceOthers = othersCups(store.riceCups, store.riceOthers, store.servings);
+  // Regenerating or editing a plan keeps the meals its days skip.
+  const keepPlanMeals = () => {
+    const current = usePlannerStore.getState().plan;
+    if (!current) return;
+    store.setDayMeals(
+      Object.fromEntries(
+        current.days.flatMap((day) => {
+          const slots = day.meals.map((m) => m.slot);
+          return slots.join() === usualMeals.join() ? [] : [[day.date.toDateString(), slots]];
+        }),
+      ),
+    );
+  };
   const goalTargets = useMemo(() => (nutritionGoals ? targetsFromGoals(nutritionGoals) : null), [nutritionGoals]);
   // Pro with goals: every new plan aims at them (kept in step if they change
   // in Settings), unless the macro goal is switched off for this visit.
@@ -148,7 +210,8 @@ export default function MealPlannerScreen() {
     router.push({ pathname: "/pro", params: { ...copy, source: "locked_day" } });
   // Macro goals are Pro (they're the nutrition goals): a free user's plans
   // never use targets, even ones set before (e.g. while Pro).
-  const targets = isPro ? store.targets : null;
+  // A plan saved without one still regenerates for the saved nutrition goals.
+  const targets = isPro ? (store.targets ?? (goalsOff ? null : goalTargets)) : null;
   const openGrocery = (scope: "day" | "all") => {
     if (scope === "all" && !isPro) return openPro();
     setGroceryScope(scope);
@@ -167,10 +230,36 @@ export default function MealPlannerScreen() {
     }
   };
 
+  // What the plan is built from.
+  const planInput = () => {
+    const others = store.servings > 1 && store.riceOthers !== null ? riceOthers : undefined;
+    return {
+      pool,
+      budget,
+      servings: store.servings,
+      targets,
+      length: planLength,
+      rice: store.riceCups > 0 || others ? { cups: store.riceCups, others, cup: riceCup, ingredient: riceIngredient } : null,
+      daySlots: planDates(new Date(), planLength).map(mealsOn),
+    };
+  };
+
+  // On the summary: whether this can work, worked out once the step has
+  // slid in (it plans the week a few times over).
+  const [advice, setAdvice] = useState<PlanAdvice | null>(null);
+  const onSummary = store.stage === "setup" && step === SETUP_STEPS && !poolLoading && budget > 0;
+  const adviceKey = JSON.stringify([budget, store.servings, store.riceCups, store.riceOthers, targets, planLength, usualMeals, store.dayMeals]);
+  useEffect(() => {
+    setAdvice(null);
+    if (!onSummary) return;
+    const timer = setTimeout(() => setAdvice(planAdvice(planInput(), riceCup)), ADVICE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [onSummary, adviceKey, pool, riceCup]);
+
   // seed: a fresh one from "Regenerate", for a different plan.
   const build = (seed = 0) => {
-    const rice = store.riceCups > 0 ? { cups: store.riceCups, cup: riceCup, ingredient: riceIngredient } : null;
-    const next = generatePlan({ pool, budget, servings: store.servings, targets, seed, length: planLength, rice });
+    if (seed !== 0) keepPlanMeals();
+    const next = generatePlan({ ...planInput(), seed });
     store.setPlan(next);
     selectDay(0);
     store.setStage("generating");
@@ -229,9 +318,9 @@ export default function MealPlannerScreen() {
     showToast("Your last plan, starting today");
   };
 
-  // Budget / Nutrition on the plan (IMP-1): the same days, budget, people
-  // and rice planned again, aiming at the goal or not. Swaps are replaced.
-  const replan = (nextTargets: MacroTargets | null) => {
+  // A goal set from the plan ("Set your goals"): the same days, budget,
+  // people and rice planned again, aiming at it. Swaps are replaced.
+  const replan = (nextTargets: MacroTargets) => {
     const current = usePlannerStore.getState().plan;
     if (!current) return;
     const next = generatePlan({
@@ -242,30 +331,23 @@ export default function MealPlannerScreen() {
       from: current.days[0].date,
       length: current.days.length,
       rice: current.rice ?? null,
+      daySlots: current.days.map((day) => day.meals.map((m) => m.slot)),
     });
     if (!next) return showToast("Couldn't plan these days again. Try Regenerate.", "error");
     store.setPlan(next);
     setSelectedMeal(0);
     void persist(next);
-    showToast(nextTargets ? "Planned for your nutrition goal" : "Planned for your budget");
+    setPlanTab(null);
+    showToast("Planned for your nutrition goal");
   };
-  // The goal the Nutrition side aims at: the plan's own, else (Pro) the
+  // Budget / Nutrition tabs on the plan (IMP-1): which summary shows, never
+  // which meals are planned. null: whichever the plan was built for.
+  const [planTab, setPlanTab] = useState<PlanFocus | null>(null);
+  // The goal Nutrition measures against: the plan's own, else (Pro) the
   // goals from Settings or this planner.
   const focusTargets = plan?.targets ?? (isPro ? (goalTargets ?? store.targets) : null);
-  const planFocus: PlanFocus | null = !isPro || !focusTargets ? null : plan?.targets ? "nutrition" : "budget";
-  const switchFocus = (focus: PlanFocus) => {
-    if (focus === planFocus) return;
-    if (focus === "nutrition") {
-      if (!focusTargets) return;
-      store.setTargets(focusTargets, goalTargets ? (nutritionGoals?.goal ?? null) : store.goal);
-      setGoalsOff(false);
-      replan(focusTargets);
-    } else {
-      store.setTargets(null);
-      if (goalTargets) setGoalsOff(true);
-      replan(null);
-    }
-  };
+  const planFocus: PlanFocus | null = !isPro || !focusTargets ? null : (planTab ?? (plan?.targets ? "nutrition" : "budget"));
+  const shownGoal = planFocus === "budget" ? null : planFocus === "nutrition" ? focusTargets : (plan?.targets ?? null);
 
   // A swap you can see (IMP-14): the card cross-fades and glows, the day's
   // totals roll with a "−₱12" / "+80 kcal" chip, and the toast says what
@@ -282,8 +364,8 @@ export default function MealPlannerScreen() {
     const kcal = Math.round(meal.calories - before.calories);
     const pesoText = peso ? `${formatPeso(Math.abs(peso))} ${peso < 0 ? "less" : "more"}` : null;
     const kcalText = kcal ? `${Math.abs(kcal).toLocaleString("en-PH")} kcal ${kcal < 0 ? "less" : "more"}` : null;
-    // The chip follows the card on screen: kcal with a goal, else pesos.
-    const delta = current.targets
+    // The chip follows the tab on screen: kcal on Nutrition, else pesos.
+    const delta = shownGoal
       ? kcal
         ? `${kcal < 0 ? "−" : "+"}${Math.abs(kcal).toLocaleString("en-PH")} kcal`
         : null
@@ -317,16 +399,23 @@ export default function MealPlannerScreen() {
   return (
     <Screen edges={["top"]} padded={false} dismissKeyboardOnTap={false}>
       {/* Opened from Home's "Plan your week" card (no longer a tab). */}
-      <View className="px-5 pt-2">
+      <View className="flex-row items-center gap-4 px-5 pt-2">
         {/* While planning, back cancels to the setup instead. */}
         <Pressable
-          onPress={() => (store.stage === "generating" ? store.setStage("setup") : router.back())}
+          onPress={() => (store.stage === "generating" ? store.setStage("setup") : pastFirstStep ? stepBack() : router.back())}
           hitSlop={10}
           accessibilityLabel="Back"
           className="h-9 w-9 justify-center"
         >
           <ArrowLeft color={colors.webInk.DEFAULT} size={20} />
         </Pressable>
+        {store.stage === "setup" && !savedPlan.loading && (
+          <>
+            <StepBars step={step} of={SETUP_STEPS} />
+            {/* As wide as the arrow, so the bars sit centered. */}
+            <View className="w-9" />
+          </>
+        )}
       </View>
       {store.stage === "setup" && savedPlan.loading && (
         <View className="flex-1 justify-center">
@@ -336,70 +425,160 @@ export default function MealPlannerScreen() {
 
       {store.stage === "setup" && !savedPlan.loading && (
         <Animated.View key="setup" entering={FadeInUp.duration(250)} className="flex-1">
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerClassName="gap-4 px-5 pb-6 pt-2">
-            {/* Same title style as "Price Watch." and "Browse." (20px from
-                the edge like every screen); its period is where the intro's
-                dot lands. */}
-            <View>
-              <LandingTitle dotRef={intro.targetRef} showDot={intro.landed}>
-                Let&apos;s plan your week
-              </LandingTitle>
-              <AppText variant="caption">
-                {firstName ? (
-                  <>
-                    Hello, <Text className="font-inter-semibold text-primary">{firstName}</Text>!
-                  </>
-                ) : (
-                  "Hello!"
-                )}{" "}
-                Set a budget and we&apos;ll plan {planLength} days of meals, with the grocery list.
-              </AppText>
-            </View>
+          <ScrollView
+            key={step}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            contentContainerClassName="grow px-5 pb-6 pt-4"
+          >
+            {/* Each step slides in from the side you moved towards. */}
+            <Animated.View
+              className="flex-1 gap-4"
+              entering={stepDirection.current === 0 ? undefined : (stepDirection.current === 1 ? FadeInRight : FadeInLeft).duration(240)}
+            >
+              {step === 1 && (
+                <>
+                  {/* Same title style as "Price Watch." and "Browse." (20px
+                      from the edge like every screen); its period is where
+                      the intro's dot lands. */}
+                  <View>
+                    <LandingTitle dotRef={intro.targetRef} showDot={intro.landed}>
+                      Let&apos;s plan your week
+                    </LandingTitle>
+                    <AppText variant="caption">
+                      {firstName ? (
+                        <>
+                          Hello, <Text className="font-inter-semibold text-primary">{firstName}</Text>!
+                        </>
+                      ) : (
+                        "Hello!"
+                      )}{" "}
+                      Start with your budget and who&apos;s eating.
+                    </AppText>
+                  </View>
 
-            {/* The meal-planning illustration (onboarding's), between the title
-                and the budget. Still under Reduce motion. */}
-            <Animated.View entering={FadeInDown.delay(40).duration(320)} className="items-center">
-              <Image
-                source={require("@/assets/onboarding/slide-3.gif")}
-                style={{ width: 180, height: 174 }}
-                contentFit="contain"
-                autoplay={!reduceMotion}
-                accessibilityIgnoresInvertColors
-              />
-            </Animated.View>
+                  {/* The meal-planning illustration (onboarding's), between
+                      the title and the budget. Still under Reduce motion. */}
+                  {windowHeight >= ILLUSTRATION_MIN_HEIGHT && (
+                    <View className="items-center">
+                      <Image
+                        source={require("@/assets/onboarding/slide-3.gif")}
+                        style={{ width: 180, height: 174 }}
+                        contentFit="contain"
+                        autoplay={!reduceMotion}
+                        accessibilityIgnoresInvertColors
+                      />
+                    </View>
+                  )}
+                  <BudgetField value={store.budget} onChange={store.setBudget} servings={store.servings} />
+                  <PeopleCard value={store.servings} onChange={store.setServings} />
+                </>
+              )}
 
-            <Animated.View entering={FadeInDown.delay(80).duration(320)}>
-              <BudgetHero value={store.budget} onChange={store.setBudget} servings={store.servings} days={planLength} />
-            </Animated.View>
-            <Animated.View entering={FadeInDown.delay(140).duration(320)}>
-              <PlanDetailsCard
-                servings={store.servings}
-                onServingsChange={store.setServings}
-                riceCups={store.riceCups}
-                onRiceCupsChange={store.setRiceCups}
-                days={planLength}
-                targets={targets}
-                goal={store.goal}
-                onEnableMacros={() => setMacroSheetOpen(true)}
-                onEditMacros={() => setMacroSheetOpen(true)}
-                fromGoals={usingGoals}
-                macrosLocked={!isPro}
-                // The Nutrition goals reel, like the other locks with one
-                // (BUG-10: it went straight to the Pro page).
-                onMacrosLocked={() => setFeatureSheet("goals")}
-              />
+              {step === 2 && (
+                <>
+                  <StepTitle title="How many days?" detail="Your plan starts today." />
+                  <DaysChoice
+                    days={planLength}
+                    onChange={(days) => update((current) => ({ ...current, planner_defaults: { ...current.planner_defaults, days } }))}
+                    locked={!isPro}
+                    onLocked={() => setFeatureSheet("planLength")}
+                    budget={budget}
+                    servings={store.servings}
+                  />
+                </>
+              )}
+
+              {step === 3 && (
+                <>
+                  <StepTitle title="Which meals?" detail="Switch off any you don't need. Your budget goes to the rest." />
+                  <MealsChoice
+                    days={planLength}
+                    meals={usualMeals}
+                    onMealsChange={(meals) => update((current) => ({ ...current, planner_defaults: { ...current.planner_defaults, meals } }))}
+                    dayMeals={store.dayMeals}
+                    onDayMealsChange={store.setDayMeals}
+                    pool={pool}
+                  />
+                </>
+              )}
+
+              {step === 4 && (
+                <>
+                  <StepTitle title="How much rice?" detail="We'll count it in your budget and groceries." />
+                  <RiceChoice
+                    servings={store.servings}
+                    cups={store.riceCups}
+                    onChange={store.setRiceCups}
+                    others={store.riceOthers}
+                    onOthersChange={store.setRiceOthers}
+                  />
+                  <View className="mt-4">
+                    <StepTitle title="Any nutrition goal?" detail="We'll pick dishes that get you there." />
+                  </View>
+                  <MacroGoalCard
+                    targets={targets}
+                    goal={store.goal}
+                    onPress={() => setMacroSheetOpen(true)}
+                    fromGoals={usingGoals}
+                    locked={!isPro}
+                    // The Nutrition goals reel, like the other locks with
+                    // one (BUG-10: it went straight to the Pro page).
+                    onLocked={() => setFeatureSheet("goals")}
+                    servings={store.servings}
+                    riceCups={store.riceCups}
+                    mealsPerDay={planDates(new Date(), planLength).map((date) => mealsOn(date).length)}
+                  />
+                </>
+              )}
+
+              {step === SETUP_STEPS && (
+                <>
+                  <StepTitle title="Looking good!" detail="One last look before we start planning." />
+                  {advice && (
+                    <Animated.View entering={FadeIn.duration(220)}>
+                      <PlanAdviceCard
+                        advice={advice}
+                        budget={budget}
+                        servings={store.servings}
+                        onUseBudget={(amount) => {
+                          store.setBudget(amount.toLocaleString("en-PH"));
+                          showToast(advice.onGoal === null ? `Nice! That covers all ${planLength} days` : `Nice! All ${planLength} days on goal`);
+                        }}
+                        onMoreRice={() => {
+                          store.setRiceCups(Math.min(2, store.riceCups + 1) as RiceCups);
+                          showToast(`Nice! All ${planLength} days on goal`);
+                        }}
+                      />
+                    </Animated.View>
+                  )}
+                  <PlannerSummary
+                    budget={budget}
+                    servings={store.servings}
+                    days={planLength}
+                    meals={usualMeals}
+                    dayMeals={store.dayMeals}
+                    riceCups={store.riceCups}
+                    riceOthers={store.riceOthers}
+                    targets={targets}
+                    goal={store.goal}
+                    goalLocked={!isPro}
+                    onEdit={editStep}
+                  />
+                </>
+              )}
             </Animated.View>
           </ScrollView>
 
-          {/* Pinned under the form, so it's always in reach (and above the
-              keyboard's done key). */}
+          {/* Pinned under the steps, so it's always in reach. */}
           <View className="border-t border-ink-emphasis/5 bg-white px-5 pt-3" style={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
             <Button
-              label={`Plan my ${planLength} days`}
-              icon={<ArrowRight color={colors.white} size={18} />}
+              label={editing ? "Done" : step < SETUP_STEPS ? "Next" : `Plan my ${planLength} days`}
+              icon={editing ? undefined : <ArrowRight color={colors.white} size={18} />}
               iconPosition="right"
-              onPress={() => build()}
-              disabled={budget <= 0 || poolLoading}
+              onPress={() => (editing ? toSummary() : step < SETUP_STEPS ? goToStep(step + 1) : build())}
+              disabled={budget <= 0 || (step === SETUP_STEPS && poolLoading)}
             />
           </View>
         </Animated.View>
@@ -425,7 +604,13 @@ export default function MealPlannerScreen() {
             We couldn't find enough meals that fit your preferences and budget.
           </Text>
           <View className="mt-3 w-full">
-            <Button label="Try Again" onPress={() => store.setStage("setup")} />
+            <Button
+              label="Try Again"
+              onPress={() => {
+                toSummary();
+                store.setStage("setup");
+              }}
+            />
           </View>
         </Animated.View>
       )}
@@ -476,12 +661,12 @@ export default function MealPlannerScreen() {
               focus={planFocus}
               targets={focusTargets}
               locked={!isPro}
-              onChange={switchFocus}
+              onChange={setPlanTab}
               onSetGoals={() => (isPro ? setMacroSheetOpen(true) : setFeatureSheet("goals"))}
             />
             {(() => {
-              if (!plan.targets) return null;
-              const onTarget = plan.days.filter((d) => !dayGoalGap(dayTotals(d, plan.servings, plan.rice), plan.targets)).length;
+              if (!shownGoal) return null;
+              const onTarget = plan.days.filter((d) => !dayGoalGap(dayTotals(d, plan.servings, plan.rice), targetsForMeals(shownGoal, d.meals.length))).length;
               if (onTarget === plan.days.length) return null;
               return (
                 <Text className="shrink text-right font-inter-regular text-small text-ink-subtle">
@@ -511,6 +696,14 @@ export default function MealPlannerScreen() {
             >
               <SummaryRow
                 plan={plan}
+                goal={shownGoal}
+                fix={
+                  !isPro
+                    ? undefined
+                    : !plan.targets && focusTargets
+                      ? { label: "Plan for my goal", onPress: () => replan(focusTargets) }
+                      : { label: "Adjust my plan", onPress: () => setConfirm("edit") }
+                }
                 day={plan.days[Math.min(selectedDay, plan.days.length - 1)]}
                 delta={swapFx && swapFx.dayIndex === selectedDay && swapFx.delta ? { text: swapFx.delta, key: swapFx.key } : null}
               />
@@ -590,13 +783,19 @@ export default function MealPlannerScreen() {
         title={confirmKind.current === "edit" ? "Edit your plan details?" : "Regenerate your plan?"}
         body={
           confirmKind.current === "edit"
-            ? "You'll go back to your budget, people and nutrition goal. Building again replaces this plan."
+            ? "You'll see everything you set up, ready to change. Building again replaces this plan."
             : `We'll plan a fresh ${shownDays} days with the same budget and settings. Your current meals and swaps will be replaced.`
         }
         confirmLabel={confirmKind.current === "edit" ? "Edit details" : "Regenerate"}
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
-          afterConfirm.current = confirm === "edit" ? () => store.setStage("setup") : () => build(Date.now() % 100000);
+          afterConfirm.current = confirm === "edit"
+            ? () => {
+                keepPlanMeals();
+                toSummary();
+                store.setStage("setup");
+              }
+            : () => build(Date.now() % 100000);
           setConfirm(null);
         }}
         onClosed={() => {

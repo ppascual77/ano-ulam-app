@@ -28,6 +28,9 @@ const GOALS: Goal[] = ["lose", "build", "maintain"];
 const savedRiceCups = (value: number | null | undefined): RiceCups | null =>
   (RICE_CUP_OPTIONS as number[]).includes(value as number) ? (value as RiceCups) : null;
 
+// Everyone else's cups per meal; null when they eat the same as you.
+const savedRiceOthers = (row: MealPlanRow): number | null => (row.servings > 1 ? (row.rice_cups_others ?? null) : null);
+
 function parseTargets(value: Json | null): MacroTargets | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const { calories, protein, carbs, fats } = value as Record<string, unknown>;
@@ -66,7 +69,10 @@ function rebuildPlan(
   for (const [i, entry] of row.days.entries()) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
     const ids = entry as Record<string, unknown>;
-    const meals = SLOTS.map((slot) => ({ slot, meal: typeof ids[slot] === "string" ? byId.get(ids[slot] as string) : undefined }));
+    // A slot that isn't there was skipped; one whose meal is gone isn't.
+    const slots = SLOTS.filter((slot) => slot in ids);
+    if (slots.length === 0) return null;
+    const meals = slots.map((slot) => ({ slot, meal: typeof ids[slot] === "string" ? byId.get(ids[slot] as string) : undefined }));
     if (meals.some((m) => !m.meal)) return null;
     days.push({ date: dates[i], meals: meals as { slot: MealSlot; meal: PlannerMeal }[] });
   }
@@ -89,7 +95,8 @@ export function useSavedMealPlan() {
   const { cup: riceCup, ingredient: riceIngredient, ownCarbIds } = usePlannerRice();
   const riceOf = (row: MealPlanRow): PlanRice | null => {
     const cups = savedRiceCups(row.rice_cups);
-    return cups ? { cups, cup: riceCup, ingredient: riceIngredient } : null;
+    const others = savedRiceOthers(row) ?? undefined;
+    return cups !== null && (cups > 0 || !!others) ? { cups, others, cup: riceCup, ingredient: riceIngredient } : null;
   };
   // Every catalog meal (not just what preferences allow now), one serving,
   // so a plan made before a preference change still opens.
@@ -122,6 +129,7 @@ export function useSavedMealPlan() {
       // The next build starts from the plan's own choice (default for one
       // saved before rice was counted).
       riceCups: savedRiceCups(row.rice_cups) ?? DEFAULT_RICE_CUPS,
+      riceOthers: savedRiceOthers(row),
       plan: rebuildPlan(row, byId, targets, riceOf(row)),
     });
   }, [userId, loadedFor, saved.data, saved.isError, byId, catalogFailed, loadSaved]);
@@ -159,6 +167,7 @@ export function useSavedMealPlan() {
         goal,
         days: plan.days.map((day) => Object.fromEntries(day.meals.map(({ slot, meal }) => [slot, meal.id ?? null]))),
         riceCups: plan.rice?.cups ?? 0,
+        riceOthers: plan.rice?.others ?? null,
       });
       queryClient.setQueryData(planKey(userId), row);
       return true;

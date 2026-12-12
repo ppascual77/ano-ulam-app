@@ -6,12 +6,12 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { RollingText } from "@/frontend/components/ui/RollingText";
 import Svg, { Circle } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowLeftRight, ChevronRight, CookingPot, Cookie, Info, ShoppingCart, CloudSun, Moon, Sun, Droplets, Dumbbell, Flame, Lock, RefreshCw, Wheat, type LucideIcon } from "lucide-react-native";
+import { ArrowLeftRight, ChevronRight, CookingPot, Info, ShoppingCart, CloudSun, Moon, Sun, Droplets, Dumbbell, Flame, Lock, RefreshCw, Wheat, type LucideIcon } from "lucide-react-native";
 import { SegmentedSwitch } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
 import type { MacroTargets } from "@/frontend/core/nutrition/macros";
-import { FALLBACK_RICE_CUP, PLAN_DAYS, SLOTS, SLOT_LABELS, dayGoalGap, dayLabel, dayTotals, formatPeso, mealCost as costOfMeal, monthDay, riceCupsFor, type MealPlan, type PlanDay, type PlanRice, type PlannedMeal } from "../utils/generatePlan";
+import { FALLBACK_RICE_CUP, PLAN_DAYS, SLOT_LABELS, dayBudgetOf, targetsForMeals, dayGoalGap, dayLabel, dayTotals, formatPeso, mealCost as costOfMeal, monthDay, riceCupsFor, type MealPlan, type PlanDay, type PlanRice, type PlannedMeal } from "../utils/generatePlan";
 import { MealImage } from "./ImagePlaceholder";
 import type { MealSlot } from "../utils/generatePlan";
 
@@ -176,10 +176,13 @@ function SummaryCard({
   );
 }
 
+/** What to do about a day that misses the goal. */
+export type GoalFix = { label: string; onPress: () => void };
+
 // A day that misses the nutrition goal (BUG-9): how far, what would close it
 // when an extra cup of rice with each meal would. Quiet: a small icon and muted text, only on days that miss.
-function GoalGapNote({ plan, day, totals }: { plan: MealPlan; day: PlanDay; totals: { calories: number; protein: number } }) {
-  const gap = dayGoalGap(totals, plan.targets);
+function GoalGapNote({ plan, day, totals, targets, fix }: { plan: MealPlan; day: PlanDay; totals: { calories: number; protein: number }; targets: MacroTargets; fix?: GoalFix }) {
+  const gap = dayGoalGap(totals, targets);
   if (!gap) return null;
   const cups = plan.rice?.cups ?? 0;
   const riceMeals = day.meals.filter(({ meal }) => !meal.ownCarb).length;
@@ -191,7 +194,7 @@ function GoalGapNote({ plan, day, totals }: { plan: MealPlan; day: PlanDay; tota
       : gap.kcal > 0
         ? `About ${gap.kcal.toLocaleString("en-PH")} kcal over your goal today.`
         : `About ${gap.proteinShort} g protein short of your goal today.`;
-  const fix = riceCloses ? (cups === 0 ? " A cup of rice with each meal would close it." : " An extra cup of rice with each meal would close it.") : "";
+  const riceFix = riceCloses ? (cups === 0 ? " A cup of rice with each meal would close it." : " An extra cup of rice with each meal would close it.") : "";
   return (
     <View className="flex-row items-start gap-2 px-1">
       <View className="pt-0.5">
@@ -199,7 +202,13 @@ function GoalGapNote({ plan, day, totals }: { plan: MealPlan; day: PlanDay; tota
       </View>
       <Text className="flex-1 font-inter-regular text-small text-web-ink-muted">
         <Text className="font-inter-semibold text-web-ink">{first}</Text>
-        {fix}
+        {riceFix}
+        {fix && (
+          <Text accessibilityRole="link" onPress={fix.onPress} className="font-inter-semibold text-primary">
+            {" "}
+            {fix.label}
+          </Text>
+        )}
       </Text>
     </View>
   );
@@ -212,23 +221,26 @@ const MEAL_COLORS: Record<MealSlot, string> = {
   dinner: colors.webInk.soft,
 };
 
-// The selected day at a glance. With a macro goal: the macro split (donut
+// The selected day at a glance. With `goal` (the Nutrition tab): the macro split (donut
 // by calories), the day against the calorie goal and each macro against its
 // target. Without: the same card for money, today's cost split by meal and
 // the day against its share of the budget (budget / the plan's days, what
 // the planner plans each day within).
-export function SummaryRow({ plan, day, delta }: { plan: MealPlan; day: PlanDay; delta?: { text: string; key: number } | null }) {
+export function SummaryRow({ plan, day, goal, fix, delta }: { plan: MealPlan; day: PlanDay; goal: MacroTargets | null; fix?: GoalFix; delta?: { text: string; key: number } | null }) {
   const totals = dayTotals(day, plan.servings, plan.rice);
-  if (plan.targets) {
+  const slots = day.meals.map((m) => m.slot);
+  // Only some of the day's meals planned: the goal for those.
+  const targets = targetsForMeals(goal, slots.length);
+  if (targets) {
     const calories = Math.round(totals.calories);
-    const share = Math.round((calories / plan.targets.calories) * 100);
+    const share = Math.round((calories / targets.calories) * 100);
     return (
       <SummaryCard
         // Macros are one person's portion; the rows' "Serves N" covers prices.
         title={plan.servings > 1 ? "Nutrition per serving" : "Today's nutrition"}
         goal={
           <>
-            <Text className="font-inter-bold text-web-ink">{share}%</Text> of {plan.targets.calories.toLocaleString("en-PH")} kcal goal
+            <Text className="font-inter-bold text-web-ink">{share}%</Text> of {targets.calories.toLocaleString("en-PH")} kcal{slots.length < 3 ? ` for ${slots.length} ${slots.length === 1 ? "meal" : "meals"}` : " goal"}
           </>
         }
         donut={
@@ -239,14 +251,14 @@ export function SummaryRow({ plan, day, delta }: { plan: MealPlan; day: PlanDay;
           />
         }
         // Each macro against its target: "112/120g".
-        stats={MACROS.map(({ key, label, color }) => ({ key, label, color, value: `${Math.round(totals[key])}/${plan.targets![key]}g` }))}
-        note={<GoalGapNote plan={plan} day={day} totals={totals} />}
+        stats={MACROS.map(({ key, label, color }) => ({ key, label, color, value: `${Math.round(totals[key])}/${targets[key]}g` }))}
+        note={<GoalGapNote plan={plan} day={day} totals={totals} targets={targets} fix={fix} />}
         delta={delta}
       />
     );
   }
 
-  const dayBudget = plan.budget / plan.days.length;
+  const dayBudget = dayBudgetOf(plan, day);
   const cost = Math.round(totals.cost);
   const share = Math.round((cost / dayBudget) * 100);
   const mealCost = (slot: MealSlot) => {
@@ -266,10 +278,10 @@ export function SummaryRow({ plan, day, delta }: { plan: MealPlan; day: PlanDay;
         <SplitDonut
           centerValue={formatPeso(cost)}
           centerLabel="today"
-          parts={SLOTS.map((slot) => ({ key: slot, color: MEAL_COLORS[slot], value: mealCost(slot) }))}
+          parts={slots.map((slot) => ({ key: slot, color: MEAL_COLORS[slot], value: mealCost(slot) }))}
         />
       }
-      stats={SLOTS.map((slot) => ({ key: slot, label: SLOT_LABELS[slot], color: MEAL_COLORS[slot], value: formatPeso(mealCost(slot)) }))}
+      stats={slots.map((slot) => ({ key: slot, label: SLOT_LABELS[slot], color: MEAL_COLORS[slot], value: formatPeso(mealCost(slot)) }))}
       delta={delta}
     />
   );
@@ -365,16 +377,11 @@ type HeroCarouselProps = {
 // The day's meals: Breakfast / Lunch / Dinner tabs over big swipeable photo
 // cards, kept in sync both ways (tap a tab, or swipe). Each card: its slot,
 // a Swap button for that meal, the name, kcal and protein, and the cost.
-// After the day's meals: Snacks, not planned yet, as a "coming soon" card.
-type SnacksSoon = { slot: "snacks"; soon: true };
-type CarouselItem = PlannedMeal | SnacksSoon;
-const SNACKS_SOON: SnacksSoon = { slot: "snacks", soon: true };
-const isSoon = (item: CarouselItem): item is SnacksSoon => "soon" in item;
 
 export function HeroCarousel({ day, servings, rice, width, selected, onChange, onOpen, onSwap, swapLocked, swapped }: HeroCarouselProps) {
   const reduceMotion = useReduceMotion();
-  const list = useRef<FlatList<CarouselItem>>(null);
-  const items: CarouselItem[] = [...day.meals, SNACKS_SOON];
+  const list = useRef<FlatList<PlannedMeal>>(null);
+  const items = day.meals;
   const cardWidth = Math.round(width * CARD_SHARE);
   const step = cardWidth + CARD_GAP;
 
@@ -389,13 +396,19 @@ export function HeroCarousel({ day, servings, rice, width, selected, onChange, o
 
   return (
     <View className="gap-3">
-      <SegmentedSwitch
-        fill
-        size="md"
-        options={[...day.meals.map((m) => ({ value: m.slot as string, label: SLOT_LABELS[m.slot] })), { value: "snacks", label: "Snacks" }]}
-        value={items[selected]?.slot ?? day.meals[0].slot}
-        onChange={(slot) => onChange(Math.max(0, items.findIndex((m) => m.slot === slot)))}
-      />
+      {/* Nothing to switch between on a day with one meal. */}
+      {items.length > 1 && (
+        <SegmentedSwitch
+          // Remounted when the day's meals differ, so its thumb measures
+          // the new tabs.
+          key={items.map((m) => m.slot).join()}
+          fill
+          size="md"
+          options={items.map((m) => ({ value: m.slot, label: SLOT_LABELS[m.slot] }))}
+          value={items[selected]?.slot ?? items[0].slot}
+          onChange={(slot) => onChange(Math.max(0, items.findIndex((m) => m.slot === slot)))}
+        />
+      )}
       <FlatList
         ref={list}
         horizontal
@@ -411,25 +424,6 @@ export function HeroCarousel({ day, servings, rice, width, selected, onChange, o
         contentContainerStyle={{ paddingHorizontal: BLEED, gap: CARD_GAP }}
         getItemLayout={(_, index) => ({ length: step, offset: step * index, index })}
         renderItem={({ item }) => {
-          if (isSoon(item)) {
-            return (
-              <View
-                style={{ width: cardWidth, height: HERO_HEIGHT }}
-                className="items-center justify-center rounded-3xl border border-dashed border-primary/20 bg-primary/5 px-8"
-              >
-                <View className="h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
-                  <Cookie color={colors.primary} size={26} />
-                </View>
-                <View className="mt-4 rounded-full bg-accent/15 px-2.5 py-0.5">
-                  <Text className="font-inter-bold text-sub uppercase tracking-widest text-accent">Coming soon</Text>
-                </View>
-                <Text className="mt-3 text-center font-inter-extrabold text-heading tracking-tight text-ink-emphasis">Snacks</Text>
-                <Text className="mt-1.5 text-center font-inter-regular text-body text-ink-subtle">
-                  Merienda picks to round out your day, counted in your plan and budget.
-                </Text>
-              </View>
-            );
-          }
           const Icon = SLOT_ICONS[item.slot];
           const cups = riceCupsFor(item.slot, item.meal, rice);
           return (
@@ -592,8 +586,8 @@ export function GroceryCard({ dayName, dayItems, dayTotal, weekItems, weekLocked
 
 export type PlanFocus = "budget" | "nutrition";
 
-/** What the plan aims at, under "Your week" (IMP-1). With a nutrition goal
- *  (Pro): a Budget / Nutrition switch that re-plans the same days. Without
+/** Which summary shows, under "Your week" (IMP-1). With a nutrition goal
+ *  (Pro): Budget / Nutrition tabs; they never change the meals. Without
  *  one: a "Set your goals" text link (the
  *  goals sheet; Free gets the Nutrition goals feature sheet, with PRO). */
 export function PlanFocusRow({
@@ -603,9 +597,9 @@ export function PlanFocusRow({
   onChange,
   onSetGoals,
 }: {
-  /** null: no nutrition goal to switch to. */
+  /** null: no nutrition goal to show. */
   focus: PlanFocus | null;
-  /** The goal the Nutrition side aims at (per person, a day). */
+  /** The goal the Nutrition side measures against (per person, a day). */
   targets: MacroTargets | null;
   locked: boolean;
   onChange: (focus: PlanFocus) => void;

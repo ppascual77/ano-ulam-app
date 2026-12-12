@@ -181,8 +181,13 @@ export type Database = {
           link_image: string | null
           link_title: string | null
           link_url: string | null
+          place_area: string | null
+          place_lat: number | null
+          place_lng: number | null
+          place_name: string | null
           placeholder_likes: number
           rating: number | null
+          recipe_id: string | null
           sticker_url: string | null
           updated_at: string
           user_id: string
@@ -199,8 +204,13 @@ export type Database = {
           link_image?: string | null
           link_title?: string | null
           link_url?: string | null
+          place_area?: string | null
+          place_lat?: number | null
+          place_lng?: number | null
+          place_name?: string | null
           placeholder_likes?: number
           rating?: number | null
+          recipe_id?: string | null
           sticker_url?: string | null
           updated_at?: string
           user_id: string
@@ -217,13 +227,25 @@ export type Database = {
           link_image?: string | null
           link_title?: string | null
           link_url?: string | null
+          place_area?: string | null
+          place_lat?: number | null
+          place_lng?: number | null
+          place_name?: string | null
           placeholder_likes?: number
           rating?: number | null
+          recipe_id?: string | null
           sticker_url?: string | null
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "food_posts_recipe_id_fkey"
+            columns: ["recipe_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "food_posts_user_id_fkey"
             columns: ["user_id"]
@@ -455,6 +477,7 @@ export type Database = {
           days: Json
           goal: string | null
           rice_cups: number | null
+          rice_cups_others: number | null
           servings: number
           start_date: string
           targets: Json | null
@@ -466,6 +489,7 @@ export type Database = {
           days: Json
           goal?: string | null
           rice_cups?: number | null
+          rice_cups_others?: number | null
           servings: number
           start_date: string
           targets?: Json | null
@@ -477,6 +501,7 @@ export type Database = {
           days?: Json
           goal?: string | null
           rice_cups?: number | null
+          rice_cups_others?: number | null
           servings?: number
           start_date?: string
           targets?: Json | null
@@ -1090,7 +1115,14 @@ export type Database = {
           link_image: string
           link_title: string
           link_url: string
+          place_area: string
+          place_lat: number
+          place_lng: number
+          place_name: string
           rating: number
+          recipe_id: string
+          recipe_image: string
+          recipe_name: string
           sticker_url: string
           updated_at: string
           user_id: string

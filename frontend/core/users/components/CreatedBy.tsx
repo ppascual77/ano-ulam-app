@@ -1,9 +1,10 @@
 import { Pressable, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Text } from "@/frontend/components/ui/Text";
-import { Avatar } from "@/frontend/components/ui";
 import { Breathing } from "@/frontend/components/ui/Breathing";
 import { UNNAMED_USER } from "@/frontend/features/auth/hooks/useDisplayName";
+import { OFFICIAL_NAME, isOfficialUser } from "../official";
+import { UserAvatar } from "./UserAvatar";
 import { usePosterProfile } from "../hooks/usePosterProfile";
 
 // Shown when the profile can't be read (a guest): still says it's a person's.
@@ -24,7 +25,7 @@ type CreatedByProps = {
 // profile loads. Only for community recipes (official meals pass no poster).
 export function CreatedBy({ posterId, tone = "photo", compact = false, onPress }: CreatedByProps) {
   const profile = usePosterProfile(posterId);
-  const name = profile === null ? COMMUNITY_COOK : (profile?.displayName ?? UNNAMED_USER);
+  const name = isOfficialUser(posterId) ? OFFICIAL_NAME : profile === null ? COMMUNITY_COOK : (profile?.displayName ?? UNNAMED_USER);
   const onPhoto = tone === "photo";
   const size = compact ? 20 : 26;
 
@@ -39,7 +40,7 @@ export function CreatedBy({ posterId, tone = "photo", compact = false, onPress }
       </>
     ) : (
       <>
-        <Avatar name={name} imageUri={profile?.avatarUrl ?? undefined} size={size} />
+        <UserAvatar userId={posterId} name={name} imageUri={profile?.avatarUrl} size={size} />
         <View className="min-w-0 shrink">
           <Text className={`font-inter-regular text-sub ${onPhoto ? "text-white/70" : "text-ink-subtle"}`}>Created by</Text>
           <Text

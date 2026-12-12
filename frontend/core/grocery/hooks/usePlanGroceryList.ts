@@ -15,6 +15,8 @@ export type GroceryPlan = {
   days: { meals: { slot?: string; meal: MealType & { ownCarb?: boolean } }[] }[];
   rice?: {
     cups: number;
+    /** Everyone else's cups per meal, together (absent: the same each). */
+    others?: number;
     cup: { price: number };
     ingredient?: { id: string; name: string; displayName: string | null; category: string | null };
   } | null;
@@ -60,13 +62,13 @@ export function usePlanGroceryList(plan: GroceryPlan | null, dayIndexes: number[
       day.meals.map(({ meal }) => scaleMeal(fullById.get(meal.id as string) ?? meal, plan.servings)),
     );
     // The plan's rice as one more "meal" with a single line, so it merges,
-    // groups and matches the pantry like any ingredient: cups x people x
+    // groups and matches the pantry like any ingredient: everyone's cups x
     // every meal that gets rice, in raw grams.
     const rice = plan.rice;
     const cups =
-      rice && rice.cups > 0
-        ? days.reduce((sum, day) => sum + day.meals.filter((m) => !m.meal.ownCarb).length * rice.cups, 0) *
-          plan.servings
+      rice
+        ? days.reduce((sum, day) => sum + day.meals.filter((m) => !m.meal.ownCarb).length, 0) *
+          (rice.cups + (rice.others ?? rice.cups * (plan.servings - 1)))
         : 0;
     if (rice?.ingredient && cups > 0) {
       cooked.push({

@@ -74,8 +74,8 @@ const AVATAR_DRIFT = 10;
 
 // Own profile: header, Community Feed link, then sticky Saved / Created /
 // Grocery / Pantry tabs. Deep link: /profile?tab=recipes|grocery|pantry.
-// The official AnoUlam account gets the official profile instead (no
-// users.is_official yet: only reachable through the DEV switch).
+// The official AnoUlam account has this one too (its settings and drafts
+// are here); everyone else sees its posts on /profile/anoulam.
 // The floating + : a small white liquid glass circle (iOS 26), the list
 // showing softly through it as it scrolls past, with an orange +. Older
 // iOS gets a frosted blur instead, Android a near-solid white. Fades in

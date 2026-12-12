@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Avatar, Breathing, Screen, Toast, type ToastState } from "@/frontend/components/ui";
 import { type SignInProvider, useAuth, useSignIn } from "@/frontend/features/auth/hooks/useAuth";
 import { UNNAMED_USER } from "@/frontend/features/auth/hooks/useDisplayName";
+import { isOfficialUser } from "@/frontend/core/users/official";
 import { useMe, useUserProfile } from "../hooks/useProfile";
 import { BackRow } from "../components/BackRow";
 import { ProfileHeader } from "../components/ProfileHeader";
@@ -28,7 +29,8 @@ function HeaderSkeleton() {
 }
 
 // /profile/<userId>: someone else's profile, read-only. Saved + Created
-// tabs (opens on Created). Your own id redirects to your own profile.
+// tabs (opens on Created). Your own id redirects to your own profile,
+// and the official account's to the official one.
 export default function UserProfileScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { isSignedIn } = useAuth();
@@ -36,6 +38,7 @@ export default function UserProfileScreen() {
   const me = useMe();
   const isGuest = !isSignedIn;
   const isMe = userId === me.id;
+  const isOfficial = isOfficialUser(userId);
 
   const profile = useUserProfile(userId, isGuest);
   const [tab, setTab] = useState<ProfileTab>("recipes");
@@ -45,7 +48,8 @@ export default function UserProfileScreen() {
 
   useEffect(() => {
     if (isMe) router.replace("/profile");
-  }, [isMe]);
+    else if (isOfficial) router.replace("/profile/anoulam");
+  }, [isMe, isOfficial]);
 
   const logIn = async (provider: SignInProvider) => {
     try {

@@ -387,7 +387,7 @@ export default function SettingsScreen() {
                   <SegmentedSwitch
                     options={PLAN_LENGTH_OPTIONS}
                     value={String(prefs.planner_defaults.days) as "5" | "7"}
-                    onChange={(value) => setPrefs({ ...prefs, planner_defaults: { days: value === "7" ? 7 : 5 } })}
+                    onChange={(value) => setPrefs({ ...prefs, planner_defaults: { ...prefs.planner_defaults, days: value === "7" ? 7 : 5 } })}
                   />
                 }
                 onPress={() => (isPro ? undefined : setFeatureSheet("planLength"))}

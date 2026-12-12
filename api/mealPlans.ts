@@ -30,6 +30,8 @@ export async function saveMealPlan(plan: {
   days: Json;
   /** Cups of rice per person with lunch and dinner (0-2). */
   riceCups: number;
+  /** Everyone else's cups per meal, together; null = the same each. */
+  riceOthers: number | null;
 }): Promise<MealPlanRow> {
   const userId = await currentUserId();
   const { data, error } = await supabase
@@ -43,6 +45,7 @@ export async function saveMealPlan(plan: {
       goal: plan.goal,
       days: plan.days,
       rice_cups: plan.riceCups,
+      rice_cups_others: plan.riceOthers,
       updated_at: new Date().toISOString(),
     })
     .select()

@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { Goal, MacroTargets } from "@/frontend/core/nutrition/macros";
 import type { MealPlan, PlannedMeal } from "../utils/generatePlan";
-import { DEFAULT_RICE_CUPS, type MealSlot, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
+import { DEFAULT_RICE_CUPS, maxOthersCups, type MealSlot, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
 
 export type PlannerStage = "setup" | "generating" | "plan" | "error";
 
@@ -15,6 +15,10 @@ type PlannerStore = {
   goal: Goal | null;
   /** Cups of rice per person with lunch and dinner, for the next build. */
   riceCups: RiceCups;
+  /** Everyone else's cups per meal, together; null = the same as you each. */
+  riceOthers: number | null;
+  /** Days planning different meals than usual, by date (toDateString). */
+  dayMeals: Record<string, MealSlot[]>;
   plan: MealPlan | null;
   /** Whose saved plan has been loaded in (useSavedMealPlan), so it loads
    *  once per account, not on every screen that shows it. */
@@ -24,6 +28,8 @@ type PlannerStore = {
   setServings: (servings: number) => void;
   setTargets: (targets: MacroTargets | null, goal?: Goal | null) => void;
   setRiceCups: (cups: RiceCups) => void;
+  setRiceOthers: (cups: number | null) => void;
+  setDayMeals: (dayMeals: Record<string, MealSlot[]>) => void;
   setPlan: (plan: MealPlan | null) => void;
   swapMeal: (dayIndex: number, slot: MealSlot, meal: PlannerMeal) => void;
   replaceDay: (dayIndex: number, meals: PlannedMeal[]) => void;
@@ -31,11 +37,11 @@ type PlannerStore = {
    *  `userId`. */
   loadSaved: (
     userId: string,
-    saved: { budget: string; servings: number; targets: MacroTargets | null; goal: Goal | null; riceCups: RiceCups; plan: MealPlan | null } | null,
+    saved: { budget: string; servings: number; targets: MacroTargets | null; goal: Goal | null; riceCups: RiceCups; riceOthers: number | null; plan: MealPlan | null } | null,
   ) => void;
 };
 
-const INITIAL = { stage: "setup" as PlannerStage, budget: "", servings: 1, targets: null, goal: null, riceCups: DEFAULT_RICE_CUPS, plan: null };
+const INITIAL = { stage: "setup" as PlannerStage, budget: "", servings: 1, targets: null, goal: null, riceCups: DEFAULT_RICE_CUPS, riceOthers: null, dayMeals: {}, plan: null };
 
 // Meal Planner state. Event-driven (setup -> generating -> plan), and kept
 // across screens, so a store rather than screen state. The plan itself is
@@ -45,9 +51,19 @@ export const usePlannerStore = create<PlannerStore>((set) => ({
   loadedFor: null,
   setStage: (stage) => set({ stage }),
   setBudget: (budget) => set({ budget }),
-  setServings: (servings) => set({ servings }),
+  // People added or taken away bring (or take) as much rice as you eat.
+  setServings: (servings) =>
+    set((state) => ({
+      servings,
+      riceOthers:
+        state.riceOthers === null || servings <= 1
+          ? null
+          : Math.min(maxOthersCups(servings), Math.max(0, state.riceOthers + (servings - state.servings) * state.riceCups)),
+    })),
   setTargets: (targets, goal = null) => set({ targets, goal: targets ? goal : null }),
   setRiceCups: (riceCups) => set({ riceCups }),
+  setRiceOthers: (riceOthers) => set({ riceOthers }),
+  setDayMeals: (dayMeals) => set({ dayMeals }),
   setPlan: (plan) => set({ plan }),
   swapMeal: (dayIndex, slot, meal) =>
     set((state) => {
@@ -70,6 +86,7 @@ export const usePlannerStore = create<PlannerStore>((set) => ({
             targets: saved.targets,
             goal: saved.goal,
             riceCups: saved.riceCups,
+            riceOthers: saved.riceOthers,
             plan: saved.plan,
             stage: saved.plan ? "plan" : "setup",
           }

@@ -32,6 +32,25 @@ function patchAllLists(queryClient: QueryClient, viewerId: string | null, change
   );
 }
 
+// Drops every loaded page but the first, so the next reload fetches one page
+// instead of all of them. Keeps the list's age: trimming isn't a fresh load.
+function keepFirstPage(queryClient: QueryClient, queryKey: readonly unknown[]) {
+  const updatedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
+  queryClient.setQueryData<Pages>(
+    queryKey,
+    (data) =>
+      data && data.pages.length > 1 ? { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) } : data,
+    { updatedAt },
+  );
+}
+
+// A post made while you scroll pushes the rest down, so the next page can
+// repeat one already loaded: keep the first of each.
+function uniquePosts(posts: FoodPost[]): FoodPost[] {
+  const seen = new Set<string>();
+  return posts.filter((post) => !seen.has(post.id) && !!seen.add(post.id));
+}
+
 // Likes on one post are sent in order, so a quick like-unlike can't land
 // backwards.
 const likeQueues = new Map<string, Promise<unknown>>();
@@ -71,7 +90,14 @@ export function usePostList({ userId, enabled = true, pageSize, refreshKey = 0 }
     // queryKey is rebuilt every render; refreshKey is the trigger.
   }, [refreshKey]);
 
-  const posts = query.data?.pages.flat() ?? [];
+  // Leaving the Community feed: it opens at the top next time, so it starts
+  // from one page again.
+  useEffect(() => {
+    if (userId) return;
+    return () => keepFirstPage(queryClient, postKeys.feed(viewerId));
+  }, [queryClient, userId, viewerId]);
+
+  const posts = uniquePosts(query.data?.pages.flat() ?? []);
 
   const loadMore = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage && !query.isLoading) void query.fetchNextPage();
@@ -163,7 +189,10 @@ export function usePostList({ userId, enabled = true, pageSize, refreshKey = 0 }
     loadingMore: query.isFetchingNextPage,
     hasMore: !!query.hasNextPage,
     refreshing: query.isRefetching && !query.isFetchingNextPage,
-    refresh: () => void query.refetch(),
+    refresh: () => {
+      keepFirstPage(queryClient, queryKey);
+      void query.refetch();
+    },
     retry: () => void queryClient.resetQueries({ queryKey }),
     loadMore,
     toggleLike,

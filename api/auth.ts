@@ -26,8 +26,10 @@ export type NutritionGoals = {
   goal: "lose" | "build" | "maintain" | null;
 };
 
-/** Pro: how many days each new meal plan covers. */
-export type PlannerDefaults = { days: 5 | 7 };
+const PLANNER_MEALS = ["breakfast", "lunch", "dinner"] as const;
+/** days: how many each new meal plan covers (7 is Pro). meals: which ones it
+ *  plans each day, for everyone; at least one. */
+export type PlannerDefaults = { days: 5 | 7; meals: (typeof PLANNER_MEALS)[number][] };
 
 /** Pro: the day's biggest price drops, shown in Price Watch. On or off. */
 export type PriceAlerts = { enabled: boolean };
@@ -36,7 +38,8 @@ export type PriceAlerts = { enabled: boolean };
 // avoid_ingredients hides meals (useAvoidFilter), nutrition_goals shows in
 // Meal Details and the planner, price_alerts turns on Price Watch's daily
 // price drops.
-// planner_defaults.days sets how long each new meal plan is.
+// planner_defaults sets how long each new meal plan is (Pro), and which
+// meals it plans (everyone).
 export type UserPreferences = {
   dietary_focus: string;
   allergens: string[];
@@ -48,7 +51,7 @@ export type UserPreferences = {
 };
 
 export const DEFAULT_NUTRITION_GOALS: NutritionGoals = { calories: null, protein: null, carbs: null, fat: null, goal: null };
-export const DEFAULT_PLANNER_DEFAULTS: PlannerDefaults = { days: 5 };
+export const DEFAULT_PLANNER_DEFAULTS: PlannerDefaults = { days: 5, meals: [...PLANNER_MEALS] };
 export const DEFAULT_PRICE_ALERTS: PriceAlerts = { enabled: true };
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -73,7 +76,10 @@ function parseNutritionGoals(v: unknown): NutritionGoals {
 }
 
 function parsePlannerDefaults(v: unknown): PlannerDefaults {
-  return { days: record(v)?.days === 7 ? 7 : 5 };
+  const o = record(v);
+  const picked = strings(o?.meals);
+  const meals = PLANNER_MEALS.filter((meal) => picked.includes(meal));
+  return { days: o?.days === 7 ? 7 : 5, meals: meals.length > 0 ? meals : [...PLANNER_MEALS] };
 }
 
 function parsePriceAlerts(v: unknown): PriceAlerts {

@@ -9,7 +9,7 @@ import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { useSavedMealPlan } from "@/frontend/features/meal-planner/hooks/useSavedMealPlan";
 import { usePlannerStore } from "@/frontend/features/meal-planner/store/usePlannerStore";
-import { SLOT_LABELS, upNextSlot } from "@/frontend/features/meal-planner/utils/generatePlan";
+import { SLOT_LABELS, upNextMeal } from "@/frontend/features/meal-planner/utils/generatePlan";
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const PHOTO = 36;
@@ -30,8 +30,8 @@ export function MealPlanBanner() {
   if (loading || !plan || dayIndex < 0 || (!isPro && dayIndex > 0)) return null;
 
   const day = plan.days[dayIndex];
-  const next = day.meals.find((m) => m.slot === upNextSlot()) ?? day.meals[0];
-  const upNext = next.slot === "dinner" ? "Tonight" : SLOT_LABELS[next.slot];
+  const next = upNextMeal(day.meals);
+  const upNext = next.passed ? `Earlier, ${SLOT_LABELS[next.slot].toLowerCase()}` : next.slot === "dinner" ? "Tonight" : SLOT_LABELS[next.slot];
 
   return (
     <Animated.View entering={FadeIn.duration(260)} className="px-5 pt-4">
