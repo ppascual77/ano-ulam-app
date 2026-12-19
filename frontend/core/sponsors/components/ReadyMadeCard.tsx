@@ -16,7 +16,7 @@ import { SPONSOR_BRANDS } from "../sponsorBrands";
 // - their logo, name and where they serve;
 // - a headline for this screen and one line of pitch;
 // - up to three facts, in the same strip style as the meal's stat cards;
-// - one action in their color, the promo code under it.
+// - one action in their color, the promo code beside it.
 // The whole card is the tap target.
 export function ReadyMadeCard({ match }: { match: SponsorMatch }) {
   const { sponsor, preview } = match;
@@ -53,17 +53,17 @@ export function ReadyMadeCard({ match }: { match: SponsorMatch }) {
       className="mt-4 overflow-hidden rounded-2xl border border-ink-emphasis/10 bg-white active:opacity-90"
     >
       <View>
-        <Image source={brand.photo} style={{ width: "100%", aspectRatio: 2 }} contentFit="cover" accessibilityIgnoresInvertColors />
-        <View className="absolute left-2.5 top-2.5 rounded-full bg-white/90 px-2 py-1">
+        <Image source={brand.photo} style={{ width: "100%", aspectRatio: 2.6 }} contentFit="cover" accessibilityIgnoresInvertColors />
+        <View className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5">
           <Text className="font-inter-semibold text-sub text-ink-emphasis">{preview ? "Preview" : "Sponsored"}</Text>
         </View>
       </View>
 
-      <View className="px-4 pb-4 pt-3.5">
+      <View className="px-3.5 pb-3.5 pt-3">
         <View className="flex-row items-center gap-2">
           <Image
             source={brand.logo}
-            style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: colors.webDivider }}
+            style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 1, borderColor: colors.webDivider }}
             contentFit="cover"
           />
           <Text className="flex-1 font-inter-semibold text-small text-ink-emphasis" numberOfLines={1}>
@@ -72,14 +72,14 @@ export function ReadyMadeCard({ match }: { match: SponsorMatch }) {
           </Text>
         </View>
 
-        <Text className="mt-2.5 font-inter-bold text-subheading tracking-tight text-ink-emphasis">{sponsor.headline}</Text>
+        <Text className="mt-2 font-inter-bold text-body-lg tracking-tight text-ink-emphasis">{sponsor.headline}</Text>
         <Text className="mt-0.5 font-inter-regular text-small text-ink">{sponsor.pitch}</Text>
 
         {sponsor.stats.length > 0 && (
-          <View className="mt-3.5 flex-row rounded-xl border border-ink-emphasis/10 py-2.5">
+          <View className="mt-2.5 flex-row rounded-xl border border-ink-emphasis/10 py-2">
             {sponsor.stats.map((stat, i) => (
               <View key={stat.label} className={`flex-1 items-center ${i > 0 ? "border-l border-ink-emphasis/10" : ""}`}>
-                <Text className="font-inter-bold text-body text-ink-emphasis" numberOfLines={1} adjustsFontSizeToFit>
+                <Text className="font-inter-bold text-small text-ink-emphasis" numberOfLines={1} adjustsFontSizeToFit>
                   {stat.value}
                 </Text>
                 <Text className="mt-0.5 font-inter-regular text-sub text-ink-subtle">{stat.label}</Text>
@@ -88,19 +88,23 @@ export function ReadyMadeCard({ match }: { match: SponsorMatch }) {
           </View>
         )}
 
-        {showCta && (
-          <View className="mt-3.5 min-h-12 flex-row items-center justify-center gap-2 rounded-xl px-4" style={{ backgroundColor: brand.accent }}>
-            <Text className="font-inter-bold text-body text-white">{sponsor.cta}</Text>
-            <ArrowRight color={colors.white} size={16} strokeWidth={2.4} />
+        {(showCta || sponsor.promo) && (
+          <View className="mt-2.5 flex-row items-center gap-3">
+            {showCta && (
+              <View className="min-h-11 flex-row items-center justify-center gap-1.5 rounded-xl px-4" style={{ backgroundColor: brand.accent }}>
+                <Text className="font-inter-bold text-body text-white">{sponsor.cta}</Text>
+                <ArrowRight color={colors.white} size={15} strokeWidth={2.4} />
+              </View>
+            )}
+            {sponsor.promo && (
+              <View className="flex-1">
+                <Text className="font-inter-regular text-sub text-ink-subtle">{`${sponsor.promo.offer} with code`}</Text>
+                <Text className="mt-0.5 font-inter-bold text-small tracking-wide" style={{ color: brand.accent }} numberOfLines={1}>
+                  {sponsor.promo.code}
+                </Text>
+              </View>
+            )}
           </View>
-        )}
-        {sponsor.promo && (
-          <Text className="mt-2.5 text-center font-inter-regular text-small text-ink-subtle">
-            {`${sponsor.promo.offer} with code `}
-            <Text className="font-inter-bold text-small" style={{ color: brand.accent }}>
-              {sponsor.promo.code}
-            </Text>
-          </Text>
         )}
       </View>
     </Pressable>

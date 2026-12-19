@@ -53,7 +53,7 @@ export const SPONSORS: Sponsor[] = [
     placement: "ready_made",
     name: "Macro Eats Manila",
     headline: "Too tired to cook this tonight?",
-    pitch: "Get the chicken breast ready-made. Sous vide and ready to eat.",
+    pitch: "Get the chicken breast ready-made, sous vide.",
     // From their own ads (Facebook, Jun 2026): 50g protein, 260-280
     // calories, four flavors (Cajun, Salt & Pepper, Garlic, Taco), delivery
     // only in Metro Manila.
