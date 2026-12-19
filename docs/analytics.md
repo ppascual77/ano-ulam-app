@@ -99,3 +99,15 @@ Each event carries the user id (or an anonymous id for guests), `is_pro`, `signe
 - (2) Free users with a `pro_wall_shown` or `limit_sheet_shown` on day N: share with an
   `app_opened` on day N+1 (and within 7 days), against free users without one.
 - (3) The same, limited to accounts in their first 7 days.
+
+### Sponsored placements (added 2026-12-19)
+
+`core/sponsors/sponsors.ts` holds the partners and their runs. Both events carry `sponsor` (the
+partner's id) and `placement` (`ready_made`), never the meal. Not sent for admin previews of an
+unsigned deal.
+
+- `sponsor_shown`: the card was on screen (once per meal opened).
+- `sponsor_tapped`: the card was tapped (opens the partner's link).
+
+What we report back to a partner each week: shown, tapped, and the orders they counted from the
+promo code.

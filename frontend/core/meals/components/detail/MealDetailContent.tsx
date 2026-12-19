@@ -84,6 +84,9 @@ import { formatMealPrice } from "@/frontend/core/prices/utils/prices";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import type { PriceInfo, PriceInfoItem } from "./PriceInfoSheet";
 import type { EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
+import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
+import { findSponsor } from "@/frontend/core/sponsors/sponsors";
+import { ReadyMadeCard } from "@/frontend/core/sponsors/components/ReadyMadeCard";
 
 // Small circular icon buttons (back/edit/like) and the servings +/- steppers
 // are visually ~32-36px, under the ~44pt minimum recommended touch target —
@@ -596,6 +599,13 @@ export function MealDetailContent({
   // person's plate; so it doesn't change with the servings stepper.
   const [showMicros, setShowMicros] = useState(false);
   const isPro = useIsPro();
+  const isAdminUser = useAuth().isAdmin;
+  // A meal prep partner's ready-made version, under the ingredients. Not in
+  // the recipe preview or the admin tools (manage / review).
+  const readyMade = useMemo(
+    () => (preview || isAdmin ? null : findSponsor("ready_made", meal.ingredients, { now: new Date(), isPro, isAdmin: isAdminUser })),
+    [preview, isAdmin, meal.ingredients, isPro, isAdminUser],
+  );
   // Pro: one serving against the daily nutrition goals (Settings).
   const nutritionGoals = useNutritionGoals();
   const recipeServings = meal.serving_size ?? 1;
@@ -1132,6 +1142,7 @@ export function MealDetailContent({
               )}
             </Pressable>
           )}
+          {readyMade && <ReadyMadeCard match={readyMade} />}
         </View>
       )}
 

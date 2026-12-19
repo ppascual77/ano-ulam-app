@@ -81,6 +81,9 @@ type Events = {
   food_post_created: { has_photo: boolean };
   // Own Profile's tabs: is anyone opening Grocery and Pantry from here?
   profile_tab_viewed: { tab: "saved" | "recipes" | "grocery" | "pantry" | "posts"; via: "tab_bar" | "stats" | "link" };
+  // Sponsored placements (core/sponsors): what we report back to a partner.
+  sponsor_shown: { sponsor: string; placement: string };
+  sponsor_tapped: { sponsor: string; placement: string };
 };
 
 function accountAgeDays(): number | null {
