@@ -1,29 +1,31 @@
 import type { ImageSource } from "expo-image";
 import { colors } from "@/frontend/constants/theme";
 
-// Each partner's look on its card: their logo and their brand colors (from
-// the logo), so the card reads as their ad and not as an AnoUlam screen.
-// Kept apart from sponsors.ts so its rules stay plain logic (unit tested
-// without images). A partner without an entry here gets no card.
+// Each partner's look on its card. Kept apart from sponsors.ts so its rules
+// stay plain logic (unit tested without images). A partner without an entry
+// here gets no card.
+//
+// The card itself is AnoUlam's (white, the app's type and spacing) so it
+// reads as part of the app and not as a banner people learn to skip. The
+// partner brings three things: their product photo (it does the selling),
+// their logo (small, in the "Sponsored" line) and one color, used only on
+// the action so the eye lands there.
 export type SponsorBrand = {
-  /** Round logo mark, square PNG (shown in a circle). */
+  /** Wide product photo, about 16:9, shown across the card's top. */
+  photo: ImageSource | number;
+  /** Round logo mark, square PNG (shown in a small circle). */
   logo: ImageSource | number;
-  /** Card gradient, top left to bottom right. */
-  gradient: readonly [string, string, string];
-  /** Their accent: name, ring, chips, button. */
+  /** Their color: the button's label. Dark enough for text on `tint`. */
   accent: string;
-  /** Soft text on the dark card (chip labels). */
-  soft: string;
-  /** Text on the accent (the button). */
-  onAccent: string;
+  /** Pale tint of `accent` behind the button. */
+  tint: string;
 };
 
 export const SPONSOR_BRANDS: Record<string, SponsorBrand> = {
   "macro-eats-manila": {
+    photo: require("@/assets/sponsors/macro-eats-manila-product.jpg"),
     logo: require("@/assets/sponsors/macro-eats-manila.png"),
-    gradient: [colors.macroEats.DEFAULT, colors.macroEats.mid, colors.macroEats.deep],
-    accent: colors.macroEats.gold,
-    soft: colors.macroEats.cream,
-    onAccent: colors.macroEats.mid,
+    accent: colors.macroEats.DEFAULT,
+    tint: colors.macroEats.tint,
   },
 };

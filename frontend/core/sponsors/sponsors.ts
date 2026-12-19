@@ -21,11 +21,12 @@ export type Sponsor = {
   placement: SponsorPlacement;
   /** The business, as they write it. */
   name: string;
-  /** What they sell for this meal, one line under the headline. */
-  product: string;
-  /** Up to three short facts, as chips ("Up to 50g protein"). Their own
-   *  claims: check each with them before a run starts. */
-  facts: string[];
+  /** The card's one headline, written for the screen it's on: a question
+   *  the cook is asking right then ("Too tired to cook this tonight?"). */
+  headline: string;
+  /** One line under it: what they get. Their claims: check with them
+   *  before a run starts. */
+  pitch: string;
   /** A promo code for AnoUlam cooks, so the partner can count orders, and
    *  what it gets them ("10% off"). */
   promo?: { code: string; offer: string };
@@ -47,8 +48,8 @@ export const SPONSORS: Sponsor[] = [
     id: "macro-eats-manila",
     placement: "ready_made",
     name: "Macro Eats Manila",
-    product: "Sous vide chicken breast, cooked and ready to eat.",
-    facts: ["Up to 50g protein", "Ready to eat", "Quezon City"],
+    headline: "Too tired to cook this tonight?",
+    pitch: "Get the chicken breast ready-made: sous vide, up to 50g protein a pack.",
     promo: undefined, // agreed with them, e.g. { code: "ANOULAM10", offer: "10% off" }
     cta: "Pre-order",
     url: "", // their pre-order form or Messenger link

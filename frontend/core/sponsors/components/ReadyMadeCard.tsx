@@ -1,23 +1,18 @@
 import { useEffect } from "react";
 import { Linking, Pressable, View } from "react-native";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
-import { ArrowRight } from "lucide-react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { track } from "@/frontend/core/analytics/analytics";
 import type { SponsorMatch } from "../sponsors";
 import { SPONSOR_BRANDS } from "../sponsorBrands";
 
-// "No time to cook today?": a meal prep partner's ready-made version of what
-// the meal is built on, under the ingredients list. Drawn in the partner's
-// own logo and colors (sponsorBrands.ts) so it reads as their ad, not an
-// AnoUlam screen, and always labeled Sponsored. An admin preview of an
-// unsigned deal says Preview instead, so nobody mistakes it for a live ad.
-
-// Hex alpha suffixes for the brand accent's hairlines.
-const RING = "59"; // ~35%
-const LINE = "33"; // ~20%
-
+// A meal prep partner's ready-made version of what the meal is built on,
+// under the ingredients list. Shaped like the app's own cards (see
+// sponsorBrands.ts for why): their product photo, one line with their logo,
+// name and "Sponsored" (the same line on every sponsored unit), a headline
+// for this screen, one line of pitch, and one action with the offer inside
+// it. The whole card is the tap target. An admin preview of an unsigned
+// deal says Preview instead of Sponsored.
 export function ReadyMadeCard({ match }: { match: SponsorMatch }) {
   const { sponsor, preview } = match;
   const brand = SPONSOR_BRANDS[sponsor.id];
@@ -44,68 +39,36 @@ export function ReadyMadeCard({ match }: { match: SponsorMatch }) {
       onPress={tappable ? open : undefined}
       disabled={!tappable}
       accessibilityRole={tappable ? "link" : undefined}
-      accessibilityLabel={`Sponsored by ${sponsor.name}. No time to cook today? ${sponsor.product}`}
+      accessibilityLabel={`Sponsored by ${sponsor.name}. ${sponsor.headline} ${sponsor.pitch}${
+        sponsor.promo ? ` ${sponsor.promo.offer} with code ${sponsor.promo.code}.` : ""
+      }`}
       accessibilityHint={tappable ? `Opens ${sponsor.name}'s order page` : undefined}
-      className="mt-4 overflow-hidden rounded-2xl active:opacity-90"
-      style={{ borderWidth: 1, borderColor: brand.accent + RING }}
+      className="mt-4 overflow-hidden rounded-2xl border border-ink-emphasis/10 bg-white active:opacity-90"
     >
-      <LinearGradient colors={brand.gradient} locations={[0, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 16 }}>
-        <View className="flex-row items-center gap-3">
-          <Image
-            source={brand.logo}
-            accessibilityIgnoresInvertColors
-            style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, borderColor: brand.accent }}
-            contentFit="cover"
-          />
-          <View className="flex-1">
-            <View className="flex-row items-center justify-between gap-2">
-              <Text className="flex-1 font-inter-bold text-sub uppercase tracking-widest" style={{ color: brand.accent }} numberOfLines={1}>
-                {sponsor.name}
-              </Text>
-              <View className="rounded-md border border-white/25 px-1.5 py-0.5">
-                <Text className="font-inter-bold text-sub uppercase tracking-wide text-white/60">{preview ? "Preview" : "Sponsored"}</Text>
-              </View>
-            </View>
-            <Text className="mt-1 font-inter-bold text-subheading text-white">No time to cook today?</Text>
-            <Text className="mt-0.5 font-inter-regular text-small text-white/75">{sponsor.product}</Text>
-          </View>
+      <Image source={brand.photo} style={{ width: "100%", aspectRatio: 2.6 }} contentFit="cover" accessibilityIgnoresInvertColors />
+      <View className="px-3.5 pb-3.5 pt-3">
+        <View className="flex-row items-center gap-1.5">
+          <Image source={brand.logo} style={{ width: 18, height: 18, borderRadius: 9 }} contentFit="cover" />
+          <Text className="font-inter-semibold text-small text-ink-subtle" numberOfLines={1}>
+            {sponsor.name}
+            <Text className="font-inter-regular text-small text-ink-subtle">{preview ? "  · Preview" : "  · Sponsored"}</Text>
+          </Text>
         </View>
-
-        {sponsor.facts.length > 0 && (
-          <View className="mt-3.5 flex-row flex-wrap gap-1.5">
-            {sponsor.facts.map((fact) => (
-              <View key={fact} className="rounded-full px-2.5 py-1" style={{ borderWidth: 1, borderColor: brand.accent + "73" }}>
-                <Text className="font-inter-semibold text-small" style={{ color: brand.soft }}>
-                  {fact}
+        <Text className="mt-1.5 font-inter-bold text-subheading text-ink-emphasis">{sponsor.headline}</Text>
+        <Text className="mt-0.5 font-inter-regular text-small text-ink">{sponsor.pitch}</Text>
+        {showCta && (
+          <View className="mt-3 min-h-11 flex-row items-center justify-center rounded-xl px-3" style={{ backgroundColor: brand.tint }}>
+            <Text className="font-inter-bold text-body" style={{ color: brand.accent }} numberOfLines={1}>
+              {sponsor.cta}
+              {sponsor.promo && (
+                <Text className="font-inter-medium text-body" style={{ color: brand.accent }}>
+                  {`  · ${sponsor.promo.offer} with ${sponsor.promo.code}`}
                 </Text>
-              </View>
-            ))}
+              )}
+            </Text>
           </View>
         )}
-
-        {(sponsor.promo || showCta) && (
-          <View className="mt-3.5 flex-row items-center justify-between gap-3 pt-3" style={{ borderTopWidth: 1, borderTopColor: brand.accent + LINE }}>
-            {sponsor.promo ? (
-              <View className="flex-1 items-start">
-                <Text className="font-inter-regular text-small text-white/75">{sponsor.promo.offer} with</Text>
-                <View className="mt-0.5 rounded-md px-1.5" style={{ borderWidth: 1, borderStyle: "dashed", borderColor: brand.accent + "B3" }}>
-                  <Text className="font-inter-extrabold text-body tracking-wide text-white">{sponsor.promo.code}</Text>
-                </View>
-              </View>
-            ) : (
-              <View className="flex-1" />
-            )}
-            {showCta && (
-              <View className="flex-row items-center gap-1.5 rounded-full px-4 py-2.5" style={{ backgroundColor: brand.accent }}>
-                <Text className="font-inter-extrabold text-body" style={{ color: brand.onAccent }}>
-                  {sponsor.cta}
-                </Text>
-                <ArrowRight color={brand.onAccent} size={15} strokeWidth={2.6} />
-              </View>
-            )}
-          </View>
-        )}
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 }
