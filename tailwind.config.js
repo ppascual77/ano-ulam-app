@@ -67,9 +67,9 @@ module.exports = {
         // its red band (red into redDeep), and the ornaments' gold and cream.
         festive: { red: "#B3261E", redDeep: "#7A1712", gold: "#E8B14A", cream: "#FBF4E8" },
         // Sponsored cards: a partner's brand color, used only on the card's
-        // action (its button and links), and that color's pale tint behind
-        // the button. One group per partner (core/sponsors). Added 2026-12-19.
-        "macro-eats": { DEFAULT: "#3A1519", tint: "#F7EEEE" },
+        // action (its button and promo code). One per partner
+        // (core/sponsors). Added 2026-12-19.
+        "macro-eats": "#3A1519",
         // Liked-heart red (MealCard). Not a general-purpose brand color.
         // soft: destructive icon tile behind a red icon (Delete Recipe confirm).
         like: { DEFAULT: "#EF4444", soft: "#FEE2E2" },

@@ -24,9 +24,13 @@ export type Sponsor = {
   /** The card's one headline, written for the screen it's on: a question
    *  the cook is asking right then ("Too tired to cook this tonight?"). */
   headline: string;
-  /** One line under it: what they get. Their claims: check with them
-   *  before a run starts. */
+  /** One line under it: what they get. */
   pitch: string;
+  /** Where they serve, beside their name ("Metro Manila delivery"). */
+  area: string;
+  /** Up to three facts in a strip, like the meal's own stat cards. Take
+   *  them from the partner's own ads, never guess. */
+  stats: { value: string; label: string }[];
   /** A promo code for AnoUlam cooks, so the partner can count orders, and
    *  what it gets them ("10% off"). */
   promo?: { code: string; offer: string };
@@ -49,7 +53,16 @@ export const SPONSORS: Sponsor[] = [
     placement: "ready_made",
     name: "Macro Eats Manila",
     headline: "Too tired to cook this tonight?",
-    pitch: "Get the chicken breast ready-made: sous vide, up to 50g protein a pack.",
+    pitch: "Get the chicken breast ready-made. Sous vide and ready to eat.",
+    // From their own ads (Facebook, Jun 2026): 50g protein, 260-280
+    // calories, four flavors (Cajun, Salt & Pepper, Garlic, Taco), delivery
+    // only in Metro Manila.
+    area: "Metro Manila delivery",
+    stats: [
+      { value: "50g", label: "Protein" },
+      { value: "260–280", label: "Calories" },
+      { value: "4", label: "Flavors" },
+    ],
     promo: undefined, // agreed with them, e.g. { code: "ANOULAM10", offer: "10% off" }
     cta: "Pre-order",
     url: "", // their pre-order form or Messenger link
