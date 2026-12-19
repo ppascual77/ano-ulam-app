@@ -66,6 +66,10 @@ module.exports = {
         // Home's "Handa for the Holidays" section only (added 2026-12-12):
         // its red band (red into redDeep), and the ornaments' gold and cream.
         festive: { red: "#B3261E", redDeep: "#7A1712", gold: "#E8B14A", cream: "#FBF4E8" },
+        // Sponsored cards in a partner's own brand colors (core/sponsors), one
+        // group per partner, taken from their logo. Not for anything else.
+        // Added 2026-12-19.
+        "macro-eats": { DEFAULT: "#3A1519", mid: "#1E0C0E", deep: "#140A0B", gold: "#D4B46A", cream: "#F1E2BC" },
         // Liked-heart red (MealCard). Not a general-purpose brand color.
         // soft: destructive icon tile behind a red icon (Delete Recipe confirm).
         like: { DEFAULT: "#EF4444", soft: "#FEE2E2" },

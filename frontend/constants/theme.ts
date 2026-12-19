@@ -44,6 +44,9 @@ export const colors = {
   // Same as tailwind.config.js's festive: "Handa for the Holidays" decor
   // (SVG fills take raw values).
   festive: { red: "#B3261E", redDeep: "#7A1712", gold: "#E8B14A", cream: "#FBF4E8" },
+  // Same as tailwind.config.js's macro-eats: Macro Eats Manila's sponsored
+  // card (its gradient takes raw values).
+  macroEats: { DEFAULT: "#3A1519", mid: "#1E0C0E", deep: "#140A0B", gold: "#D4B46A", cream: "#F1E2BC" },
   tintedBg: "#DFF3E3",
   like: "#EF4444",
   // The composer's STK (sticker) pill: its gradient ring and letters.
