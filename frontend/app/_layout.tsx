@@ -48,6 +48,7 @@ import { noteTouch, useSaveFeedbackStore } from "@/frontend/core/saved/store/use
 import { useProStore } from "@/frontend/core/pro/store/useProStore";
 import { useSurpriseMeStore } from "@/frontend/core/preferences/store/useSurpriseMeStore";
 import { DotRevealOverlay } from "@/frontend/features/onboarding/components/DotReveal";
+import { LaunchIntro } from "@/frontend/components/launch/LaunchIntro";
 
 // Required for the Google sign-in browser-redirect flow's web fallback path;
 // harmless no-op on native. https://supabase.com/docs/guides/auth/native-mobile-deep-linking
@@ -276,6 +277,9 @@ export default function RootLayout() {
               {/* Android, once, after a save: the notification ask. */}
               <AndroidPushAsk />
               <AuthActivityOverlay />
+              {/* The title sequence on a cold start, over everything while
+                  the app loads under it (tap to skip). */}
+              <LaunchIntro />
             </QueryClientProvider>
           </SafeAreaProvider>
         </GestureHandlerRootView>

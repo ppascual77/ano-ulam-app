@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { colors } from "@/frontend/constants/theme";
+import { useLaunchIntroShowing } from "@/frontend/components/launch/useLaunchIntroStore";
 
 // A page's "quick glance" intro (the auto tour): a full-screen scene over a
 // white cover, ending with one dot that flies up and lands on a spot in the
@@ -76,10 +77,13 @@ export function usePageIntro({
   onArmRef.current = onArm;
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
+  // The launch intro still covers the app: stay armed (the page's cover up)
+  // and play once it's gone, instead of playing unseen under it.
+  const launchIntroShowing = useLaunchIntroShowing();
 
   useFocusEffect(
     useCallback(() => {
-      if (!enabled) return;
+      if (!enabled || launchIntroShowing) return;
       finishing.current = false;
       setLanding(false);
       setState("playing");
@@ -92,7 +96,7 @@ export function usePageIntro({
         setLanding(false);
         setState("armed");
       };
-    }, [enabled]),
+    }, [enabled, launchIntroShowing]),
   );
   const finish = useCallback(() => {
     if (finishing.current) return;

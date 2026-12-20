@@ -239,6 +239,19 @@ export async function forgetPushToken() {
   }
 }
 
+/** Whether the app was opened by tapping a notification (the launch intro
+ *  steps aside then, so the tap lands straight where it points). Only reads:
+ *  listenForPushTaps still hands that tap over. */
+export async function openedFromPushTap(): Promise<boolean> {
+  if (!Notifications) return false;
+  try {
+    const response = await Notifications.getLastNotificationResponseAsync();
+    return !!response && response.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER;
+  } catch {
+    return false;
+  }
+}
+
 /** A tapped push's data, from the moment of the tap or from the tap that
  *  opened the app (cold start, handed over once). Returns the unsubscribe. */
 export function listenForPushTaps(onTap: (data: Record<string, unknown>) => void): () => void {
