@@ -17,7 +17,7 @@ import { SignInButtons } from "@/frontend/features/auth/components/SignInButtons
 import { rewardLossLine, useRewardAtStake } from "@/frontend/core/pro/hooks/useRewardAtStake";
 import type { SignInProvider } from "@/frontend/features/auth/hooks/useAuth";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
-import { useTrendingMeals } from "@/frontend/core/meals/hooks/useTrendingMeals";
+import { useTrendingOrMostSaved } from "@/frontend/core/meals/hooks/useTrendingMeals";
 import { TrendingStrip } from "./TrendingStrip";
 import { CommunityPickCard } from "./CommunityPickCard";
 
@@ -42,8 +42,9 @@ type CommunityFeedProps = {
 // Community tab body: a vertically scrolling feed of food posts as white
 // cards on a light gray background, paged by 5, with AnoUlam's official
 // posts appended once the list ends.
-// Trending meals (anonymous save totals) sit on top, and the day's most
-// saved meal gets a card after the first post. Guests get a join prompt instead.
+// Trending meals (anonymous save totals) sit on top, or the most saved of all
+// time when nothing is trending. The top trending meal also gets a card after
+// the first post (only when something is trending). Guests get a join prompt instead.
 export function CommunityFeed({
   isGuest,
   currentUserId,
@@ -56,8 +57,8 @@ export function CommunityFeed({
   scrollGesture,
 }: CommunityFeedProps) {
   const feed = usePostList({ userId: null, enabled: !isGuest, pageSize: 5, refreshKey });
-  const trending = useTrendingMeals();
-  const topPick = trending.entries[0];
+  const strip = useTrendingOrMostSaved();
+  const topPick = strip.trending[0];
   const openRecipe = useOpenPostRecipe(onOpenMeal);
   const [confirmPost, setConfirmPost] = useState<FoodPost | null>(null);
   // The confirm's line, set as it opens (kept while it slides away): the
@@ -112,7 +113,7 @@ export function CommunityFeed({
       // moves when the posts arrive. Trending shows as soon as it's in.
       <View className="flex-1 overflow-hidden bg-web-divider" accessibilityLabel="Loading community posts">
         <View className="bg-white" style={{ paddingTop: topInset }}>
-          <TrendingStrip loading={trending.loading} entries={trending.entries} onOpenMeal={onOpenMeal} />
+          <TrendingStrip loading={strip.loading} entries={strip.entries} onOpenMeal={onOpenMeal} />
         </View>
         <View className="gap-3 px-3 pt-3">
           <PostSkeleton framed />
@@ -138,7 +139,7 @@ export function CommunityFeed({
             refreshing={feed.refreshing}
             onRefresh={() => {
               feed.refresh();
-              void trending.refetch();
+              void strip.refetch();
             }}
             tintColor={colors.webInk.muted}
             progressViewOffset={topInset}
@@ -147,7 +148,7 @@ export function CommunityFeed({
         // White behind the tabs and Trending; the cards sit on gray below.
         ListHeaderComponent={
           <View className="bg-white" style={{ paddingTop: topInset }}>
-            <TrendingStrip loading={trending.loading} entries={trending.entries} onOpenMeal={onOpenMeal} />
+            <TrendingStrip loading={strip.loading} entries={strip.entries} onOpenMeal={onOpenMeal} />
           </View>
         }
         renderItem={({ item: post, index }) => {

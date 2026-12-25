@@ -9,6 +9,9 @@ export const TRENDING_MIN_SAVES = 5;
 // Meal cards show "Trending #N" for the top few only.
 export const TRENDING_BADGE_RANKS = 3;
 
+// How many meals the strip shows, trending or most saved.
+export const TRENDING_LIMIT = 10;
+
 export type TrendingRow = { meal_id: string; saves_today: number; saves_week: number };
 
 export type TrendingEntry<M> = {
@@ -18,6 +21,8 @@ export type TrendingEntry<M> = {
   /** 0 when fewer than TRENDING_MIN_SAVES people saved it today. */
   savesToday: number;
   savesWeek: number;
+  /** All-time saves, only on the "Most saved" stand-in (mostSavedEntries). */
+  savesTotal?: number;
 };
 
 // Exact under 100, then rounded down so big numbers don't read as precise:
@@ -42,6 +47,17 @@ export function joinTrending<M extends { id?: string | null }>(rows: TrendingRow
   return entries;
 }
 
+// What the strip shows when nothing is trending: the meals with the most
+// saves of all time (meals.save_count, as Home's Community Favorites).
+// Meals nobody saved are left out.
+export function mostSavedEntries<M extends { save_count?: number }>(meals: M[], limit = TRENDING_LIMIT): TrendingEntry<M>[] {
+  return meals
+    .filter((meal) => (meal.save_count ?? 0) > 0)
+    .sort((a, b) => (b.save_count ?? 0) - (a.save_count ?? 0))
+    .slice(0, limit)
+    .map((meal, i) => ({ meal, rank: i + 1, savesToday: 0, savesWeek: 0, savesTotal: meal.save_count }));
+}
+
 // Today's count when there is one, else the week's.
 export function isToday(entry: TrendingEntry<unknown>): boolean {
   return entry.savesToday >= TRENDING_MIN_SAVES;
@@ -49,6 +65,7 @@ export function isToday(entry: TrendingEntry<unknown>): boolean {
 
 // Under a meal in the trending strip.
 export function trendingSavesLine(entry: TrendingEntry<unknown>): string {
+  if (entry.savesTotal != null) return `${formatSaveCount(entry.savesTotal)} ${entry.savesTotal === 1 ? "save" : "saves"}`;
   return isToday(entry)
     ? `${formatSaveCount(entry.savesToday)} saves today`
     : `${formatSaveCount(entry.savesWeek)} saves this week`;
@@ -61,8 +78,10 @@ export function isRising(entry: TrendingEntry<unknown>): boolean {
 }
 
 // The strip's title: "today" once any meal has a count for today (rows come
-// sorted by today's count, so the first one tells).
+// sorted by today's count, so the first one tells). "Most saved" for the
+// all-time stand-in.
 export function trendingTitle(entries: TrendingEntry<unknown>[]): string {
+  if (entries[0]?.savesTotal != null) return "Most saved";
   return entries.length > 0 && isToday(entries[0]) ? "Trending today" : "Trending this week";
 }
 

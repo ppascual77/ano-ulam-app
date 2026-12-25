@@ -42,7 +42,8 @@ type TrendingStripProps = {
 };
 
 // Top of the Community feed: the most saved meals today ("Trending today",
-// or this week when today is quiet), in the same photo tiles as Home's
+// or this week when today is quiet; "Most saved", all time, when nothing is
+// trending), in the same photo tiles as Home's
 // Community Favorites ("01." with the accent dot), all one size: the
 // numeral is the ranking. Today's saves sit big at the bottom (a bookmark
 // and "7 saves today"), and a filled "Rising" chip takes the top right when
