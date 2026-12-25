@@ -17,8 +17,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { Check, ChevronDown, Plus, X } from "lucide-react-native";
 import { AppText, Card, Dropdown, useFieldErrorAnimation } from "@/frontend/components/ui";
-import { getIngredientsForMatching } from "@/api/meals";
-import type { IngredientRow } from "@/api/ingredients";
+import { getIngredientCatalog } from "@/api/meals";
+import type { CatalogIngredient } from "@/api/meals";
 import { colors } from "@/frontend/constants/theme";
 import { IngredientRoleTag, IngredientSearch } from "@/frontend/core/meals/components/IngredientSearch";
 import {
@@ -222,10 +222,10 @@ function IngredientRequirements({ draft, flagged }: { draft: RecipeDraft; flagge
 }
 
 // One-tap adds while the search box is empty, minus what's already in.
-function QuickAddChips({ added, onPick }: { added: Set<string>; onPick: (ingredient: IngredientRow) => void }) {
+function QuickAddChips({ added, onPick }: { added: Set<string>; onPick: (ingredient: CatalogIngredient) => void }) {
   const { data: all } = useQuery({
     queryKey: ["ingredients", "matching"],
-    queryFn: getIngredientsForMatching,
+    queryFn: getIngredientCatalog,
     staleTime: 10 * 60 * 1000,
   });
   const chips = useMemo(
@@ -277,7 +277,7 @@ export function IngredientsStep({ draft, onChange, errors, shakeKey, onLineAdded
     [draft.ingredients],
   );
 
-  const add = (ingredient: IngredientRow) => {
+  const add = (ingredient: CatalogIngredient) => {
     const key = newIngredientKey();
     setLines([
       ...draft.ingredients,

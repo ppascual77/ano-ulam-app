@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { getMeals } from "@/api/meals";
+import { getCatalogMeals } from "@/api/meals";
 import { mealRowToMealType } from "../utils/mealAdapter";
 
 export const realMealKeys = { list: ["meals", "real"] as const };
@@ -17,7 +17,7 @@ export function useRealMeals() {
   return useQuery({
     queryKey: realMealKeys.list,
     queryFn: async () => {
-      const rows = await getMeals();
+      const rows = await getCatalogMeals();
       return rows.map((row) => mealRowToMealType(row));
     },
     staleTime: 5 * 60 * 1000,

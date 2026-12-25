@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useAvoidFilter } from "@/frontend/core/preferences/hooks/useAvoidFilter";
 import { useQuery } from "@tanstack/react-query";
-import { getIngredientsForMatching, getMealIngredientIndex } from "@/api/meals";
+import { getIngredientCatalog, getMealIngredientIndex } from "@/api/meals";
 import { PANTRY_MIN_FOR_SUGGESTIONS, type PantryIngredient } from "../types";
 import { pantryGroupOf, type PantryGroup } from "../pantryGroups";
 import { matchMeals, pantryProteinGroups, proteinGroupOf, proteinKindOf, type ProteinKind, type MatchTier, type MissingIngredient, type PantryMealMatch } from "../matching";
@@ -46,7 +46,7 @@ export function usePantryMatches(pantry: PantryIngredient[]) {
   // ingredient search's catalog query).
   const { data: catalog, isLoading: loadingCatalog } = useQuery({
     queryKey: ["ingredients", "matching"],
-    queryFn: getIngredientsForMatching,
+    queryFn: getIngredientCatalog,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -108,7 +108,7 @@ export function usePantryMatches(pantry: PantryIngredient[]) {
 export function usePantryGroups(pantry: PantryIngredient[]) {
   const { data: catalog } = useQuery({
     queryKey: ["ingredients", "matching"],
-    queryFn: getIngredientsForMatching,
+    queryFn: getIngredientCatalog,
     staleTime: 10 * 60 * 1000,
   });
   return useMemo(() => {

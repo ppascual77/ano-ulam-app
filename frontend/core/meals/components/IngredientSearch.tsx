@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Flag, Plus, Search } from "lucide-react-native";
 import { AppText, Spinner } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
-import { getIngredientsForMatching } from "@/api/meals";
-import type { IngredientRow } from "@/api/ingredients";
+import { getIngredientCatalog } from "@/api/meals";
+import type { CatalogIngredient } from "@/api/meals";
 
 const RESULT_LIMIT = 6;
 
@@ -18,10 +18,10 @@ const RESULT_LIMIT = 6;
 // before pechay, whose alias "chinese cabbage" also starts with "chi"),
 // then shorter names first. Deliberately separate from matchIngredientCandidates (Seed Meal's
 // whole-word matcher for pasted recipe lines), which needs full words.
-export function searchIngredients(query: string, ingredients: IngredientRow[], limit: number): IngredientRow[] {
+export function searchIngredients(query: string, ingredients: CatalogIngredient[], limit: number): CatalogIngredient[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  const ranked: { ingredient: IngredientRow; rank: number }[] = [];
+  const ranked: { ingredient: CatalogIngredient; rank: number }[] = [];
   for (const ingredient of ingredients) {
     const names = [
       ...[ingredient.canonical_name, ingredient.display_name ?? ""].map((name) => ({ name, alias: false })),
@@ -50,7 +50,7 @@ export function searchIngredients(query: string, ingredients: IngredientRow[], l
 
 // Main / Staple / Needs review pill for an ingredient line. `null` = a
 // free-text line not yet linked to a canonical ingredient.
-export function IngredientRoleTag({ ingredient }: { ingredient: IngredientRow | null }) {
+export function IngredientRoleTag({ ingredient }: { ingredient: CatalogIngredient | null }) {
   const { label, bg, text } = !ingredient
     ? { label: "Needs review", bg: "bg-notice-bg", text: "text-notice-text" }
     : ingredient.role === "main"
@@ -64,7 +64,7 @@ export function IngredientRoleTag({ ingredient }: { ingredient: IngredientRow | 
 }
 
 type IngredientSearchProps = {
-  onPick: (ingredient: IngredientRow) => void;
+  onPick: (ingredient: CatalogIngredient) => void;
   /** When set, a last row offers adding the typed text as an unmatched,
    *  flagged ingredient (user recipe submissions). */
   onAddFreeText?: (name: string) => void;
@@ -91,7 +91,7 @@ export function IngredientSearch({
   const [query, setQuery] = useState(initialQuery);
   const { data: allIngredients, isLoading } = useQuery({
     queryKey: ["ingredients", "matching"],
-    queryFn: getIngredientsForMatching,
+    queryFn: getIngredientCatalog,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -100,7 +100,7 @@ export function IngredientSearch({
     [query, allIngredients],
   );
 
-  const pick = (ingredient: IngredientRow) => {
+  const pick = (ingredient: CatalogIngredient) => {
     onPick(ingredient);
     setQuery("");
   };

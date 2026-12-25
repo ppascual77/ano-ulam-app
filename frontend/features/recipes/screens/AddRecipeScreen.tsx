@@ -21,7 +21,7 @@ import { RecipeLimitSheet } from "@/frontend/features/profile/components/created
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { compressImageForUpload } from "@/frontend/features/admin/utils/imageCompression";
 import { countMyRecipes, RECIPE_LIMIT, submitRecipe, type RecipeSubmission, type SubmitProgress } from "@/api/recipes";
-import { getIngredientsForMatching } from "@/api/meals";
+import { getIngredientCatalog } from "@/api/meals";
 import { draftTags } from "../utils/draftToMeal";
 import {
   displayQuantity,
@@ -145,7 +145,7 @@ export default function AddRecipeScreen() {
   // saved: swap in the current catalog rows once, so prices are today's.
   const { data: catalog } = useQuery({
     queryKey: ["ingredients", "matching"],
-    queryFn: getIngredientsForMatching,
+    queryFn: getIngredientCatalog,
     staleTime: 10 * 60 * 1000,
   });
   const refreshed = useRef(false);
