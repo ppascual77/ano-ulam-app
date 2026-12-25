@@ -126,6 +126,8 @@ export default function DiscoverScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const pagerX = useSharedValue(0);
   const [peeking, setPeeking] = useState(false);
+  // A pull is under way (past the swipe's 16pt), as opposed to a tap.
+  const pulling = useSharedValue(false);
   const hintNudge = useSharedValue(0);
   const hintNudgeStyle = useAnimatedStyle(() => ({ transform: [{ translateY: hintNudge.value }] }));
   const recipesLayerStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pagerX.value }] }));
@@ -355,6 +357,14 @@ export default function DiscoverScreen() {
     }
   };
 
+  // Wherever a tab change comes from (a tap, a swipe, a new post), the pages
+  // end up on that tab.
+  useEffect(() => {
+    pagerX.value = tab === "community" ? -screenWidth : 0;
+    // pagerX is stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, screenWidth]);
+
   // Opening Community clears its new-posts count and the swipe hint.
   useEffect(() => {
     if (tab !== "community") return;
@@ -409,6 +419,7 @@ export default function DiscoverScreen() {
         .failOffsetY([-24, 24])
         .simultaneousWithExternalGesture(reelScroll, communityScroll)
         .onStart(() => {
+          pulling.value = true;
           scheduleOnRN(setPeeking, true);
         })
         .onUpdate((e) => {
@@ -421,8 +432,12 @@ export default function DiscoverScreen() {
           settle(far || fast ? (onCommunityTab ? 0 : -screenWidth) : rest);
         })
         // Interrupted mid-pull (a call, a sheet): ease back, not stuck halfway.
+        // Only a real pull: this runs after every tap too, and a tap on the
+        // tabs has already moved the pages, so easing "back" from there slid
+        // the new tab off screen (blank until the next touch).
         .onFinalize((_e, success) => {
-          if (!success) settle(rest);
+          if (!success && pulling.value) settle(rest);
+          pulling.value = false;
         })
     );
     // Shared values and setters are stable; the rest come through refs.
