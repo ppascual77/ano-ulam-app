@@ -248,6 +248,7 @@ export default function RootLayout() {
                   <Stack.Screen name="edit-meal/[id]" />
                   <Stack.Screen name="review-recipes" />
                   <Stack.Screen name="reported-posts" />
+                  <Stack.Screen name="send-push" />
                 </Stack.Protected>
               </Stack>
               {/* Above every screen: a title dot flying to the next screen's. */}

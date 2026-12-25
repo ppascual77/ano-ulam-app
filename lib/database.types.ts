@@ -20,6 +20,44 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_pushes: {
+        Row: {
+          body: string
+          id: string
+          phones: number
+          screen: string
+          sent_at: string
+          sent_by: string | null
+          title: string
+        }
+        Insert: {
+          body: string
+          id?: string
+          phones: number
+          screen: string
+          sent_at?: string
+          sent_by?: string | null
+          title: string
+        }
+        Update: {
+          body?: string
+          id?: string
+          phones?: number
+          screen?: string
+          sent_at?: string
+          sent_by?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_pushes_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       da_commodities: {
         Row: {
           commodity: string
@@ -1060,6 +1098,23 @@ export type Database = {
           role: string
           total_count: number
         }[]
+      }
+      admin_push_audience: {
+        Args: never
+        Returns: {
+          own_phones: number
+          people: number
+          phones: number
+        }[]
+      }
+      admin_send_push: {
+        Args: {
+          p_body: string
+          p_everyone?: boolean
+          p_screen: string
+          p_title: string
+        }
+        Returns: number
       }
       count_daily_use: {
         Args: { p_kind: string; p_refines?: boolean; p_signature: string }
