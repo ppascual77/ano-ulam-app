@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getMeal } from "@/api/meals";
+import { mealDetailQuery } from "../mealDetailQuery";
 import { mealRowToMealType } from "../utils/mealAdapter";
 import { scaleMeal } from "../utils/scaleMeal";
 import type { MealType } from "../mealTypes";
@@ -15,8 +15,7 @@ import type { MealType } from "../mealTypes";
 export function useFullMeal(meal: MealType | null): { meal: MealType | null; loading: boolean } {
   const needsFetch = !!meal?.id && !meal.ingredients;
   const query = useQuery({
-    queryKey: ["meals", "full", meal?.id],
-    queryFn: () => getMeal(meal!.id as string),
+    ...mealDetailQuery(meal?.id),
     enabled: needsFetch,
   });
   // Memoized: a new object every render would read as a new meal to the

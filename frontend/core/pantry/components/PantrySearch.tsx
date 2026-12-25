@@ -4,7 +4,7 @@ import { Text } from "@/frontend/components/ui/Text";
 import { Check, Plus } from "lucide-react-native";
 import { Spinner } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
-import type { IngredientRow } from "@/api/ingredients";
+import type { CatalogIngredient } from "@/api/meals";
 import { searchIngredients } from "@/frontend/core/meals/components/IngredientSearch";
 import { pantryName } from "../pantryName";
 
@@ -12,10 +12,10 @@ const RESULT_LIMIT = 6;
 
 /** Where a pick was tapped, in window coordinates (the add flies from here). */
 export type PickOrigin = { x: number; y: number } | null;
-export type OnPick = (ingredient: IngredientRow, origin: PickOrigin) => void;
+export type OnPick = (ingredient: CatalogIngredient, origin: PickOrigin) => void;
 
 // Measures `ref` and hands the pick on with where it was on screen.
-function pickFrom(ref: RefObject<ViewInstance | null>, ingredient: IngredientRow, onPick: OnPick) {
+function pickFrom(ref: RefObject<ViewInstance | null>, ingredient: CatalogIngredient, onPick: OnPick) {
   const node = ref.current;
   if (!node) return onPick(ingredient, null);
   node.measureInWindow((x, y) => onPick(ingredient, { x, y }));
@@ -23,7 +23,7 @@ function pickFrom(ref: RefObject<ViewInstance | null>, ingredient: IngredientRow
 
 // The name a match came through when it wasn't the ingredient's own name
 // ("bawang" for garlic), so the result explains itself.
-function matchedAlias(ingredient: IngredientRow, q: string): string | null {
+function matchedAlias(ingredient: CatalogIngredient, q: string): string | null {
   const own = [pantryName(ingredient.canonical_name), ingredient.canonical_name, ingredient.display_name ?? ""];
   if (own.some((n) => n.toLowerCase().includes(q))) return null;
   return ingredient.aliases.find((a) => a.toLowerCase().includes(q)) ?? null;
@@ -35,7 +35,7 @@ function ResultRow({
   added,
   onPick,
 }: {
-  ingredient: IngredientRow;
+  ingredient: CatalogIngredient;
   subtitle: string | null;
   added: boolean;
   onPick: OnPick;
@@ -85,7 +85,7 @@ export function PantrySearchResults({
   onPick,
 }: {
   query: string;
-  catalog: IngredientRow[] | undefined;
+  catalog: CatalogIngredient[] | undefined;
   isLoading: boolean;
   addedIds: Set<string>;
   onPick: OnPick;
@@ -136,7 +136,7 @@ export function PantrySearchResults({
   );
 }
 
-function QuickChip({ ingredient, onPick }: { ingredient: IngredientRow; onPick: OnPick }) {
+function QuickChip({ ingredient, onPick }: { ingredient: CatalogIngredient; onPick: OnPick }) {
   const ref = useRef<ViewInstance>(null);
   const name = pantryName(ingredient.canonical_name);
   return (
@@ -155,7 +155,7 @@ function QuickChip({ ingredient, onPick }: { ingredient: IngredientRow; onPick: 
 
 // A titled row of one-tap adds (Quick add, Recently removed). Hidden when
 // there's nothing left to offer.
-export function QuickAddChips({ title, items, onPick }: { title: string; items: IngredientRow[]; onPick: OnPick }) {
+export function QuickAddChips({ title, items, onPick }: { title: string; items: CatalogIngredient[]; onPick: OnPick }) {
   if (items.length === 0) return null;
   return (
     <View className="gap-2">

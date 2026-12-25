@@ -15,7 +15,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { BottomSheet, Button, RollingText, SearchBar } from "@/frontend/components/ui";
-import type { IngredientRow } from "@/api/ingredients";
+import type { CatalogIngredient } from "@/api/meals";
 import { INGREDIENT_CATEGORY_ICONS } from "@/frontend/core/meals/ingredientCategory";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { usePantry, usePantryActions } from "../hooks/usePantry";
@@ -169,7 +169,7 @@ function AddView({ onDone, onShowMeals, onViewStaples }: { onDone: () => void; o
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }).current;
 
-  const add = (row: IngredientRow, origin: PickOrigin) => {
+  const add = (row: CatalogIngredient, origin: PickOrigin) => {
     setQuery("");
     if (addedIds.has(row.id)) return;
     const item: PantryIngredient = { id: row.id, name: row.canonical_name };

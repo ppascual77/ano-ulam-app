@@ -2,10 +2,10 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppText } from "@/frontend/components/ui";
-import { getMeal } from "@/api/meals";
 import { RelatedMealCard } from "./RelatedMealCard";
 import { usePreferredMeals } from "../../hooks/usePreferredMeals";
 import { useStableShuffle } from "../../hooks/useStableShuffle";
+import { mealDetailQuery } from "../../mealDetailQuery";
 import { mealRowToMealType } from "../../utils/mealAdapter";
 import type { MealType } from "../../mealTypes";
 
@@ -49,7 +49,7 @@ export function RelatedMeals({ meal, onSelectMeal }: RelatedMealsProps) {
   // so its ingredients and micronutrients show (shares useFullMeal's cache).
   const open = async (picked: MealType) => {
     if (!picked.id) return;
-    const row = await queryClient.fetchQuery({ queryKey: ["meals", "full", picked.id], queryFn: () => getMeal(picked.id as string) });
+    const row = await queryClient.fetchQuery(mealDetailQuery(picked.id));
     onSelectMeal?.(mealRowToMealType(row, row.meal_ingredients));
   };
 

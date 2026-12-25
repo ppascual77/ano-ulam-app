@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getMeal } from "@/api/meals";
+import { mealDetailQuery } from "@/frontend/core/meals/mealDetailQuery";
 import { mealRowToMealType } from "@/frontend/core/meals/utils/mealAdapter";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 
@@ -11,8 +11,7 @@ import type { MealType } from "@/frontend/core/meals/mealTypes";
 export function useMealDetail() {
   const [opened, setOpened] = useState<{ id: string; preview: MealType } | null>(null);
   const query = useQuery({
-    queryKey: ["meals", "profile-detail", opened?.id ?? null],
-    queryFn: () => getMeal(opened!.id),
+    ...mealDetailQuery(opened?.id),
     enabled: !!opened,
   });
   // Memoized: a new object every render would read as a new meal to the

@@ -30,6 +30,20 @@ export type MealWithIngredients = MealRow & {
   meal_ingredients: (MealIngredientRow & { ingredient: IngredientRow & { da_commodities?: LinkedDaCommodity[] } })[];
 };
 
+// What meal cards and lists show. Left out: the steps and their narration
+// (over half of a meal row, only Meal Details needs them: getMeal) and
+// admin-only fields. Kept as one literal so supabase-js can type the rows.
+export const CATALOG_COLUMNS =
+  "id, name, description, category, price, budget_range, calories, protein, carbohydrates, fat, prep_time, total_time, difficulty, protein_type, restaurant, source, source_type, image_url, image_attribution, allergens, dietary_tags, tags, created_at, published_at, updated_at, ingredients_synced_at, serving_size, save_count, poster_id, status, rejection_reason";
+
+export type CatalogMealRow = Pick<
+  MealRow,
+  | "id" | "name" | "description" | "category" | "price" | "budget_range" | "calories" | "protein" | "carbohydrates" | "fat"
+  | "prep_time" | "total_time" | "difficulty" | "protein_type" | "restaurant" | "source" | "source_type" | "image_url"
+  | "image_attribution" | "allergens" | "dietary_tags" | "tags" | "created_at" | "published_at" | "updated_at"
+  | "ingredients_synced_at" | "serving_size" | "save_count" | "poster_id" | "status" | "rejection_reason"
+>;
+
 export type QuantityUnit = "g" | "kg" | "ml" | "L" | "piece";
 
 // ---------------------------------------------------------------------------
@@ -209,6 +223,19 @@ export async function getMeals(filters: MealFilters = {}) {
   return data;
 }
 
+// The same catalog for the consumer screens, without what only Meal Details
+// shows (see CATALOG_COLUMNS).
+export async function getCatalogMeals(): Promise<CatalogMealRow[]> {
+  const { data, error } = await supabase
+    .from("meals")
+    .select(CATALOG_COLUMNS)
+    .eq("status", "approved")
+    .is("archived_at", null)
+    .order("name");
+  if (error) throw error;
+  return data;
+}
+
 // Which ingredients each catalog meal uses (ids, names, Main/Pantry role), for matching
 // meals against the user's pantry. Same visibility as getMeals: approved,
 // not archived.
@@ -254,7 +281,7 @@ const PROTEIN_VARIANTS: Record<string, string[]> = {
 };
 
 export async function browseMeals(query: BrowseQuery) {
-  let request = supabase.from("meals").select("*").eq("status", "approved").is("archived_at", null);
+  let request = supabase.from("meals").select(CATALOG_COLUMNS).eq("status", "approved").is("archived_at", null);
 
   // Characters PostgREST's or() syntax treats as separators/wildcards.
   const q = query.q?.trim().replace(/[,()*%\\]/g, " ").trim();
@@ -462,6 +489,28 @@ export async function getIngredientsForMatching() {
   const { data, error } = await supabase
     .from("ingredients")
     .select("*")
+    .is("archived_at", null);
+  if (error) throw error;
+  return data;
+}
+
+// The ingredient catalog for the consumer screens (pantry, recipe form,
+// ingredients to avoid): names, group, role, and what the recipe form's live
+// price and macros need. The full rows above also carry price listings and
+// verification fields, most of their size.
+export type CatalogIngredient = Pick<
+  IngredientRow,
+  | "id" | "canonical_name" | "display_name" | "aliases" | "category" | "role" | "piece_label"
+  | "basis_amount" | "basis_unit" | "grams_per_piece" | "grams_per_ml"
+  | "calories" | "protein" | "carbohydrates" | "fat" | "estimated_price" | "estimated_price_unit"
+>;
+
+export async function getIngredientCatalog(): Promise<CatalogIngredient[]> {
+  const { data, error } = await supabase
+    .from("ingredients")
+    .select(
+      "id, canonical_name, display_name, aliases, category, role, piece_label, basis_amount, basis_unit, grams_per_piece, grams_per_ml, calories, protein, carbohydrates, fat, estimated_price, estimated_price_unit",
+    )
     .is("archived_at", null);
   if (error) throw error;
   return data;

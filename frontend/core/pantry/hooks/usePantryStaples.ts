@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getIngredientsForMatching } from "@/api/meals";
-import type { IngredientRow } from "@/api/ingredients";
+import { getIngredientCatalog } from "@/api/meals";
+import type { CatalogIngredient } from "@/api/meals";
 import { PANTRY_STAPLES, QUICK_ADDS, type StapleGroup } from "../staples";
 
 export type ResolvedStaple = { label: string; id: string; name: string; group: StapleGroup };
@@ -11,12 +11,12 @@ export type ResolvedStaple = { label: string; id: string; name: string; group: S
 export function useIngredientCatalog() {
   return useQuery({
     queryKey: ["ingredients", "matching"],
-    queryFn: getIngredientsForMatching,
+    queryFn: getIngredientCatalog,
     staleTime: 10 * 60 * 1000,
   });
 }
 
-function resolver(catalog: IngredientRow[] | undefined) {
+function resolver(catalog: CatalogIngredient[] | undefined) {
   const byName = new Map((catalog ?? []).map((row) => [row.canonical_name.toLowerCase(), row]));
   return (names: string[]) => names.map((n) => byName.get(n.toLowerCase())).find(Boolean);
 }
@@ -27,7 +27,7 @@ export function usePantryStaples() {
   const { data: catalog, isLoading } = useIngredientCatalog();
 
   const { staples, quickAdds } = useMemo(() => {
-    if (!catalog) return { staples: [] as ResolvedStaple[], quickAdds: [] as IngredientRow[] };
+    if (!catalog) return { staples: [] as ResolvedStaple[], quickAdds: [] as CatalogIngredient[] };
     const find = resolver(catalog);
     return {
       staples: PANTRY_STAPLES.flatMap((staple) => {

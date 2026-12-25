@@ -7,8 +7,8 @@ import * as Haptics from "expo-haptics";
 import { ChevronRight, EyeOff, Plus, X } from "lucide-react-native";
 import { RollingText, showGlobalToast } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
-import { getIngredientsForMatching } from "@/api/meals";
-import type { IngredientRow } from "@/api/ingredients";
+import { getIngredientCatalog } from "@/api/meals";
+import type { CatalogIngredient } from "@/api/meals";
 import type { AvoidedIngredient } from "@/api/auth";
 import { IngredientSearch, searchIngredients } from "@/frontend/core/meals/components/IngredientSearch";
 import { avoidLabel, baseOf, entryMatches, familyMatches, isCovered, suggestFamily } from "@/frontend/core/preferences/avoidMatch";
@@ -23,14 +23,14 @@ const COMMON_PICKS = ["pork", "beef", "chicken", "shrimp", "crab", "squid", "pea
 
 const EASE = Easing.out(Easing.cubic);
 
-const exact = (ingredient: IngredientRow): AvoidedIngredient => ({
+const exact = (ingredient: CatalogIngredient): AvoidedIngredient => ({
   id: ingredient.id,
   name: ingredient.canonical_name,
   // The friendly and Filipino names too, so meals that only list ingredient
   // names (e.g. "talong") can still match.
   aliases: [ingredient.display_name, ...(ingredient.aliases ?? [])].filter((a): a is string => !!a),
 });
-const wholeFood = (ingredient: IngredientRow, family: string): AvoidedIngredient => ({
+const wholeFood = (ingredient: CatalogIngredient, family: string): AvoidedIngredient => ({
   id: ingredient.id,
   name: ingredient.canonical_name,
   aliases: [],
@@ -38,10 +38,10 @@ const wholeFood = (ingredient: IngredientRow, family: string): AvoidedIngredient
 });
 
 /** "Chicken wing, raw" -> "Chicken wing" (the friendly name if it has one). */
-const shortName = (ingredient: IngredientRow) => ingredient.display_name ?? ingredient.canonical_name.split(",")[0];
+const shortName = (ingredient: CatalogIngredient) => ingredient.display_name ?? ingredient.canonical_name.split(",")[0];
 
 // A picked ingredient whose food has several kinds: "all of it, or just this?"
-type ScopeChoice = { ingredient: IngredientRow; family: string; members: IngredientRow[] };
+type ScopeChoice = { ingredient: CatalogIngredient; family: string; members: CatalogIngredient[] };
 
 // One way to avoid it, in the scope choice: a full-width tappable row.
 function ScopeOption({ title, detail, onPress }: { title: string; detail: string; onPress: () => void }) {
@@ -75,7 +75,7 @@ export function AvoidIngredientsSheet({ visible, onClose }: { visible: boolean; 
   const impact = useAvoidImpact(avoided);
   const [choice, setChoice] = useState<ScopeChoice | null>(null);
 
-  const { data: catalog } = useQuery({ queryKey: ["ingredients", "matching"], queryFn: getIngredientsForMatching, staleTime: 10 * 60 * 1000 });
+  const { data: catalog } = useQuery({ queryKey: ["ingredients", "matching"], queryFn: getIngredientCatalog, staleTime: 10 * 60 * 1000 });
 
   // Ingredients already covered (exactly or by a whole food): "Added" in search.
   const coveredIds = useMemo(
@@ -119,7 +119,7 @@ export function AvoidIngredientsSheet({ visible, onClose }: { visible: boolean; 
       return { ...current, avoid_ingredients: [entry, ...rest] };
     });
   };
-  const pick = (ingredient: IngredientRow) => {
+  const pick = (ingredient: CatalogIngredient) => {
     const whole = catalog ? suggestFamily(ingredient, catalog) : null;
     if (whole && !avoided.some((a) => a.family === whole.family)) setChoice({ ingredient, ...whole });
     else add(exact(ingredient));

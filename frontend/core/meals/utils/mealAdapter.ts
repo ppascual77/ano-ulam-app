@@ -2,6 +2,7 @@ import { metricStep, toMetric } from "./metricUnits";
 import {
   computeItemTotals,
   convertQuantityToBasis,
+  type CatalogMealRow,
   type LinkedDaCommodity,
   type MealRow,
   type MealWithIngredients,
@@ -37,7 +38,11 @@ const roundPrice = (n: number | null | undefined) => Number((n ?? 0).toFixed(2))
 // reused by both admin (Manage Meals) and consumer (Home Recommendations)
 // screens. Field-name differences (carbohydrates/fat -> carbs/fats, price
 // as a number -> string) are exactly what this adapter exists to absorb.
-export function mealRowToMealType(meal: MealRow, mealIngredients?: MealWithIngredients["meal_ingredients"]): MealType {
+// A list row (CatalogMealRow) has no steps: Meal Details fetches the full meal.
+export function mealRowToMealType(
+  meal: CatalogMealRow & Partial<Pick<MealRow, "procedure" | "procedure_audio">>,
+  mealIngredients?: MealWithIngredients["meal_ingredients"],
+): MealType {
   return {
     id: meal.id,
     name: meal.name,
@@ -168,12 +173,6 @@ function mealIngredientTotals(mi: MealIngredientRow) {
       ? computeItemTotals(mi.ingredient, mi.quantity_amount, mi.quantity_unit, mi.price_quantity_amount, mi.price_quantity_unit)
       : null;
   return { conversion, totals };
-}
-
-/** What this ingredient line costs in the recipe, or null when its
- *  quantity can't be priced. */
-export function mealIngredientLinePrice(mi: MealIngredientRow): number | null {
-  return mealIngredientTotals(mi).totals?.price ?? null;
 }
 
 function mealIngredientToIngredientType(mi: MealIngredientRow): IngredientType & { sortOrder: number } {

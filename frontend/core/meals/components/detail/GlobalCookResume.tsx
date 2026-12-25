@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRootNavigationState } from "expo-router";
 import { Linking } from "react-native";
-import { getMeal } from "@/api/meals";
+import { mealDetailQuery } from "../../mealDetailQuery";
 import { mealRowToMealType } from "@/frontend/core/meals/utils/mealAdapter";
 import { mealIdFromLink, openMealFromLink, useCookResume } from "../../store/useCookResume";
 import { MealDetailSheet } from "./MealDetailSheet";
@@ -38,8 +38,7 @@ export function GlobalCookResume() {
     return () => clearTimeout(timer);
   }, [target?.at, navReady]);
   const query = useQuery({
-    queryKey: ["meals", "cook-resume", target?.mealId ?? null],
-    queryFn: () => getMeal(target!.mealId),
+    ...mealDetailQuery(target?.mealId),
     enabled: !!target,
   });
   const ready = !!target && settled === target.at;

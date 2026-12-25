@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { getMeal } from "@/api/meals";
-import { mealRowToMealType } from "@/frontend/core/meals/utils/mealAdapter";
+import { mealDetailQuery, toFullMeal } from "@/frontend/core/meals/mealDetailQuery";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { usePlannerStore } from "@/frontend/features/meal-planner/store/usePlannerStore";
 import type { MealPlan, PlannedMeal } from "@/frontend/features/meal-planner/utils/generatePlan";
@@ -15,11 +14,8 @@ const WEEKDAY = new Intl.DateTimeFormat("en-PH", { weekday: "short" });
 export function useMealsWithIngredients(ids: string[], enabled: boolean) {
   const queries = useQueries({
     queries: ids.map((id) => ({
-      queryKey: ["meals", "with-ingredients", id],
-      queryFn: async () => {
-        const row = await getMeal(id);
-        return mealRowToMealType(row, row.meal_ingredients);
-      },
+      ...mealDetailQuery(id),
+      select: toFullMeal,
       enabled,
       staleTime: 5 * 60 * 1000,
     })),

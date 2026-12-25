@@ -380,6 +380,7 @@ export default function BrowseScreen() {
           with its ingredients on open. */}
       <MealDetailSheet
         meal={detailMeal}
+        loading={detail.loading}
         onClose={detail.close}
         onNotify={(message, tone) => setToast({ id: Date.now(), message, tone })}
         overlay={detailOpen ? renderGate("inline") : undefined}
