@@ -18,6 +18,7 @@ import { rewardLossLine, useRewardAtStake } from "@/frontend/core/pro/hooks/useR
 import type { SignInProvider } from "@/frontend/features/auth/hooks/useAuth";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { useTrendingOrMostSaved } from "@/frontend/core/meals/hooks/useTrendingMeals";
+import { PostPrompt } from "./PostPrompt";
 import { TrendingStrip } from "./TrendingStrip";
 import { CommunityPickCard } from "./CommunityPickCard";
 
@@ -30,6 +31,10 @@ type CommunityFeedProps = {
   onToast: (message: string, tone?: "success" | "error") => void;
   /** Opens the composer to edit one of your posts. */
   onEditPost: (post: FoodPost) => void;
+  /** The signed-in user, on the post prompt. */
+  author: { name: string; avatarUrl: string | null };
+  /** The post prompt: opens New Post, with the photo library if withPhoto. */
+  onCreatePost: (withPhoto: boolean) => void;
   /** Bump to reload from the top (after a post is created or edited). */
   refreshKey: number;
   /** Opens a trending meal, or a post's recipe, in Meal Details. */
@@ -42,7 +47,8 @@ type CommunityFeedProps = {
 // Community tab body: a vertically scrolling feed of food posts as white
 // cards on a light gray background, paged by 5, with AnoUlam's official
 // posts appended once the list ends.
-// Trending meals (anonymous save totals) sit on top, or the most saved of all
+// A "What's on your plate?" prompt opens New Post. Under it, trending meals
+// (anonymous save totals), or the most saved of all
 // time when nothing is trending. The top trending meal also gets a card after
 // the first post (only when something is trending). Guests get a join prompt instead.
 export function CommunityFeed({
@@ -52,6 +58,8 @@ export function CommunityFeed({
   onLogIn,
   onToast,
   onEditPost,
+  author,
+  onCreatePost,
   refreshKey,
   onOpenMeal,
   scrollGesture,
@@ -107,14 +115,20 @@ export function CommunityFeed({
     );
   }
 
+  // On top of the feed, and of its loading placeholder.
+  const header = (
+    <View className="bg-white" style={{ paddingTop: topInset }}>
+      <PostPrompt userId={currentUserId} author={author} onPress={onCreatePost} />
+      <TrendingStrip loading={strip.loading} entries={strip.entries} onOpenMeal={onOpenMeal} />
+    </View>
+  );
+
   if (feed.loading) {
     return (
       // The feed's own layout (Trending on white, cards on gray), so nothing
       // moves when the posts arrive. Trending shows as soon as it's in.
       <View className="flex-1 overflow-hidden bg-web-divider" accessibilityLabel="Loading community posts">
-        <View className="bg-white" style={{ paddingTop: topInset }}>
-          <TrendingStrip loading={strip.loading} entries={strip.entries} onOpenMeal={onOpenMeal} />
-        </View>
+        {header}
         <View className="gap-3 px-3 pt-3">
           <PostSkeleton framed />
           <PostSkeleton framed />
@@ -146,11 +160,7 @@ export function CommunityFeed({
           />
         }
         // White behind the tabs and Trending; the cards sit on gray below.
-        ListHeaderComponent={
-          <View className="bg-white" style={{ paddingTop: topInset }}>
-            <TrendingStrip loading={strip.loading} entries={strip.entries} onOpenMeal={onOpenMeal} />
-          </View>
-        }
+        ListHeaderComponent={header}
         renderItem={({ item: post, index }) => {
           const isOwn = !!currentUserId && post.user_id === currentUserId;
           return (
