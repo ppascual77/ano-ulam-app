@@ -64,7 +64,7 @@ const SHOW_INTRO = true;
 
 
 // Browse: the default view (Today's pick, moods) until the user searches or
-// filters, then "Search Results" grouped into Luto / Snacks / Fast food
+// filters, then "Search Results" grouped into Luto / Merienda / Fast food
 // rows from the real catalog. Guests get a login gate for saving; searches
 // are limited per day (guests 3, free accounts 10, Pro none: useBrowseSearch).
 export default function BrowseScreen() {

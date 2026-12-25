@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from "react-native";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import Animated, {
@@ -14,14 +14,15 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { CloudSun, Hamburger, Moon, Sun, type LucideIcon } from "lucide-react-native";
+import { CloudSun, Cookie, Hamburger, Moon, Sun, type LucideIcon } from "lucide-react-native";
 import { AppText, LandingTitle, type LandingDot } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 
-// Home's meal-time picker. Calm by default: four neutral tiles, just the
-// illustrations and labels. Color is reserved for the choice: one highlight
+// Home's meal-time picker: a row that swipes sideways, the next tile peeking
+// in at the edge. Calm by default: neutral tiles, just the illustrations and
+// labels. Color is reserved for the choice: one highlight
 // in that category's pastel sits behind the selected tile.
 //
 // Motion, three beats:
@@ -31,10 +32,11 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 //           away on clear); a selection haptic
 //   land    the chosen illustration hops (lifts, wiggles, settles back
 //           untransformed, so it stays as sharp as the rest); the others dim
-// Each label carries a small time-of-day icon (sunrise, sun, moon, burger:
-// left to right, the day). Gray at rest, like the label; selected, it takes
+// Each label carries a small time-of-day icon (sunrise, sun, moon, then a
+// cookie and a burger). Gray at rest, like the label; selected, it takes
 // its color and plays its own beat with the art's hop: the sunrise rises,
-// the sun turns, the moon rocks, the burger squashes and bounces.
+// the sun turns, the moon rocks, the cookie and burger squash and
+// bounce.
 //
 // Reduce motion: the highlight jumps, no hop, wiggle or icon beat (the icon
 // still takes its color).
@@ -48,12 +50,19 @@ const CATEGORIES: { id: CategoryId; label: string; image: number; tint: string; 
   { id: "breakfast", label: "Breakfast", image: require("@/assets/icons/breakfast-category-logo.png"), tint: colors.category.breakfast, icon: CloudSun, iconColor: colors.accent, beat: "rise" },
   { id: "lunch", label: "Lunch", image: require("@/assets/icons/lunch-category-logo.png"), tint: colors.category.lunch, icon: Sun, iconColor: colors.primary, beat: "turn" },
   { id: "dinner", label: "Dinner", image: require("@/assets/icons/dinner-category-logo.png"), tint: colors.category.dinner, icon: Moon, iconColor: colors.category.dinnerIcon, beat: "rock" },
+  { id: "merienda", label: "Merienda", image: require("@/assets/icons/merienda-category-logo.png"), tint: colors.category.breakfast, icon: Cookie, iconColor: colors.accent, beat: "bounce" },
   { id: "fastfood", label: "Fast food", image: require("@/assets/icons/fastfood-category-logo.png"), tint: colors.category.fastfood, icon: Hamburger, iconColor: colors.category.fastfoodIcon, beat: "bounce", soon: true },
 ];
 const TINTS = CATEGORIES.map((c) => c.tint);
 const STOPS = CATEGORIES.map((_, i) => i);
 
-const GAP = 10;
+const GAP = 8;
+// The page's side padding: the row runs past it to the screen's edges.
+const SIDE = 20;
+// Four tiles and this much of the fifth, so it reads as more to swipe to.
+const PEEK = 26;
+// On a tablet, where all five fit.
+const MAX_TILE = 120;
 const RADIUS = 16;
 const ART = 56;
 const ICON = 12;
@@ -79,8 +88,17 @@ type CategoriesSectionProps = {
 export function CategoriesSection({ landing, plainTitle = false, onChange }: CategoriesSectionProps) {
   const reduce = useReduceMotion();
   const [selected, setSelected] = useState<CategoryId | null>(null);
-  // One tile's width (the row is four equal tiles); the highlight's slot.
-  const [tileW, setTileW] = useState(0);
+  const { width: screenW } = useWindowDimensions();
+  const tileW = Math.min(MAX_TILE, (screenW - SIDE - GAP * 4 - PEEK) / 4);
+  const row = useRef<ScrollViewInstance>(null);
+  const scrolled = useRef(0);
+  // A tile picked while cut off at an edge slides fully into view.
+  const reveal = (i: number) => {
+    const start = i * (tileW + GAP);
+    const end = start + tileW + SIDE * 2 - screenW;
+    const x = scrolled.current > start ? start : scrolled.current < end ? end : null;
+    if (x !== null) row.current?.scrollTo({ x, animated: !reduce });
+  };
 
   // The highlight: its position (in tiles, fractional while sliding), how
   // shown it is, and its color (blended by the same position).
@@ -112,8 +130,9 @@ export function CategoriesSection({ landing, plainTitle = false, onChange }: Cat
     setSelected(next);
     onChange?.(next);
   };
-  const choose = (id: CategoryId) => {
+  const choose = (id: CategoryId, i: number) => {
     void Haptics.selectionAsync();
+    if (selected !== id) reveal(i);
     pick(selected === id ? null : id);
   };
 
@@ -139,20 +158,29 @@ export function CategoriesSection({ landing, plainTitle = false, onChange }: Cat
         )}
       </View>
 
-      <View className="flex-row" style={{ gap: GAP }} onLayout={(e) => setTileW((e.nativeEvent.layout.width - GAP * 3) / 4)}>
-        {tileW > 0 && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              { position: "absolute", top: 0, bottom: 0, left: 0, width: tileW, borderRadius: RADIUS, borderWidth: 1.5, borderColor: `${colors.accent}66` },
-              highlight,
-            ]}
-          />
-        )}
+      <ScrollView
+        ref={row}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onScroll={(e) => {
+          scrolled.current = e.nativeEvent.contentOffset.x;
+        }}
+        scrollEventThrottle={16}
+        style={{ marginHorizontal: -SIDE }}
+        contentContainerStyle={{ paddingHorizontal: SIDE, gap: GAP }}
+      >
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            { position: "absolute", top: 0, bottom: 0, left: SIDE, width: tileW, borderRadius: RADIUS, borderWidth: 1.5, borderColor: `${colors.accent}66` },
+            highlight,
+          ]}
+        />
         {CATEGORIES.map((category, i) => (
           <CategoryTile
             key={category.id}
             index={i}
+            width={tileW}
             label={category.label}
             image={category.image}
             icon={category.icon}
@@ -162,16 +190,17 @@ export function CategoriesSection({ landing, plainTitle = false, onChange }: Cat
             selected={selected === category.id}
             dimmed={selected != null && selected !== category.id}
             reduce={reduce}
-            onPress={() => choose(category.id)}
+            onPress={() => choose(category.id, i)}
           />
         ))}
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
 type CategoryTileProps = {
   index: number;
+  width: number;
   label: string;
   image: number;
   icon: LucideIcon;
@@ -184,7 +213,7 @@ type CategoryTileProps = {
   onPress: () => void;
 };
 
-function CategoryTile({ index, label, image, icon, iconColor, beat, soon = false, selected, dimmed, reduce, onPress }: CategoryTileProps) {
+function CategoryTile({ index, width, label, image, icon, iconColor, beat, soon = false, selected, dimmed, reduce, onPress }: CategoryTileProps) {
   // Press squeeze.
   const press = useSharedValue(1);
   // The art's hop on select: lift and wiggle, then rest untransformed.
@@ -217,7 +246,7 @@ function CategoryTile({ index, label, image, icon, iconColor, beat, soon = false
   const labelStyle = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * dim.value }));
 
   return (
-    <Animated.View style={[{ flex: 1 }, tileStyle]}>
+    <Animated.View style={[{ width }, tileStyle]}>
       <Pressable
         onPress={onPress}
         onPressIn={() => {
@@ -243,7 +272,7 @@ function CategoryTile({ index, label, image, icon, iconColor, beat, soon = false
         </Animated.View>
         <Animated.View style={labelStyle} className="mt-1.5 flex-row items-center px-1">
           <TimeIcon icon={icon} color={iconColor} beat={beat} selected={selected} reduce={reduce} />
-          {/* Four tiles are ~78px wide: shrinks a touch rather than wrap. */}
+          {/* A tile is ~78px wide: shrinks a touch rather than wrap. */}
           <AppText
             variant="bodyMedium"
             numberOfLines={1}
@@ -269,8 +298,8 @@ function CategoryTile({ index, label, image, icon, iconColor, beat, soon = false
 }
 
 // The label's time-of-day icon: gray at rest; selected, its color fades in
-// and it plays its beat (sunrise rises, sun turns, moon rocks, burger
-// squashes and bounces), then rests untransformed. Two stacked copies, gray
+// and it plays its beat (sunrise rises, sun turns, moon rocks, cookie
+// and burger squash and bounce), then rests untransformed. Two stacked copies, gray
 // and colored, cross-fade (an icon's color isn't animatable).
 function TimeIcon({ icon: Icon, color, beat, selected, reduce }: { icon: LucideIcon; color: string; beat: IconBeat; selected: boolean; reduce: boolean }) {
   const on = useSharedValue(selected ? 1 : 0);

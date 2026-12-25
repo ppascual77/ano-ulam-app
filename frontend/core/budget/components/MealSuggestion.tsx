@@ -30,7 +30,7 @@ type MealSuggestionProps = {
 // Categories/Recommendations/Community Favorites sections: real meals that
 // cost about the budget for the chosen servings (see budgetMatch), closest
 // first, in Home-cooked and Fast food rows, priced for those servings.
-// Quick filter: the Categories row (a meal time, or fast food). See All has
+// Quick filter: the Categories row (a meal time, merienda, or fast food). See All has
 // the macro and protein chips (MealListScreen).
 export function MealSuggestion({ budget, servings, onClear }: MealSuggestionProps) {
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -58,7 +58,7 @@ export function MealSuggestion({ budget, servings, onClear }: MealSuggestionProp
   );
   const focus = preferences.dietary_focus;
   const matches = inBudget.filter((m) => fitsDietaryFocus(m.meal, focus));
-  // The picked category: a meal time keeps meals tagged with it (both rows);
+  // The picked category: a meal time keeps meals tagged with it (both rows), Merienda the snacks;
   // Fastfood keeps just the fast food row.
   const inView = matches.filter((m) => inCategory(m.meal, category));
 
@@ -72,13 +72,11 @@ export function MealSuggestion({ budget, servings, onClear }: MealSuggestionProp
   const goals = useNutritionGoals();
   const [byGoals, setByGoals] = useState(false);
   const ordered = useMemo(() => {
-    // Lunch and Dinner hold mostly the same meals: each puts the ones that
-    // suit it best first (mealTimeFit). The sort is stable, so closeness to
-    // the budget still decides within the same fit.
-    const meals =
-      category === "lunch" || category === "dinner"
-        ? inView.map((m) => m.meal).sort((a, b) => mealTimeFit(b, category) - mealTimeFit(a, category))
-        : inView.map((m) => m.meal);
+    // The categories share many meals: each puts the ones that suit it best
+    // first (mealTimeFit). The sort is stable, so closeness to the budget
+    // still decides within the same fit.
+    const meals = inView.map((m) => m.meal);
+    if (category) meals.sort((a, b) => mealTimeFit(b, category) - mealTimeFit(a, category));
     if (!byGoals || !goals) return meals;
     return [...meals].sort((a, b) => (goalDistance(a, goals) ?? 0) - (goalDistance(b, goals) ?? 0));
   }, [inView, byGoals, goals, category]);

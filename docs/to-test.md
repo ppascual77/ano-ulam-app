@@ -671,3 +671,14 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Recipe submitted**: "Don't want to wait?" shows only while the photo post is unclaimed.
 - [ ] **Recipe in review, post already claimed**: paywalls say it's in review; no splash or Home card.
 - [ ] **On Pro** (trial, earned or paid): no splash or Home card.
+
+## Merienda category (2026-12-25, JS only)
+
+- [ ] **Home:** the Categories row swipes, Fast food peeking in at the edge; a sideways swipe never
+      picks a tile, and an up/down one still scrolls the page.
+- [ ] **Merienda** picked: the highlight sits exactly on the tile, also while swiping. Leche flan and
+      champorado come before pancit and lumpia.
+- [ ] **Fast food** tapped while half hidden slides fully into view.
+- [ ] **Suggest by Budget** results: the same row filters them.
+- [ ] **Browse:** search "flan": it's under Merienda, and not under Home-cooked too.
+- [ ] Largest text size: every label fits its tile.

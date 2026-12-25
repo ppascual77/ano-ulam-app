@@ -5,6 +5,7 @@ import { Info, User2 } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 import { MealCardSkeleton } from "@/frontend/core/meals/components/card/MealCardSkeleton";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
+import { isMainlyMerienda } from "@/frontend/core/budget/utils/categories";
 import { SeeAllMatchesCard } from "@/frontend/core/pro/components/SeeAllMatchesCard";
 import { FREE_RESULTS_CAP } from "@/frontend/core/pro/proContent";
 import { useIsPro } from "@/frontend/core/pro/store/useProStore";
@@ -15,7 +16,9 @@ const SIDE = 24;
 const SKELETONS = [0, 1, 2];
 
 type Section = {
-  category: string;
+  id: string;
+  /** Which results go in it. Each meal is in one row only. */
+  holds: (meal: MealType) => boolean;
   title: string;
   badge?: boolean;
   info?: { title: string; body: string };
@@ -23,13 +26,16 @@ type Section = {
 
 const SECTIONS: Section[] = [
   {
-    category: "luto",
+    id: "luto",
+    holds: (meal) => meal.category === "luto" && !isMainlyMerienda(meal),
     title: "Home-cooked meals (Luto)",
     info: { title: "Home-cooked meals", body: "Meals are ulam only (no rice). Nutrition values are estimated." },
   },
-  { category: "snack", title: "Snacks" },
+  // By tag: snacks and desserts are home-cooked ("luto") too.
+  { id: "merienda", title: "Merienda", holds: (meal) => meal.category !== "fast_food" && isMainlyMerienda(meal) },
   {
-    category: "fast_food",
+    id: "fast_food",
+    holds: (meal) => meal.category === "fast_food",
     title: "Fast food suggestions",
     badge: true,
     info: { title: "Fast food macros", body: "Nutritional values are estimated using standard serving sizes. Actual macros may vary." },
@@ -71,7 +77,7 @@ type SearchResultsProps = {
   renderCard: (meal: MealType) => ReactNode;
 };
 
-// "Search Results": one swipeable row per category (Luto, Snacks, Fast
+// "Search Results": one swipeable row per category (Luto, Merienda, Fast
 // food). While loading every row shows skeletons; after, empty rows hide.
 export function SearchResults({ results, loading, renderCard }: SearchResultsProps) {
   // A free account sees the first FREE_RESULTS_CAP of each category, then a
@@ -80,12 +86,12 @@ export function SearchResults({ results, loading, renderCard }: SearchResultsPro
   return (
     <View className="gap-6">
       {SECTIONS.map((section) => {
-        const all = results.filter((meal) => meal.category === section.category);
+        const all = results.filter(section.holds);
         if (!loading && all.length === 0) return null;
         const meals = isPro ? all : all.slice(0, FREE_RESULTS_CAP);
         const hiddenCount = all.length - meals.length;
         return (
-          <View key={section.category}>
+          <View key={section.id}>
             <SectionHeader section={section} />
             {loading ? (
               <FlatList

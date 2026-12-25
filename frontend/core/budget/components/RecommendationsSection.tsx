@@ -43,7 +43,9 @@ export function RecommendationsSection({
       titleVariant="sectionTitle"
       subtitle={
         isLoading || meals.length > 0
-          ? undefined
+          ? category === "merienda"
+            ? "Sweet or savory, for that 3 p.m. hunger."
+            : undefined
           : category
             ? `No ${CATEGORY_NOUNS[category]} meals match your preferences yet.`
             : "No meals match your preferences yet."
