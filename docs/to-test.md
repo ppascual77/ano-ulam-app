@@ -9,7 +9,7 @@ RevenueCat's dashboard hides test data: switch on **Sandbox data** (top right) t
 
 ## Admin: Send Notification
 
-Needs the `20261225000000_admin_push` migration applied.
+Needs the `20261225123249_admin_push` migration applied.
 
 - [ ] **Test push.** Profile avatar menu → Send Notification: write a message, "Send a test to me".
       It arrives on your own phone only, and a tap opens the screen picked under Opens.

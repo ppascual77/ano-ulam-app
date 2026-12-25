@@ -2,7 +2,7 @@ import { supabase } from "@/lib/supabase";
 
 // Admin → Send Notification: a one-off push to every phone with
 // notifications on, or only to the admin's own phones (a test). The database
-// checks who's asking and does the sending (20261225000000_admin_push).
+// checks who's asking and does the sending (20261225123249_admin_push).
 
 /** Where a tap on the push lands (PushTapRouter). */
 export type PushScreen = "home" | "price_watch" | "discover" | "meal_planner";
