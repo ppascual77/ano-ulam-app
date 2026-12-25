@@ -1,0 +1,66 @@
+# Publish an OTA update (JavaScript and assets only) to the store builds.
+#
+# Run it by hand: Actions → Publish OTA → Run workflow. It always publishes
+# what's on main, and only reaches installed builds with the same version as
+# app.json. Don't publish to iOS while a build of that version is in App Store
+# review, and nothing native (see docs/releases.md).
+#
+# Repo secret (Settings → Secrets and variables → Actions):
+#   EXPO_TOKEN  an Expo access token that can publish this project
+#
+# The app's EXPO_PUBLIC_* values come from the "production" environment on Expo.
+
+name: Publish OTA
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: What changed (shown on Expo, not to users)
+        required: true
+        type: string
+      platform:
+        description: Which phones get it
+        required: true
+        type: choice
+        default: android
+        options:
+          - android
+          - ios
+          - all
+
+permissions:
+  contents: read
+
+# One publish at a time, never cut off halfway.
+concurrency:
+  group: publish-ota
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.1
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Publish
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          MESSAGE: ${{ inputs.message }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN repo secret is missing or empty"
+            exit 1
+          fi
+          npx --yes eas-cli@28.5.0 update --channel production --environment production \
+            --platform "$PLATFORM" --message "$MESSAGE" --non-interactive

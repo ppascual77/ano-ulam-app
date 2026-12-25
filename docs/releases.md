@@ -14,6 +14,8 @@ December 2026 release, while iOS and Android sit on different app versions.
   (`npx eas-cli build:list` shows each build's commit).
 - Publish command: `eas update --channel production --environment production --message "..."`.
   Add `--platform ios` or `--platform android` to send it to one platform only.
+  Without a computer: GitHub → Actions → Publish OTA → Run workflow
+  (`.github/workflows/publish-ota.yml`), which publishes `main` to the platform you pick.
 - **No iOS update for a version while a build of that version is in App Store review.** The
   reviewer's device would pull it and review something other than what was submitted. Updates
   for other versions are fine during a review (they can't reach the reviewer's build), and so are
