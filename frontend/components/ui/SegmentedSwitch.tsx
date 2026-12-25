@@ -34,6 +34,8 @@ type SegmentedSwitchOption<T extends string> = { value: T; label: string };
 // fits whichever size is used.
 const SIZES = {
   sm: { option: "px-3 py-1.5", text: "text-small" },
+  /** Four options sharing a phone's width (with `fill`). */
+  tight: { option: "px-1 py-2.5", text: "text-small" },
   md: { option: "px-4 py-2", text: "text-body" },
   lg: { option: "px-5 py-2.5", text: "text-body-lg" },
 } as const;

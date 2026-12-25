@@ -682,3 +682,17 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Suggest by Budget** results: the same row filters them.
 - [ ] **Browse:** search "flan": it's under Merienda, and not under Home-cooked too.
 - [ ] Largest text size: every label fits its tile.
+
+## Merienda in the meal plan (2026-12-25, JS only)
+
+- [ ] **Which meals?** Merienda sits between Lunch and Dinner, off. On, it's remembered next time; the
+      last main meal can't be switched off, merienda or not.
+- [ ] **Eating out some days?** Merienda can be on or off for one day; the summary says which day differs.
+- [ ] **The plan:** four tabs fit on a small phone and at the largest text size; the cost card shows four
+      amounts that add up to the day's; no rice pill on the snack.
+- [ ] **With a nutrition goal:** the day's calories include the snack and stay on goal.
+- [ ] **Swap** on the snack only offers light snacks. **Regenerate day** keeps a snack.
+- [ ] **Grocery list:** the snack's ingredients are in it; rice isn't counted for it.
+- [ ] **Home and Profile, 3 to 5 p.m.:** the snack is up next; Home's three other meals fit side by side.
+- [ ] **Reopen the app:** the plan comes back with its snacks. A plan made before this opens as it was.
+- [ ] **Nothing fits** (a very low budget): the plan is made, with "No merienda this time".

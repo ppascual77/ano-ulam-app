@@ -9,19 +9,23 @@ import { colors } from "@/frontend/constants/theme";
 import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
 import { GOAL_OPTIONS, type Goal, type MacroTargets } from "@/frontend/core/nutrition/macros";
-import { SLOTS, SLOT_LABELS, inSlotOrder, planDates, type MealSlot, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
+import { MAIN_SLOTS, SLOTS, SLOT_LABELS, goalShare, inSlotOrder, planDates, type MealSlot, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
 import { CARD, CARD_SHADOW, ChoiceMark } from "./PlannerInputs";
 
 // The planner setup's later steps: which meals to plan (step 3) and the macro
 // goal (step 4).
 
-const SLOT_ICONS: Record<MealSlot, LucideIcon> = { breakfast: CloudSun, lunch: Sun, dinner: Moon };
+const SLOT_ICONS: Record<MealSlot, LucideIcon> = { breakfast: CloudSun, lunch: Sun, merienda: Cookie, dinner: Moon };
 const LONG_DAY = new Intl.DateTimeFormat("en-US", { weekday: "long" });
 const SHORT_DAY = new Intl.DateTimeFormat("en-US", { weekday: "short" });
 
-// Turning one meal on or off; the last one on stays on.
+// The only main meal on: merienda alone isn't a plan.
+const isLastMeal = (value: MealSlot[], slot: MealSlot) =>
+  slot !== "merienda" && value.includes(slot) && MAIN_SLOTS.filter((s) => value.includes(s)).length === 1;
+
+// Turning one meal on or off; the last main one on stays on.
 const flipSlot = (value: MealSlot[], slot: MealSlot) =>
-  value.includes(slot) ? (value.length === 1 ? value : value.filter((s) => s !== slot)) : inSlotOrder([...value, slot]);
+  isLastMeal(value, slot) ? value : value.includes(slot) ? value.filter((s) => s !== slot) : inSlotOrder([...value, slot]);
 
 const sameSlots = (a: MealSlot[], b: MealSlot[]) => a.join() === b.join();
 
@@ -52,11 +56,12 @@ type MealsChoiceProps = {
 const SLOT_NOTES: Record<MealSlot, string> = {
   breakfast: "Start the day full",
   lunch: "Recharge at midday",
+  merienda: "For cravings in between",
   dinner: "Wind down after a long day",
 };
 
 // The dish each meal is pictured with.
-const SLOT_DISH: Record<MealSlot, RegExp> = { breakfast: /silog/i, lunch: /lechon kawali/i, dinner: /sinigang/i };
+const SLOT_DISH: Record<MealSlot, RegExp> = { breakfast: /silog/i, lunch: /lechon kawali/i, merienda: /leche flan|champorado/i, dinner: /sinigang/i };
 
 /** Each meal's picture, from what this user could be served (so never a dish
  *  they avoid); another of that meal's dishes when the usual one isn't. */
@@ -66,8 +71,8 @@ function pictureDishes(pool: PlannerMeal[]) {
   ) as Record<MealSlot, PlannerMeal | undefined>;
 }
 
-// The three meals as switches, each with a photo. Off, its tint and
-// photo fade. Snacks aren't planned yet, so they only say so. A day that differs is a quiet link under them, opening its
+// The meals as switches, each with a photo. Off, its tint and photo fade.
+// Merienda starts off (an extra, not a skipped meal). A day that differs is a quiet link under them, opening its
 // own sheet.
 export function MealsChoice({ days, meals, onMealsChange, dayMeals, onDayMealsChange, pool }: MealsChoiceProps) {
   const dishes = useMemo(() => pictureDishes(pool), [pool]);
@@ -79,7 +84,7 @@ export function MealsChoice({ days, meals, onMealsChange, dayMeals, onDayMealsCh
     <View className="gap-3">
       {SLOTS.map((slot) => {
         const on = meals.includes(slot);
-        const last = on && meals.length === 1;
+        const last = isLastMeal(meals, slot);
         const Icon = SLOT_ICONS[slot];
         const dish = dishes[slot];
         return (
@@ -89,7 +94,7 @@ export function MealsChoice({ days, meals, onMealsChange, dayMeals, onDayMealsCh
             accessibilityRole="switch"
             accessibilityState={{ checked: on, disabled: last }}
             accessibilityLabel={SLOT_LABELS[slot]}
-            accessibilityHint={last ? "At least one meal stays on" : undefined}
+            accessibilityHint={last ? "At least one main meal stays on" : undefined}
             className={`min-h-20 flex-row items-center gap-3 rounded-2xl border p-3 active:opacity-80 ${on ? "border-primary/10 bg-primary/5" : "border-ink-emphasis/10 bg-white"}`}
           >
             <View className={`h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-white ${on ? "" : "opacity-40"}`}>
@@ -105,7 +110,7 @@ export function MealsChoice({ days, meals, onMealsChange, dayMeals, onDayMealsCh
                 <Text className={`shrink font-inter-bold text-subheading ${on ? "text-ink-emphasis" : "text-ink-subtle"}`}>{SLOT_LABELS[slot]}</Text>
               </View>
               <Text numberOfLines={1} className="font-inter-regular text-small text-ink-subtle">
-                {last ? "Keep at least one meal" : on ? SLOT_NOTES[slot] : "Skipped"}
+                {last ? "Keep at least one meal" : on || slot === "merienda" ? SLOT_NOTES[slot] : "Skipped"}
               </Text>
             </View>
             {/* The whole card is the switch; this only shows it. */}
@@ -115,24 +120,6 @@ export function MealsChoice({ days, meals, onMealsChange, dayMeals, onDayMealsCh
           </Pressable>
         );
       })}
-      <View
-        accessible
-        accessibilityLabel="Snacks, coming soon"
-        className="min-h-20 flex-row items-center gap-3 rounded-2xl border border-dashed border-primary/20 bg-white p-3"
-      >
-        <View className="h-14 w-14 items-center justify-center rounded-full bg-primary/5">
-          <Cookie color={colors.ink.placeholder} size={24} />
-        </View>
-        <View className="flex-1">
-          <Text className="font-inter-bold text-subheading text-ink-subtle">Snacks</Text>
-          <Text numberOfLines={1} className="font-inter-regular text-small text-ink-subtle">
-            For cravings in between
-          </Text>
-        </View>
-        <View className="rounded-full bg-accent/15 px-2.5 py-1">
-          <Text className="font-inter-bold text-sub text-accent">Coming soon</Text>
-        </View>
-      </View>
       <Pressable
         onPress={() => setSheetOpen(true)}
         accessibilityRole="button"
@@ -255,17 +242,20 @@ type MacroGoalCardProps = {
   onLocked: () => void;
   servings: number;
   riceCups: RiceCups;
-  /** Meals planned on each day, for the "adjusted" note. */
-  mealsPerDay: number[];
+  /** The meals planned on each day, for the "adjusted" note. */
+  mealsPerDay: MealSlot[][];
 };
 
 // What the goal counts: your own rice, and only the meals being planned.
-function goalNote(riceCups: RiceCups, mealsPerDay: number[]) {
-  const fewest = Math.min(...mealsPerDay);
-  const sameEveryDay = mealsPerDay.every((n) => n === fewest);
+function goalNote(riceCups: RiceCups, mealsPerDay: MealSlot[][]) {
+  const shares = mealsPerDay.map(goalShare);
+  const fewest = mealsPerDay[0].filter((slot) => slot !== "merienda").length;
+  const sameEveryDay = shares.every((share) => share === shares[0]);
+  const merienda = mealsPerDay.some((slots) => slots.includes("merienda"));
   return [
     riceCups === 0 ? "Rice isn't counted." : `Includes your ${riceCups} ${riceCups === 1 ? "cup" : "cups"} of rice per meal.`,
-    fewest < SLOTS.length &&
+    merienda && "Your merienda counts too.",
+    Math.min(...shares) < 1 &&
       (sameEveryDay ? `Adjusted for ${fewest} ${fewest === 1 ? "meal" : "meals"} a day.` : "Adjusted on days with fewer meals."),
   ]
     .filter(Boolean)

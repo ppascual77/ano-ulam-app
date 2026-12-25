@@ -174,9 +174,9 @@ test("skips: each day plans only its meals, and the whole budget goes to them", 
 test("skips: the goal shrinks to the planned meals", async () => {
   const { targetsForMeals } = await import("@/frontend/features/meal-planner/utils/generatePlan");
   const t = { calories: 2100, protein: 90, carbs: 240, fats: 60 };
-  assert.deepEqual(targetsForMeals(t, 2), { calories: 1400, protein: 60, carbs: 160, fats: 40 });
-  assert.equal(targetsForMeals(t, 3), t);
-  assert.equal(targetsForMeals(null, 1), null);
+  assert.deepEqual(targetsForMeals(t, ["lunch", "dinner"]), { calories: 1400, protein: 60, carbs: 160, fats: 40 });
+  assert.equal(targetsForMeals(t, ["breakfast", "lunch", "dinner"]), t);
+  assert.equal(targetsForMeals(null, ["lunch"]), null);
 });
 test("skips: up next never points back at breakfast when dinner is skipped", async () => {
   const { upNextMeal } = await import("@/frontend/features/meal-planner/utils/generatePlan");
@@ -218,4 +218,83 @@ test("advice: says what budget reaches the goal, and that budget does", async ()
   assert.equal(planAdvice({ ...input, budget: advice.budget }, FALLBACK_RICE_CUP), null);
   // No goal, but too little for any plan.
   assert.equal(planAdvice({ ...input, targets: null, budget: 100 }, FALLBACK_RICE_CUP).onGoal, null);
+});
+
+// ---- Merienda ---------------------------------------------------------------------
+const MEALS4 = ["breakfast", "lunch", "merienda", "dinner"];
+const days4 = (n) => Array.from({ length: n }, () => MEALS4);
+const pool4 = (snacks) => [
+  ...["breakfast", "lunch", "dinner"].flatMap((s) => [pm(`${s}1`, 60, [s], 500, 28), pm(`${s}2`, 70, [s], 600, 30), pm(`${s}3`, 80, [s], 700, 32)]),
+  ...snacks,
+];
+test("merienda: off unless a day asks for it", () => {
+  const plan = generatePlan({ pool: pool4([pm("s1", 20, ["merienda"], 300, 8)]), budget: 1500, servings: 1, targets: null });
+  assert.ok(plan.days.every((d) => d.meals.length === 3 && !d.noMerienda));
+});
+test("merienda: its cost comes out of the same budget, between lunch and dinner", async () => {
+  const { dayBudgetOf } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const pool = pool4([pm("s1", 20, ["merienda"], 300, 8), pm("s2", 30, ["merienda"], 350, 9), pm("feast", 190, ["merienda"], 400, 9)]);
+  const plan = generatePlan({ pool, budget: 1300, servings: 1, targets: null, daySlots: days4(5) });
+  for (const d of plan.days) {
+    assert.deepEqual(d.meals.map((m) => m.slot), MEALS4);
+    const sum = d.meals.reduce((n, m) => n + Number(m.meal.price), 0);
+    assert.equal(dayTotals(d, 1).cost, sum);
+    assert.ok(sum <= dayBudgetOf(plan, d) + 1e-9);
+    assert.notEqual(d.meals[2].meal.id, "feast");
+  }
+});
+test("merienda: half a meal's share of the budget and of the goal", async () => {
+  const { dayBudgetOf, targetsForMeals } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const plan = generatePlan({ pool: pool4([pm("s1", 20, ["merienda"], 300, 8)]), budget: 1300, servings: 1, targets: null, length: 2, daySlots: [MEALS4, ["breakfast", "lunch", "dinner"]] });
+  assert.deepEqual(plan.days.map((d) => Math.round(dayBudgetOf(plan, d))), [700, 600]);
+  const t = { calories: 2100, protein: 105, carbs: 210, fats: 70 };
+  assert.equal(targetsForMeals(t, MEALS4), t);
+  assert.deepEqual(targetsForMeals(t, ["lunch", "merienda", "dinner"]), { calories: 1500, protein: 75, carbs: 150, fats: 50 });
+});
+test("merienda: the main meals make room for its calories", () => {
+  // 500 + 500 + 500 + 480 is on goal; three 700s and the snack are far over.
+  const targets = { calories: 1980, protein: 90, carbs: 200, fats: 60 };
+  const plan = generatePlan({ pool: pool4([pm("s1", 20, ["merienda"], 480, 6)]), budget: 2000, servings: 1, targets, daySlots: days4(5) });
+  for (const d of plan.days) {
+    const { calories, protein } = dayTotals(d, 1);
+    assert.equal(calories, d.meals.reduce((n, m) => n + m.meal.calories, 0));
+    assert.ok(calories >= 1980 * 0.85 && calories <= 1980 * 1.15, String(calories));
+    assert.ok(protein >= 90 * 0.85);
+  }
+});
+test("merienda: no rice with it, even a dish that gets rice at dinner", async () => {
+  const { riceCupsFor, mealCost } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const lumpia = pm("lumpia", 50, ["merienda", "dinner"]);
+  const rice = { cups: 1, cup: { calories: 200, protein: 4, carbs: 44, fats: 1, price: 3 } };
+  assert.deepEqual([riceCupsFor("merienda", lumpia, rice), riceCupsFor("dinner", lumpia, rice)], [0, 1]);
+  assert.deepEqual([mealCost("merienda", lumpia, 2, rice), mealCost("dinner", lumpia, 2, rice)], [100, 106]);
+});
+test("merienda: no snack that fits leaves the plan standing, and says so", async () => {
+  const { wantedSlots } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  for (const snacks of [[], [pm("feast", 190, ["merienda"], 400, 9)]]) {
+    const plan = generatePlan({ pool: pool4(snacks), budget: 1300, servings: 1, targets: null, daySlots: days4(5) });
+    assert.ok(plan.days.every((d) => d.meals.length === 3 && d.noMerienda));
+    assert.deepEqual(wantedSlots(plan.days[0]), MEALS4);
+  }
+  // Too tight for the main meals either way.
+  assert.equal(generatePlan({ pool: pool4([pm("s1", 5, ["merienda"])]), budget: 300, servings: 1, targets: null, daySlots: days4(5) }), null);
+});
+test("merienda: only light snacks", async () => {
+  const { plannerSlotsOf } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  assert.deepEqual(plannerSlotsOf(meal({ tags: ["snack"], calories: 377 })), ["merienda"]);
+  assert.deepEqual(plannerSlotsOf(meal({ tags: ["snack"], calories: 1279 })), []);
+  assert.deepEqual(plannerSlotsOf(meal({ tags: ["dinner", "snack", "lunch"], calories: 476 })), ["lunch", "merienda", "dinner"]);
+});
+test("merienda: up next from 3 to 5, and never on a day without it", async () => {
+  const { upNextMeal } = await import("@/frontend/features/meal-planner/utils/generatePlan");
+  const day = (slots) => slots.map((slot) => ({ slot, meal: pm(slot, 1, [slot]) }));
+  const at = (slots, h) => upNextMeal(day(slots), new Date(2026, 11, 25, h)).slot;
+  assert.deepEqual([14, 15, 16, 17].map((h) => at(MEALS4, h)), ["lunch", "merienda", "merienda", "dinner"]);
+  assert.equal(at(["breakfast", "lunch", "dinner"], 15), "dinner");
+});
+test("merienda: swaps stay light snacks within the day's budget", () => {
+  const pool = pool4([pm("s1", 20, ["merienda"], 300, 8), pm("s2", 30, ["merienda"], 350, 9), pm("s3", 900, ["merienda"], 350, 9)]);
+  const plan = generatePlan({ pool, budget: 1300, servings: 1, targets: null, daySlots: days4(5) });
+  const other = plan.days[0].meals[2].meal.id === "s1" ? "s2" : "s1";
+  assert.deepEqual(swapOptions(pool, plan, 0, "merienda").map((m) => m.id), [other]);
 });

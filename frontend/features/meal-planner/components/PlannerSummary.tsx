@@ -3,7 +3,7 @@ import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { Pencil } from "lucide-react-native";
 import { GOAL_OPTIONS, type Goal, type MacroTargets } from "@/frontend/core/nutrition/macros";
-import { SLOT_LABELS, formatPeso, monthDay, othersCups, planDates, type MealSlot, type PlanAdvice, type RiceCups } from "../utils/generatePlan";
+import { SLOT_LABELS, formatPeso, monthDay, othersCups, planDates, potCups, type MealSlot, type PlanAdvice, type RiceCups } from "../utils/generatePlan";
 import { CARD, CARD_SHADOW, PanelBackdrop } from "./PlannerInputs";
 import { changedDays, dayNames } from "./PlannerMealsPage";
 
@@ -79,6 +79,9 @@ export function PlannerSummary({
   const dates = planDates(new Date(), days);
   const changed = changedDays(dates, meals, dayMeals);
   const goalLabel = GOAL_OPTIONS.find((o) => o.value === goal)?.label;
+  const riceRow = riceText(riceCups, riceOthers, servings);
+  const noRice = meals.includes("merienda") && potCups({ cups: riceCups, others: riceOthers ?? undefined }, servings) > 0 ? "Not with merienda" : null;
+  const rice = { ...riceRow, note: [riceRow.note, noRice].filter(Boolean).join(" · ") || undefined };
   const people = servings === 1 ? "Just for you" : `Cooking for ${servings}`;
 
   return (
@@ -112,7 +115,7 @@ export function PlannerSummary({
           divided
           onPress={() => onEdit(3)}
         />
-        <Row label="Rice on the side" {...riceText(riceCups, riceOthers, servings)} divided onPress={() => onEdit(4)} />
+        <Row label="Rice on the side" {...rice} divided onPress={() => onEdit(4)} />
         {!goalLocked && (
           <Row
             label={servings > 1 ? "Your goal, just for you" : "Your goal"}

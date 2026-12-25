@@ -23,7 +23,7 @@ import { useSavedGroceryList } from "@/frontend/core/grocery/hooks/useSavedGroce
 import { FullGroceryListSheet } from "@/frontend/core/grocery/components/FullGroceryListSheet";
 import { GroceryMealPicker } from "@/frontend/core/grocery/components/GroceryMealPicker";
 import { usePantry } from "@/frontend/core/pantry/hooks/usePantry";
-import { PLAN_DAYS, dayGoalGap, dayLabel, dayTotals, formatPeso, generatePlan, monthDay, mealCost, othersCups, planAdvice, planDates, regenerateDay, riceCupsFor, swapOptions, targetsForMeals, type MealPlan, type MealSlot, type PlanAdvice, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
+import { PLAN_DAYS, dayGoalGap, dayLabel, dayTotals, formatPeso, generatePlan, monthDay, mealCost, othersCups, planAdvice, planDates, regenerateDay, riceCupsFor, slotsOf, swapOptions, targetsForMeals, wantedSlots, type MealPlan, type MealSlot, type PlanAdvice, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
 import { goalsFromTargets, targetsFromGoals, type MacroTargets } from "@/frontend/core/nutrition/macros";
 import { useNutritionGoals } from "@/frontend/core/preferences/hooks/useNutritionGoals";
 import { usePreferences } from "@/frontend/core/preferences/hooks/usePreferences";
@@ -35,7 +35,7 @@ import { GeneratingView } from "../components/GeneratingView";
 import { MealPlannerIntro } from "../components/MealPlannerIntro";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useIntroOnce } from "@/frontend/core/preferences/store/useSeenIntrosStore";
-import { DateSelector, GroceryCard, HeroCarousel, PlanFocusRow, dateRange, RegenerateDayButton, SummaryRow, useMeasuredWidth, type PlanFocus } from "../components/PlanParts";
+import { DateSelector, GroceryCard, HeroCarousel, NoMeriendaNote, PlanFocusRow, dateRange, RegenerateDayButton, SummaryRow, useMeasuredWidth, type PlanFocus } from "../components/PlanParts";
 import { SwapMealSheet } from "../components/PlannerSheets";
 import { ProFeatureSheet, type ProFeatureKey } from "@/frontend/core/pro/components/ProFeatureSheet";
 import { track } from "@/frontend/core/analytics/analytics";
@@ -138,7 +138,7 @@ export default function MealPlannerScreen() {
     store.setDayMeals(
       Object.fromEntries(
         current.days.flatMap((day) => {
-          const slots = day.meals.map((m) => m.slot);
+          const slots = wantedSlots(day);
           return slots.join() === usualMeals.join() ? [] : [[day.date.toDateString(), slots]];
         }),
       ),
@@ -264,7 +264,7 @@ export default function MealPlannerScreen() {
     selectDay(0);
     store.setStage("generating");
     if (next) void persist(next);
-    track("plan_built", { days: planLength, servings: store.servings, goal: !!targets, regenerate: seed !== 0, found: !!next });
+    track("plan_built", { days: planLength, servings: store.servings, goal: !!targets, merienda: !!next?.days.some((day) => slotsOf(day).includes("merienda")), regenerate: seed !== 0, found: !!next });
   };
 
   // The meal's rice in this plan rides along to its details ("Served with
@@ -331,7 +331,7 @@ export default function MealPlannerScreen() {
       from: current.days[0].date,
       length: current.days.length,
       rice: current.rice ?? null,
-      daySlots: current.days.map((day) => day.meals.map((m) => m.slot)),
+      daySlots: current.days.map(wantedSlots),
     });
     if (!next) return showToast("Couldn't plan these days again. Try Regenerate.", "error");
     store.setPlan(next);
@@ -528,7 +528,7 @@ export default function MealPlannerScreen() {
                     onLocked={() => setFeatureSheet("goals")}
                     servings={store.servings}
                     riceCups={store.riceCups}
-                    mealsPerDay={planDates(new Date(), planLength).map((date) => mealsOn(date).length)}
+                    mealsPerDay={planDates(new Date(), planLength).map(mealsOn)}
                   />
                 </>
               )}
@@ -666,7 +666,7 @@ export default function MealPlannerScreen() {
             />
             {(() => {
               if (!shownGoal) return null;
-              const onTarget = plan.days.filter((d) => !dayGoalGap(dayTotals(d, plan.servings, plan.rice), targetsForMeals(shownGoal, d.meals.length))).length;
+              const onTarget = plan.days.filter((d) => !dayGoalGap(dayTotals(d, plan.servings, plan.rice), targetsForMeals(shownGoal, slotsOf(d)))).length;
               if (onTarget === plan.days.length) return null;
               return (
                 <Text className="shrink text-right font-inter-regular text-small text-ink-subtle">
@@ -707,6 +707,8 @@ export default function MealPlannerScreen() {
                 day={plan.days[Math.min(selectedDay, plan.days.length - 1)]}
                 delta={swapFx && swapFx.dayIndex === selectedDay && swapFx.delta ? { text: swapFx.delta, key: swapFx.key } : null}
               />
+
+              {plan.days[Math.min(selectedDay, plan.days.length - 1)].noMerienda && <NoMeriendaNote />}
 
               {hero.width > 0 && (
                 <Animated.View entering={FadeInDown.delay(120).duration(360)}>

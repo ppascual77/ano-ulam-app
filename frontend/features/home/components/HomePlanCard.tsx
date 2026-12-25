@@ -15,7 +15,7 @@ import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { planKey, useSavedMealPlan } from "@/frontend/features/meal-planner/hooks/useSavedMealPlan";
 import { usePlannerStore } from "@/frontend/features/meal-planner/store/usePlannerStore";
-import { SLOT_LABELS, dayTotals, upNextMeal, type MealPlan } from "@/frontend/features/meal-planner/utils/generatePlan";
+import { SLOT_LABELS, dayTotals, goalShare, slotsOf, upNextMeal, type MealPlan } from "@/frontend/features/meal-planner/utils/generatePlan";
 import type { NutritionGoals } from "@/api/auth";
 import { PlanWeekCard } from "./PlanWeekCard";
 
@@ -65,7 +65,7 @@ const PHOTO_HEIGHT = 176;
 
 // The running plan as Home's lead: the meal that's up next fills the top
 // (its photo, "Tonight" or "Up next · Lunch", its name, which day of the
-// plan), the day's other two meals sit in a strip under it, then (with
+// plan), the day's other meals sit in a strip under it, then (with
 // nutrition goals) the day against them. Tap
 // anywhere for the plan, opened on today.
 function TodayPlan({ plan, dayIndex }: { plan: MealPlan; dayIndex: number }) {
@@ -76,8 +76,9 @@ function TodayPlan({ plan, dayIndex }: { plan: MealPlan; dayIndex: number }) {
   const lastDay = dayIndex === plan.days.length - 1;
   const showGoals = !!goals && (!!goals.calories || !!goals.protein);
   const next = upNextMeal(day.meals);
+  const stacked = day.meals.length > 3;
   // Only some of the day's meals planned: the goals for those.
-  const part = (n: number | null) => (n === null ? null : Math.round((n * day.meals.length) / 3));
+  const part = (n: number | null) => (n === null ? null : Math.round(n * goalShare(slotsOf(day))));
   const dayGoals = goals && { ...goals, calories: part(goals.calories), protein: part(goals.protein) };
   const eyebrow = next.passed ? `Earlier · ${SLOT_LABELS[next.slot]}` : next.slot === "dinner" ? "Tonight" : `Up next · ${SLOT_LABELS[next.slot]}`;
   const enter = (delay: number) => (reduceMotion ? FadeIn.duration(150) : FadeInDown.delay(delay).duration(360).easing(EASE));
@@ -114,17 +115,18 @@ function TodayPlan({ plan, dayIndex }: { plan: MealPlan; dayIndex: number }) {
         </View>
 
         {(day.meals.length > 1 || showGoals) && <View className="gap-3 px-4 pb-4 pt-3">
-          {/* The day's other two meals (the next one is in the photo). */}
+          {/* The day's other meals (the next one is in the photo). Three, on
+              a day with merienda, stack their photo over the name to fit. */}
           {day.meals.length > 1 && <View className="flex-row gap-2">
             {day.meals
               .filter(({ slot }) => slot !== next.slot)
               .map(({ slot, meal }, i) => (
                 <Animated.View key={`${slot}-${meal.id}`} entering={enter(160 + i * 60)} style={{ flex: 1 }}>
-                  <View className="flex-row items-center gap-2.5 rounded-2xl bg-ink-emphasis/5 px-2.5 py-2">
+                  <View className={`rounded-2xl bg-ink-emphasis/5 py-2 ${stacked ? "items-center gap-1.5 px-1.5" : "flex-row items-center gap-2.5 px-2.5"}`}>
                     <View className="h-9 w-9 overflow-hidden rounded-full bg-white">
                       <Image source={resolveMealImage(meal)} style={{ width: "100%", height: "100%" }} contentFit="cover" />
                     </View>
-                    <View className="flex-1">
+                    <View className={stacked ? "items-center self-stretch" : "flex-1"}>
                       <Text className="font-inter-semibold text-sub uppercase text-ink-subtle">{SLOT_LABELS[slot]}</Text>
                       <Text className="mt-0.5 font-inter-semibold text-small text-ink-emphasis" numberOfLines={1}>
                         {meal.name}

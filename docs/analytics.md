@@ -76,7 +76,7 @@ real use. Counts and on/off only: no meal names, search text, recipe text or pos
 | --- | --- | --- |
 | `search` | A Browse search returns (400 ms after typing or a filter change stops, counted like the daily limit) | `has_query`, `filter_count`, `result_count` |
 | `meal_saved` | A meal is saved (not an Undo putting one back) | (the common ones below) |
-| `plan_built` | The planner builds a plan (Generate or Regenerate) | `days`, `servings`, `goal` (aimed at a nutrition goal), `regenerate`, `found` (false: no plan fit the budget) |
+| `plan_built` | The planner builds a plan (Generate or Regenerate) | `days`, `servings`, `goal` (aimed at a nutrition goal), `merienda` (at least one day has a snack), `regenerate`, `found` (false: no plan fit the budget) |
 | `recipe_submitted` | Add a Recipe is submitted for review | `ingredient_count`, `step_count`, `has_photo` |
 | `cook_mode_started` | Cook mode opens | `narration` (speaker on as it opened), `has_audio` (the meal has narration) |
 | `grocery_item_ticked` | A grocery item is ticked as bought (it goes into the pantry) | (the common ones below) |

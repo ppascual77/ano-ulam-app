@@ -26,9 +26,11 @@ export type NutritionGoals = {
   goal: "lose" | "build" | "maintain" | null;
 };
 
-const PLANNER_MEALS = ["breakfast", "lunch", "dinner"] as const;
+const PLANNER_MEALS = ["breakfast", "lunch", "merienda", "dinner"] as const;
+// What a plan covers until someone chooses; merienda is only ever added.
+const DEFAULT_PLANNER_MEALS: (typeof PLANNER_MEALS)[number][] = ["breakfast", "lunch", "dinner"];
 /** days: how many each new meal plan covers (7 is Pro). meals: which ones it
- *  plans each day, for everyone; at least one. */
+ *  plans each day, for everyone; at least one besides merienda. */
 export type PlannerDefaults = { days: 5 | 7; meals: (typeof PLANNER_MEALS)[number][] };
 
 /** Pro: the day's biggest price drops, shown in Price Watch. On or off. */
@@ -51,7 +53,7 @@ export type UserPreferences = {
 };
 
 export const DEFAULT_NUTRITION_GOALS: NutritionGoals = { calories: null, protein: null, carbs: null, fat: null, goal: null };
-export const DEFAULT_PLANNER_DEFAULTS: PlannerDefaults = { days: 5, meals: [...PLANNER_MEALS] };
+export const DEFAULT_PLANNER_DEFAULTS: PlannerDefaults = { days: 5, meals: DEFAULT_PLANNER_MEALS };
 export const DEFAULT_PRICE_ALERTS: PriceAlerts = { enabled: true };
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -79,7 +81,7 @@ function parsePlannerDefaults(v: unknown): PlannerDefaults {
   const o = record(v);
   const picked = strings(o?.meals);
   const meals = PLANNER_MEALS.filter((meal) => picked.includes(meal));
-  return { days: o?.days === 7 ? 7 : 5, meals: meals.length > 0 ? meals : [...PLANNER_MEALS] };
+  return { days: o?.days === 7 ? 7 : 5, meals: meals.some((meal) => meal !== "merienda") ? meals : DEFAULT_PLANNER_MEALS };
 }
 
 function parsePriceAlerts(v: unknown): PriceAlerts {

@@ -90,7 +90,7 @@ type Events = {
   // Core usage (IMP-17). Counts and on/off only: never what was typed or named.
   search: { has_query: boolean; filter_count: number; result_count: number };
   meal_saved: Record<string, never>;
-  plan_built: { days: number; servings: number; goal: boolean; regenerate: boolean; found: boolean };
+  plan_built: { days: number; servings: number; goal: boolean; merienda: boolean; regenerate: boolean; found: boolean };
   recipe_submitted: { ingredient_count: number; step_count: number; has_photo: boolean };
   cook_mode_started: { narration: boolean; has_audio: boolean };
   // A step timer started: by a tap, or by hands-free after the step was read.

@@ -8,8 +8,8 @@ import type { MealType } from "@/frontend/core/meals/mealTypes";
 
 // Just what the list needs from a meal plan (the Meal Planner's MealPlan
 // fits), so core doesn't depend on the feature. `rice`: cups of cooked rice
-// per person with each meal (not with a dish that has its own rice, noodles,
-// bread or oats: `ownCarb`), and the catalog rice they're bought as.
+// per person with each meal (not at merienda, nor with a dish that has its own
+// rice, noodles, bread or oats: `ownCarb`), and the catalog rice they're bought as.
 export type GroceryPlan = {
   servings: number;
   days: { meals: { slot?: string; meal: MealType & { ownCarb?: boolean } }[] }[];
@@ -67,7 +67,7 @@ export function usePlanGroceryList(plan: GroceryPlan | null, dayIndexes: number[
     const rice = plan.rice;
     const cups =
       rice
-        ? days.reduce((sum, day) => sum + day.meals.filter((m) => !m.meal.ownCarb).length, 0) *
+        ? days.reduce((sum, day) => sum + day.meals.filter((m) => m.slot !== "merienda" && !m.meal.ownCarb).length, 0) *
           (rice.cups + (rice.others ?? rice.cups * (plan.servings - 1)))
         : 0;
     if (rice?.ingredient && cups > 0) {

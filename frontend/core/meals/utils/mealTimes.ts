@@ -3,8 +3,8 @@
 // (adobo is lunch and dinner). The ids match Home's Categories tiles
 // (core/budget/components/CategoriesSection.tsx) so those tiles can filter
 // by them. Merienda (the "snack" tag, see core/budget/utils/categories) and
-// Fastfood are categories of their own, not meal times: the planner has no
-// slot for them.
+// Fastfood are categories of their own, not meal times. The planner can plan
+// a merienda (plannerSlotsOf), never fast food.
 export const MEAL_TIME_OPTIONS = [
   { id: "breakfast", label: "Breakfast" },
   { id: "lunch", label: "Lunch" },

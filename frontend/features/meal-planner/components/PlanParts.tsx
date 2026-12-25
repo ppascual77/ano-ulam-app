@@ -6,12 +6,12 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { RollingText } from "@/frontend/components/ui/RollingText";
 import Svg, { Circle } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowLeftRight, ChevronRight, CookingPot, Info, ShoppingCart, CloudSun, Moon, Sun, Droplets, Dumbbell, Flame, Lock, RefreshCw, Wheat, type LucideIcon } from "lucide-react-native";
-import { SegmentedSwitch } from "@/frontend/components/ui";
+import { ArrowLeftRight, ChevronRight, Cookie, CookingPot, Info, ShoppingCart, CloudSun, Moon, Sun, Droplets, Dumbbell, Flame, Lock, RefreshCw, Wheat, type LucideIcon } from "lucide-react-native";
+import { NoticeBanner, SegmentedSwitch } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
 import type { MacroTargets } from "@/frontend/core/nutrition/macros";
-import { FALLBACK_RICE_CUP, PLAN_DAYS, SLOT_LABELS, dayBudgetOf, targetsForMeals, dayGoalGap, dayLabel, dayTotals, formatPeso, mealCost as costOfMeal, monthDay, riceCupsFor, type MealPlan, type PlanDay, type PlanRice, type PlannedMeal } from "../utils/generatePlan";
+import { FALLBACK_RICE_CUP, PLAN_DAYS, SLOT_LABELS, dayBudgetOf, goalShare, goesWithRice, slotsOf, targetsForMeals, dayGoalGap, dayLabel, dayTotals, formatPeso, mealCost as costOfMeal, monthDay, riceCupsFor, type MealPlan, type PlanDay, type PlanRice, type PlannedMeal } from "../utils/generatePlan";
 import { MealImage } from "./ImagePlaceholder";
 import type { MealSlot } from "../utils/generatePlan";
 
@@ -124,6 +124,7 @@ type SummaryStat = { key: string; label: string; value: string; color: string };
 // The summary's shared shell: a heading row (title, and how the day compares
 // to a goal), then one card with the donut and three dot-labelled stats.
 // Macro and cost versions both render through this, so they match exactly.
+// Four stats (a day with merienda) sit two by two: a row of them is too tight.
 // A stat's number, for which way it rolls ("₱1,040" -> 1040, "82/90g" -> 82).
 const rankOf = (value: string) => Number(value.replace(/[^0-9.\/]/g, "").split("/")[0]) || 0;
 
@@ -153,7 +154,22 @@ function SummaryCard({
       </View>
       <View className="flex-row items-center rounded-2xl border border-web-divider bg-white px-3 py-2.5">
         {donut}
-        {stats.map(({ key, label, value, color }, i) => (
+        {stats.length > 3 && (
+          <View className="ml-3 flex-1 flex-row flex-wrap gap-y-2">
+            {stats.map(({ key, label, value, color }) => (
+              <View key={key} className="w-1/2 pl-1">
+                <View className="flex-row items-center gap-1.5">
+                  <View className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+                  <Text numberOfLines={1} className="shrink font-inter-regular text-sub text-web-ink-muted">{label}</Text>
+                </View>
+                <View className="mt-0.5 self-start overflow-hidden">
+                  <RollingText value={value} rank={rankOf(value)} className="font-inter-bold text-subheading text-web-ink" />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+        {stats.length <= 3 && stats.map(({ key, label, value, color }, i) => (
           <View key={key} className={`flex-1 flex-row ${i === 0 ? "ml-2" : ""}`}>
             {/* Dividers between the stats only, not after the donut. */}
             {i > 0 && <View className="mx-2 w-px self-stretch bg-web-divider" />}
@@ -185,7 +201,7 @@ function GoalGapNote({ plan, day, totals, targets, fix }: { plan: MealPlan; day:
   const gap = dayGoalGap(totals, targets);
   if (!gap) return null;
   const cups = plan.rice?.cups ?? 0;
-  const riceMeals = day.meals.filter(({ meal }) => !meal.ownCarb).length;
+  const riceMeals = day.meals.filter(({ slot, meal }) => goesWithRice(slot, meal)).length;
   const cupKcal = (plan.rice?.cup ?? FALLBACK_RICE_CUP).calories;
   const riceCloses = gap.kcal < 0 && cups < 2 && riceMeals * cupKcal >= -gap.kcal;
   const first =
@@ -214,10 +230,11 @@ function GoalGapNote({ plan, day, totals, targets, fix }: { plan: MealPlan; day:
   );
 }
 
-// Meal colors for the cost split (the same three across the plan).
+// Meal colors for the cost split (the same across the plan).
 const MEAL_COLORS: Record<MealSlot, string> = {
   breakfast: colors.brandOrange,
   lunch: colors.brandGreen.DEFAULT,
+  merienda: colors.category.dinnerIcon,
   dinner: colors.webInk.soft,
 };
 
@@ -228,9 +245,9 @@ const MEAL_COLORS: Record<MealSlot, string> = {
 // the planner plans each day within).
 export function SummaryRow({ plan, day, goal, fix, delta }: { plan: MealPlan; day: PlanDay; goal: MacroTargets | null; fix?: GoalFix; delta?: { text: string; key: number } | null }) {
   const totals = dayTotals(day, plan.servings, plan.rice);
-  const slots = day.meals.map((m) => m.slot);
+  const slots = slotsOf(day);
   // Only some of the day's meals planned: the goal for those.
-  const targets = targetsForMeals(goal, slots.length);
+  const targets = targetsForMeals(goal, slots);
   if (targets) {
     const calories = Math.round(totals.calories);
     const share = Math.round((calories / targets.calories) * 100);
@@ -240,7 +257,7 @@ export function SummaryRow({ plan, day, goal, fix, delta }: { plan: MealPlan; da
         title={plan.servings > 1 ? "Nutrition per serving" : "Today's nutrition"}
         goal={
           <>
-            <Text className="font-inter-bold text-web-ink">{share}%</Text> of {targets.calories.toLocaleString("en-PH")} kcal{slots.length < 3 ? ` for ${slots.length} ${slots.length === 1 ? "meal" : "meals"}` : " goal"}
+            <Text className="font-inter-bold text-web-ink">{share}%</Text> of {targets.calories.toLocaleString("en-PH")} kcal{goalShare(slots) < 1 ? ` for ${slots.length} ${slots.length === 1 ? "meal" : "meals"}` : " goal"}
           </>
         }
         donut={
@@ -287,7 +304,25 @@ export function SummaryRow({ plan, day, goal, fix, delta }: { plan: MealPlan; da
   );
 }
 
-const SLOT_ICONS: Record<MealSlot, LucideIcon> = { breakfast: CloudSun, lunch: Sun, dinner: Moon };
+const SLOT_ICONS: Record<MealSlot, LucideIcon> = { breakfast: CloudSun, lunch: Sun, merienda: Cookie, dinner: Moon };
+
+/** On a day whose merienda had to be left out, so it doesn't look forgotten. */
+export function NoMeriendaNote() {
+  return (
+    <NoticeBanner
+      compact
+      icon={
+        <View className="pt-0.5">
+          <Info color={colors.notice.icon} size={16} />
+        </View>
+      }
+    >
+      <Text className="font-inter-regular text-small text-notice-text">
+        <Text className="font-inter-bold">No merienda this time.</Text> Nothing light enough matched your budget and preferences. The rest of your day is all set.
+      </Text>
+    </NoticeBanner>
+  );
+}
 
 // ---- After a swap (IMP-14) ------------------------------------------------------
 
@@ -403,7 +438,8 @@ export function HeroCarousel({ day, servings, rice, width, selected, onChange, o
           // the new tabs.
           key={items.map((m) => m.slot).join()}
           fill
-          size="md"
+          // Four tabs on a day with merienda.
+          size={items.length > 3 ? "tight" : "md"}
           options={items.map((m) => ({ value: m.slot, label: SLOT_LABELS[m.slot] }))}
           value={items[selected]?.slot ?? items[0].slot}
           onChange={(slot) => onChange(Math.max(0, items.findIndex((m) => m.slot === slot)))}

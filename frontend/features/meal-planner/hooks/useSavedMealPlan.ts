@@ -3,11 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getMealPlan, saveMealPlan, type MealPlanRow } from "@/api/mealPlans";
 import type { Json } from "@/lib/database.types";
 import { useRealMeals } from "@/frontend/core/meals/hooks/useRealMeals";
-import { mealTimesOf } from "@/frontend/core/meals/utils/mealTimes";
 import { scaleMeal } from "@/frontend/core/meals/utils/scaleMeal";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { usePlannerStore } from "../store/usePlannerStore";
-import { DEFAULT_RICE_CUPS, PLAN_LENGTHS, RICE_CUP_OPTIONS, SLOTS, planDates, type MealPlan, type MealSlot, type PlanRice, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
+import { DEFAULT_RICE_CUPS, PLAN_LENGTHS, RICE_CUP_OPTIONS, SLOTS, planDates, plannerSlotsOf, type MealPlan, type MealSlot, type PlanRice, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
 import { usePlannerRice } from "./usePlannerRice";
 import type { Goal, MacroTargets } from "@/frontend/core/nutrition/macros";
 
@@ -69,12 +68,14 @@ function rebuildPlan(
   for (const [i, entry] of row.days.entries()) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
     const ids = entry as Record<string, unknown>;
-    // A slot that isn't there was skipped; one whose meal is gone isn't.
-    const slots = SLOTS.filter((slot) => slot in ids);
+    // A slot that isn't there was skipped; one whose meal is gone isn't. A
+    // null merienda was asked for, but no snack fit.
+    const noMerienda = ids.merienda === null;
+    const slots = SLOTS.filter((slot) => slot in ids && !(slot === "merienda" && noMerienda));
     if (slots.length === 0) return null;
     const meals = slots.map((slot) => ({ slot, meal: typeof ids[slot] === "string" ? byId.get(ids[slot] as string) : undefined }));
     if (meals.some((m) => !m.meal)) return null;
-    days.push({ date: dates[i], meals: meals as { slot: MealSlot; meal: PlannerMeal }[] });
+    days.push({ date: dates[i], meals: meals as { slot: MealSlot; meal: PlannerMeal }[], ...(noMerienda && { noMerienda }) });
   }
   return { days, budget: Number(row.budget), servings: row.servings, targets, rice };
 }
@@ -104,9 +105,11 @@ export function useSavedMealPlan() {
     () =>
       catalog
         ? new Map(
-            catalog.flatMap((meal) =>
-              meal.id ? [[meal.id, { ...scaleMeal(meal, 1), slots: mealTimesOf(meal.tags), ownCarb: ownCarbIds.has(meal.id) }] as const] : [],
-            ),
+            catalog.flatMap((meal) => {
+              if (!meal.id) return [];
+              const serving = scaleMeal(meal, 1);
+              return [[meal.id, { ...serving, slots: plannerSlotsOf(serving), ownCarb: ownCarbIds.has(meal.id) }] as const];
+            }),
           )
         : null,
     [catalog, ownCarbIds],
@@ -165,7 +168,10 @@ export function useSavedMealPlan() {
         servings: plan.servings,
         targets: plan.targets,
         goal,
-        days: plan.days.map((day) => Object.fromEntries(day.meals.map(({ slot, meal }) => [slot, meal.id ?? null]))),
+        days: plan.days.map((day) => ({
+          ...Object.fromEntries(day.meals.map(({ slot, meal }) => [slot, meal.id ?? null])),
+          ...(day.noMerienda && { merienda: null }),
+        })),
         riceCups: plan.rice?.cups ?? 0,
         riceOthers: plan.rice?.others ?? null,
       });
