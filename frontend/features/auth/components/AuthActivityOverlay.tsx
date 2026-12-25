@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Modal, View } from "react-native";
-import { AppText, Spinner } from "@/frontend/components/ui";
+import { AppText, Spinner, useCountsAsPopup } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { type AuthActivity, useAuthActivityStore } from "../store/useAuthActivityStore";
 
@@ -25,6 +25,8 @@ export function AuthActivityOverlay() {
   const [settling, setSettling] = useState(false);
   // Keeps the label through the fade-out, after activity has gone null.
   const [label, setLabel] = useState(LABELS.signingIn);
+
+  useCountsAsPopup(!!activity || settling);
 
   // Always hold a beat after the activity ends: the session can reach the
   // app's store a moment after the call returns, so its state can't tell us

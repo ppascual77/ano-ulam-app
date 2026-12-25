@@ -1,16 +1,25 @@
 import { useRef } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { AppText, BottomSheet } from "@/frontend/components/ui";
 import type { SignInProvider } from "../hooks/useAuth";
 import { SignInButtons } from "./SignInButtons";
 import { EarnProNote } from "@/frontend/core/pro/components/EarnProNote";
+import { POST_REWARD_DAYS, RECIPE_REWARD_DAYS } from "@/frontend/core/pro/proContent";
 
-export type LoginGateReason = "save" | "create" | "pro";
+export type LoginGateReason = "save" | "create" | "pro" | "earn-post" | "earn-recipe";
 
 // Copy from the web app's SaveMealLoginPrompt. The second half of the title
 // is colored (orange for save, green for create).
-const COPY: Record<LoginGateReason, { title: string; highlight: string; tone: string; description: string }> = {
+type GateCopy = {
+  title: string;
+  highlight: string;
+  tone: string;
+  description: string;
+  /** What happens after signing in, in place of the Pro rewards line. */
+  next?: { lead: string; highlight: string; tail: string };
+};
+const COPY: Record<LoginGateReason, GateCopy> = {
   save: {
     title: "Don't lose ",
     highlight: "this meal!",
@@ -29,6 +38,21 @@ const COPY: Record<LoginGateReason, { title: string; highlight: string; tone: st
     highlight: "your account!",
     tone: "text-brand-orange",
     description: "Sign in first, so Pro works on any phone you sign in on and you can always get it back.",
+  },
+  // Earning Pro free, from a Pro prompt (EarnFlowHost), with what's next.
+  "earn-post": {
+    title: "Sign in to claim ",
+    highlight: "your Pro!",
+    tone: "text-brand-orange",
+    description: "Pro days are saved to your account, so they follow you to any phone.",
+    next: { lead: "Next: post one ulam photo, and ", highlight: `${POST_REWARD_DAYS} days of Pro`, tail: " start right away." },
+  },
+  "earn-recipe": {
+    title: "Sign in to claim ",
+    highlight: "your Pro!",
+    tone: "text-brand-orange",
+    description: "Pro days are saved to your account, so they follow you to any phone.",
+    next: { lead: "Next: add your recipe, and ", highlight: `${RECIPE_REWARD_DAYS} days of Pro`, tail: " start once it's approved." },
   },
 };
 
@@ -81,12 +105,25 @@ export function LoginGateSheet({
         {/* Pro rewards (not on the "pro" gate: that one is buying Pro). */}
         {shown !== "pro" && (
           <View className="mt-5 rounded-2xl bg-accent/5 px-4 py-3">
-            <EarnProNote />
+            {copy.next ? (
+              <Text className="font-inter-regular text-body text-ink-emphasis">
+                {copy.next.lead}
+                <Text className="font-inter-semibold text-accent">{copy.next.highlight}</Text>
+                {copy.next.tail}
+              </Text>
+            ) : (
+              <EarnProNote />
+            )}
           </View>
         )}
         <View className="mt-8">
           <SignInButtons onSignIn={onSignIn} signingIn={isSigningIn} />
         </View>
+        {copy.next && (
+          <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8} className="mt-5 self-center active:opacity-60">
+            <Text className="font-inter-semibold text-body text-ink-subtle">Not now</Text>
+          </Pressable>
+        )}
       </View>
     </BottomSheet>
   );

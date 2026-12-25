@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState, Modal, View } from "react-native";
+import { AppState, Modal, Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
@@ -7,14 +7,19 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Gift, Sparkle } from "lucide-react-native";
-import { Button, Confetti, Medallion } from "@/frontend/components/ui";
+import { Button, Confetti, Medallion, useCountsAsPopup } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import type { ProReward } from "@/api/proRewards";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useAuthActivityStore } from "@/frontend/features/auth/store/useAuthActivityStore";
+import { useSeenIntrosStore } from "@/frontend/core/preferences/store/useSeenIntrosStore";
+import { leadChoice, type EarnProChoice } from "../earnOffer";
+import { useEarnOffer } from "../hooks/useEarnOffer";
 import { useProRewards } from "../hooks/useProRewardProgress";
 import { proKeys } from "../queryKeys";
+import { POST_REWARD_DAYS, RECIPE_REWARD_DAYS } from "../proContent";
+import { noteEarnPick, openEarnProChoice, useEarnFlowStore } from "../store/useEarnFlowStore";
 import { useProStore } from "../store/useProStore";
 
 // Rewards already celebrated, per account, on the phone (a reward is shown
@@ -94,7 +99,21 @@ const TWINKLES = [
 // The stage's warm glow: accent fading into the white card.
 const STAGE_GLOW = [`${colors.accent}2E`, `${colors.accent}00`] as const;
 
-function CelebrationCard({ reward, earnedUntil, onDone }: { reward: ProReward; earnedUntil: string | null; onDone: () => void }) {
+function CelebrationCard({
+  reward,
+  earnedUntil,
+  resume,
+  next,
+  onDone,
+}: {
+  reward: ProReward;
+  earnedUntil: string | null;
+  /** The button, when they earned it on the way to something. */
+  resume: string | null;
+  /** The other reward, when it's still open. */
+  next: EarnProChoice | null;
+  onDone: (next?: EarnProChoice) => void;
+}) {
   const reduceMotion = useReduceMotion();
   const card = useSharedValue(reduceMotion ? 1 : 0);
   const [burstId, setBurstId] = useState(0);
@@ -147,8 +166,15 @@ function CelebrationCard({ reward, earnedUntil, onDone }: { reward: ProReward; e
 
           <Animated.View entering={fadeUp(T.button)} style={{ alignSelf: "stretch" }}>
             <View className="mt-6">
-              <Button label="Start exploring" variant="secondary" onPress={onDone} />
+              <Button label={resume ?? "Start exploring"} variant="secondary" onPress={() => onDone()} />
             </View>
+            {next && (
+              <Pressable onPress={() => onDone(next)} accessibilityRole="button" hitSlop={8} className="mt-4 self-center active:opacity-60">
+                <Text className="text-center font-inter-semibold text-body text-primary">
+                  {next === "recipe" ? `Add a recipe for ${RECIPE_REWARD_DAYS} more days` : `Share a food post for ${POST_REWARD_DAYS} more days`}
+                </Text>
+              </Pressable>
+            )}
           </Animated.View>
         </View>
       </View>
@@ -189,6 +215,10 @@ export function RewardCelebration() {
     return () => sub.remove();
   }, [queryClient]);
 
+  const { offer } = useEarnOffer();
+  const resume = useEarnFlowStore((s) => s.resume);
+  useCountsAsPopup(!!showing);
+
   const next = rewards?.find((reward) => celebrated && !reward.revokedAt && !celebrated.has(reward.id)) ?? null;
   useEffect(() => {
     if (!next || showing || busy) return;
@@ -202,19 +232,27 @@ export function RewardCelebration() {
     };
   }, [next?.id, showing, busy]);
 
-  const done = () => {
+  const done = (then?: EarnProChoice) => {
     if (!showing || !userId || !celebrated) return;
     const nextSet = new Set(celebrated).add(showing.id);
     setCelebrated(nextSet);
     void AsyncStorage.setItem(storageKey(userId), JSON.stringify([...nextSet])).catch(() => {});
     setShowing(null);
+    useEarnFlowStore.getState().clearResume();
+    // Home's "earn Pro" card did its job.
+    const intros = useSeenIntrosStore.getState();
+    if (intros.seen.has("earn-pro-splash")) intros.markSeen("earn-pro-card");
+    if (then) {
+      noteEarnPick(then, "celebration");
+      openEarnProChoice(then);
+    }
   };
 
   return (
-    <Modal visible={!!showing} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={done}>
+    <Modal visible={!!showing} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => done()}>
       {showing && (
         <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(180)} className="flex-1 items-center justify-center bg-ink-emphasis/40 px-8">
-          <CelebrationCard reward={showing} earnedUntil={earnedUntil} onDone={done} />
+          <CelebrationCard reward={showing} earnedUntil={earnedUntil} resume={resume} next={leadChoice(offer)} onDone={done} />
         </Animated.View>
       )}
     </Modal>

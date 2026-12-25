@@ -13,8 +13,10 @@ import { COMPARE_ROWS, FREE_DAILY_SEARCHES, FREE_DAILY_SUGGESTIONS, FREE_RESULTS
 import { noteProSheetShown } from "../store/useProAdStore";
 import { track } from "@/frontend/core/analytics/analytics";
 import { useProStore } from "../store/useProStore";
-import { EarnProOffer, openEarnProChoice, useShowEarnProOffer } from "./EarnProOffer";
-import type { EarnProChoice } from "./EarnProSheet";
+import type { EarnProChoice } from "../earnOffer";
+import { useEarnOffer } from "../hooks/useEarnOffer";
+import { openEarnProChoice } from "../store/useEarnFlowStore";
+import { EarnProOffer } from "./EarnProOffer";
 import { AvoidReel } from "./featureReels/AvoidReel";
 import { GoalsReel } from "./featureReels/GoalsReel";
 import { PlanWeekReel } from "./featureReels/PlanWeekReel";
@@ -181,7 +183,7 @@ export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, sec
   const reduceMotion = useReduceMotion();
   const insets = useSafeAreaInsets();
   const canTrial = useProStore((s) => Object.values(s.trialEligible).some(Boolean));
-  const showEarn = useShowEarnProOffer();
+  const { offer } = useEarnOffer();
   // The last one stays on screen while the sheet slides away.
   const [shown, setShown] = useState<ProFeatureKey | null>(feature);
   useEffect(() => {
@@ -224,7 +226,7 @@ export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, sec
       dismissible={canSkip}
       fitContent
       // Room for the reel plus the earn rows before it has to scroll.
-      heightPercent={showEarn ? 0.92 : undefined}
+      heightPercent={offer ? 0.92 : undefined}
       presentation={presentation}
       onClosed={() => {
         const action = after.current;
@@ -292,9 +294,9 @@ export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, sec
               variant="secondary"
               onPress={() => closeThen(() => goPro(f.pro))}
             />
-            {showEarn && (
+            {offer && (
               <View className="py-2">
-                <EarnProOffer onPick={(choice) => closeThen(() => onEarn(choice))} />
+                <EarnProOffer offer={offer} place={ad ? "ad" : "feature_sheet"} onPick={(choice) => closeThen(() => onEarn(choice))} />
               </View>
             )}
             {ad ? (

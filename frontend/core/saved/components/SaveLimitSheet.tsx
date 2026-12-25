@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 import { track } from "@/frontend/core/analytics/analytics";
 import { ProFeatureSheet } from "@/frontend/core/pro/components/ProFeatureSheet";
-import type { EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
+import type { EarnProChoice } from "@/frontend/core/pro/earnOffer";
 import { useLoginGateStore } from "@/frontend/features/auth/store/useLoginGateStore";
 import { closeSaveLimit, openSavedTab, useSaveFeedbackStore } from "../store/useSaveFeedbackStore";
 

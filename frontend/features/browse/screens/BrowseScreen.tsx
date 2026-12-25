@@ -74,11 +74,12 @@ export default function BrowseScreen() {
 
   const isPro = useIsPro();
   const search = useBrowseSearch({ isGuest, isPro });
-  // Free accounts out of searches for the day (guests get GuestLimitGate).
+  // Out of searches for the day: the sheet, over what stays on the page
+  // (guests: the sign-in prompt in place of results).
   const [limitSheetOpen, setLimitSheetOpen] = useState(false);
   useEffect(() => {
-    if (search.limitReached && !isGuest) setLimitSheetOpen(true);
-  }, [search.limitReached, isGuest]);
+    if (search.limitReached) setLimitSheetOpen(true);
+  }, [search.limitReached]);
   // The intro, replayed on every visit to the tab (see usePageIntro): its
   // dot lands as the period of "Browse.". Leaving the tab puts the
   // header back at the top, ready for the next landing.
@@ -246,14 +247,6 @@ export default function BrowseScreen() {
     />
   );
 
-  if (isGuest && search.limitReached) {
-    return (
-      <Screen edges={["top"]}>
-        <GuestLimitGate onSignIn={continueWith} signingIn={signIn.isPending} />
-      </Screen>
-    );
-  }
-
   const detailMeal = detail.meal;
   const detailOpen = !!detailMeal;
 
@@ -365,8 +358,10 @@ export default function BrowseScreen() {
             )}
             {!search.loading && search.failed ? (
               <ErrorState message="The kitchen isn't answering. Check your connection and try again." onRetry={search.retry} />
+            ) : !search.loading && search.limitReached && isGuest ? (
+              <GuestLimitGate onSignIn={continueWith} signingIn={signIn.isPending} />
             ) : !search.loading && search.results.length === 0 ? (
-              <EmptyMealView />
+              <EmptyMealView limitReached={search.limitReached} />
             ) : (
               // Rows run edge to edge (past the screen's side padding).
               <View className="-mx-5 mt-2">
@@ -393,7 +388,7 @@ export default function BrowseScreen() {
 
       <Toast toast={toast} onHide={() => setToast(null)} />
       <DailyLimitSheet
-      kind="search"
+        kind="search"
         visible={limitSheetOpen}
         what="searches"
         limit={search.limit}

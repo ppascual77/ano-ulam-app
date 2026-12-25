@@ -8,6 +8,7 @@ import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 import { Gift, RotateCcw } from "lucide-react-native";
 import { useProRewardProgress } from "@/frontend/core/pro/hooks/useProRewardProgress";
 import { EarnProSheet } from "@/frontend/core/pro/components/EarnProSheet";
+import { openEarnProChoice } from "@/frontend/core/pro/store/useEarnFlowStore";
 import { useRestorePurchases } from "@/frontend/core/pro/hooks/useRestorePurchases";
 import { POST_REWARD_DAYS, RECIPE_REWARD_DAYS } from "@/frontend/core/pro/proContent";
 import { AccountCard } from "../components/settings/AccountCard";
@@ -713,11 +714,10 @@ export default function SettingsScreen() {
         visible={earnOpen}
         progress={rewards ?? null}
         onClose={() => setEarnOpen(false)}
-        // Once it's closed: a recipe goes to Add a Recipe, a food post to
-        // Discover (where the + posts one).
+        place="settings"
+        // Once it's closed: Add a Recipe, or the composer over Settings.
         onClosed={(choice) => {
-          if (choice === "recipe") router.push("/add-recipe");
-          else if (choice === "post") router.push("/discover");
+          if (choice) openEarnProChoice(choice);
         }}
       />
 

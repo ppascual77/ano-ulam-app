@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getClaimedRewardKinds, getProRewards, progressOf, type ProRewardProgress } from "@/api/proRewards";
+import { getClaimedRewardKinds, getProRewards, progressOf } from "@/api/proRewards";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { proKeys } from "../queryKeys";
 
@@ -41,9 +41,4 @@ export function useProRewardProgress() {
   const { refetch: refetchClaims } = claims;
   const refetch = useCallback(() => Promise.all([refetchRewards(), refetchClaims()]), [refetchRewards, refetchClaims]);
   return { ...query, data, refetch };
-}
-
-/** Every reward earned: nothing left to pitch. */
-export function allRewardsEarned(progress: ProRewardProgress) {
-  return progress.approvedRecipes > 0 && progress.hasPhotoPost;
 }

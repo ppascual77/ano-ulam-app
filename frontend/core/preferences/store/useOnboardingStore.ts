@@ -12,6 +12,8 @@ const STORAGE_KEY = "anoulam.onboardingDone";
 type OnboardingState = {
   done: boolean;
   loaded: boolean;
+  /** Finished in this launch: someone brand new, on their first visit. */
+  justFinished: boolean;
   load: () => Promise<void>;
   markDone: () => void;
 };
@@ -19,6 +21,7 @@ type OnboardingState = {
 export const useOnboardingStore = create<OnboardingState>((set) => ({
   done: false,
   loaded: false,
+  justFinished: false,
   load: async () => {
     try {
       set({ done: (await AsyncStorage.getItem(STORAGE_KEY)) === "1", loaded: true });
@@ -28,7 +31,7 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
     }
   },
   markDone: () => {
-    set({ done: true });
+    set({ done: true, justFinished: true });
     AsyncStorage.setItem(STORAGE_KEY, "1").catch(() => {});
   },
 }));

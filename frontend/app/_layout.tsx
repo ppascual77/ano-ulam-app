@@ -33,6 +33,7 @@ import { DotHandoffOverlay, GlobalToast } from "@/frontend/components/ui";
 import { AuthActivityOverlay } from "@/frontend/features/auth/components/AuthActivityOverlay";
 import { GlobalLoginGate, PendingSaveReplay } from "@/frontend/features/auth/components/GlobalLoginGate";
 import { RewardCelebration } from "@/frontend/core/pro/components/RewardCelebration";
+import { EarnFlowHost } from "@/frontend/core/pro/components/EarnFlowHost";
 import { ProAdHost } from "@/frontend/core/pro/components/ProAdHost";
 import { adTouchEnd, adTouchStart } from "@/frontend/core/pro/store/useProAdStore";
 import { usePushTokenSync } from "@/frontend/core/notifications/hooks/usePushPermission";
@@ -267,6 +268,8 @@ export default function RootLayout() {
               <PendingSaveReplay />
               {/* A Pro reward landing (first photo post, first approved recipe). */}
               <RewardCelebration />
+              {/* From any Pro prompt to earning it: sign in, then the post composer. */}
+              <EarnFlowHost />
               {/* A tapped cook timer notification: the meal and its cook mode, from anywhere. */}
               <GlobalCookResume />
               {/* Now and then, for free users: one Pro feature. */}

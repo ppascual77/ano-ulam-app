@@ -76,6 +76,8 @@ type ProStore = {
    *  granted by the database: when it runs out (ISO), or null. While it's
    *  running the user is Pro even without a subscription. */
   earnedUntil: string | null;
+  /** earnedUntil has been read for this account (or it's a guest). */
+  earnedChecked: boolean;
   /** The store's price for each plan, in the buyer's currency ("₱99.00");
    *  missing until the offerings load (the Pro page falls back to PLANS). */
   prices: Partial<Record<PlanKey, string>>;
@@ -174,7 +176,7 @@ export const useProStore = create<ProStore>((set, get) => {
     } catch {
       return; // Keep what we had.
     }
-    set({ earnedUntil });
+    set({ earnedUntil, earnedChecked: true });
     publishPro();
     if (earnedTimer) clearTimeout(earnedTimer);
     earnedTimer = null;
@@ -302,6 +304,7 @@ export const useProStore = create<ProStore>((set, get) => {
     checked: false,
     lapsed: null,
     earnedUntil: null,
+    earnedChecked: false,
     prices: {},
     yearlyPerMonth: null,
     trialEligible: {},
@@ -316,6 +319,7 @@ export const useProStore = create<ProStore>((set, get) => {
       }
     },
     setUser: async (userId) => {
+      if (userId !== earnedUser) set({ earnedChecked: false });
       earnedUser = userId;
       void loadEarned();
       if (!(await ready()) || userId === currentUser) return;

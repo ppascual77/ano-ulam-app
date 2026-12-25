@@ -10,6 +10,7 @@ const STUBS = resolvePath(ROOT, "frontend/tests/stubs");
 // Native or network modules the tested files import, swapped for tiny fakes.
 const STUBBED = {
   "@react-native-async-storage/async-storage": "asyncStorage.mjs",
+  "@/api/auth": "authApi.mjs",
   "@/api/dailyUsage": "dailyUsage.mjs",
   "@/api/daPrices": "daPrices.mjs",
   "@/frontend/features/auth/hooks/useAuth": "useAuth.mjs",

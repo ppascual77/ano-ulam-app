@@ -18,17 +18,18 @@ export function EmptyMealView({ limitReached = false }: { limitReached?: boolean
       </Text>
       <Text className="px-5 text-center font-inter-regular text-body text-web-ink-muted">
         {limitReached
-          ? "Sign in to search meals without limits and save your favorites."
+          ? "Your searches reset at midnight. Pro has no daily limit."
           : "More options for this budget and preference are on the way. Try adjusting your budget in the meantime."}
       </Text>
     </View>
   );
 }
 
-// Replaces the whole Browse screen once a guest uses up today's searches.
+// In place of the results once a guest uses up today's searches (under
+// DailyLimitSheet, and still there once that's closed).
 export function GuestLimitGate({ onSignIn, signingIn = false }: { onSignIn: (provider: SignInProvider) => void; signingIn?: boolean }) {
   return (
-    <View className="flex-1 justify-center">
+    <View className="py-8">
       <SignInPrompt
         art={require("@/assets/onboarding/slide-1.gif")}
         title="Explore more meals"

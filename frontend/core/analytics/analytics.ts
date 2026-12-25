@@ -58,11 +58,29 @@ export type ProSource =
   | "ad"
   | "other";
 
+/** Where a way to earn Pro free was offered. */
+export type EarnPlace =
+  | "pro_page"
+  | "limit_sheet"
+  | "feature_sheet"
+  | "ad"
+  | "splash"
+  | "home_card"
+  | "recipe_review"
+  | "celebration"
+  | "discover"
+  | "settings";
+
 type Events = {
   pro_wall_shown: { screen: "browse" | "mood" | "budget" | "pantry" | "see_all"; hidden_count: number };
   limit_sheet_shown: { kind: "search" | "budget" | "pantry" | "saved_meals" | "narration" };
   pro_page_opened: { source: ProSource };
   pro_ad_shown: { feature: string };
+  // Earning Pro free: offered, picked, put off, and a post made from it.
+  earn_pro_shown: { place: EarnPlace };
+  earn_pro_picked: { place: EarnPlace; choice: "recipe" | "post" };
+  earn_pro_dismissed: { place: "splash" | "home_card" };
+  earn_pro_posted: { place: EarnPlace; has_photo: boolean };
   trial_started: { plan: string; source: ProSource };
   purchase_completed: { plan: string; source: ProSource };
   app_opened: Record<string, never>;

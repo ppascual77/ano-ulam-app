@@ -42,6 +42,7 @@ import { StepsStep } from "../components/StepsStep";
 import { ReviewStep } from "../components/ReviewStep";
 import { RecipePreviewSheet } from "../components/RecipePreviewSheet";
 import { RecipeCostSummary } from "../components/RecipeCostSummary";
+import { proKeys } from "@/frontend/core/pro/queryKeys";
 import { track } from "@/frontend/core/analytics/analytics";
 
 const STEPS = ["Details", "Ingredients", "Steps", "Review"];
@@ -181,6 +182,8 @@ export default function AddRecipeScreen() {
       clear();
       queryClient.invalidateQueries({ queryKey: ["admin", "recipes"] });
       queryClient.invalidateQueries({ queryKey: ["recipes", "mine"] });
+      // Pro prompts now say this one is in review.
+      queryClient.invalidateQueries({ queryKey: proKeys.all });
     },
     // A toast up top, where it's seen (the button turns into "Try again").
     onError: () => showGlobalToast({ tone: "error", message: "Couldn't submit your recipe. Check your connection and try again." }),

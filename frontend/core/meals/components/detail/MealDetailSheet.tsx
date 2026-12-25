@@ -22,8 +22,8 @@ import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { trackProPageOpened } from "@/frontend/core/analytics/analytics";
 import { router } from "expo-router";
 import { usePriceWatchTarget } from "@/frontend/core/prices/store/usePriceWatchTarget";
-import { openEarnProChoice } from "@/frontend/core/pro/components/EarnProOffer";
-import type { EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
+import { openEarnProChoice } from "@/frontend/core/pro/store/useEarnFlowStore";
+import type { EarnProChoice } from "@/frontend/core/pro/earnOffer";
 
 // The meal detail is full screen; the ingredient sheet tops out at 75% of
 // it, so it reads as a sheet on top rather than a second full screen.
@@ -116,10 +116,11 @@ export function MealDetailSheet({
     onClose();
   };
   // And a free-Pro reward picked in a Pro prompt shown in this sheet: close,
-  // then open Add a Recipe or Discover.
+  // then go earn it (EarnFlowHost).
   const earnAfterClose = useRef<EarnProChoice | null>(null);
   const openEarnPro = (choice: EarnProChoice) => {
     earnAfterClose.current = choice;
+    setProPageOpen(false);
     onClose();
   };
   const savedMeals = useSavedMealActions();
@@ -326,6 +327,7 @@ export function MealDetailSheet({
                 </>
               }
               subtitle="Pro shows fiber, sugar and sodium for every meal and ingredient, measured against a day's recommended amount."
+              onEarn={openEarnPro}
               onClose={() => setProPageOpen(false)}
               onStarted={() => setProPageOpen(false)}
             />

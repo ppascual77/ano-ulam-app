@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronUp } from "lucide-react-native";
 import { Spinner, Toast, isModalSheetOpen, usePageIntro, type ToastState } from "@/frontend/components/ui";
 import { usePaysForPro } from "@/frontend/core/pro/store/useProStore";
-import { allRewardsEarned, useProRewardProgress } from "@/frontend/core/pro/hooks/useProRewardProgress";
+import { useProRewardProgress } from "@/frontend/core/pro/hooks/useProRewardProgress";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useIntroOnce } from "@/frontend/core/preferences/store/useSeenIntrosStore";
 import { colors } from "@/frontend/constants/theme";
@@ -34,7 +34,9 @@ import { LoginGateSheet, type LoginGateReason } from "@/frontend/features/auth/c
 import { CommunityFeed } from "../components/CommunityFeed";
 import { CreateButton } from "../components/CreateButton";
 import { DiscoverIntro } from "../components/DiscoverIntro";
-import { EarnProSheet, type EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
+import { EarnProSheet } from "@/frontend/core/pro/components/EarnProSheet";
+import { leadChoice, type EarnProChoice } from "@/frontend/core/pro/earnOffer";
+import { useEarnOffer } from "@/frontend/core/pro/hooks/useEarnOffer";
 import { canShowEarnProPrompt, useEarnProPromptStore } from "../store/useEarnProPromptStore";
 import { CreateSheet, type CreateChoice } from "@/frontend/core/posts/components/CreateSheet";
 import { CreatePostSheet } from "@/frontend/core/posts/components/CreatePostSheet";
@@ -437,7 +439,7 @@ export default function DiscoverScreen() {
     // Only on a new visit.
   }, [params.at]);
 
-  // ---- "Your recipe could earn you Pro" --------------------------------------
+  // ---- "Your ulam can earn you Pro" --------------------------------------
   // For signed-in free users, once they've watched EARN_PRO_AFTER_REELS reels
   // in one visit (they've just seen what others share), when nothing else is
   // open. At most once a day; gone for good after 3 dismissals (the store,
@@ -454,6 +456,7 @@ export default function DiscoverScreen() {
     if (userId) void loadEarnPro(userId);
   }, [loadEarnPro, userId]);
   const rewardProgress = useProRewardProgress();
+  const { offer } = useEarnOffer();
   // Counts per visit.
   useFocusEffect(
     useCallback(() => {
@@ -466,8 +469,9 @@ export default function DiscoverScreen() {
     if (reelsSeen.current.size < EARN_PRO_AFTER_REELS) return;
     if (earnProOpen || intro.showing || detailOpen || gate || composer.open || createSheetOpen || isModalSheetOpen()) return;
     if (!userId || !canShowEarnProPrompt(userId)) return;
-    // Wait for real progress, and skip it once there's nothing left to earn.
-    if (!rewardProgress.data || allRewardsEarned(rewardProgress.data)) return;
+    // Not until it's known what's left to earn, nor once there's nothing to
+    // do (all earned, or only a recipe waiting on review).
+    if (!leadChoice(offer)) return;
     useEarnProPromptStore.getState().markShown();
     setEarnProOpen(true);
     // On each reel change only.
@@ -720,6 +724,7 @@ export default function DiscoverScreen() {
 
       <EarnProSheet
         visible={earnProOpen}
+        place="discover"
         progress={rewardProgress.data ?? null}
         onClose={() => setEarnProOpen(false)}
         onClosed={afterEarnProClosed}

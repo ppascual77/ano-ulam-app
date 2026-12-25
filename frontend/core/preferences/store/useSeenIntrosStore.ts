@@ -11,7 +11,12 @@ import { getSeenIntros, setSeenIntros } from "@/api/auth";
 const STORAGE_KEY = "anoulam.seenIntros";
 
 // "discover-swipe": Discover's one-time "Swipe left for Community" hint.
-export type IntroId = "browse" | "price-watch" | "discover" | "meal-planner" | "discover-swipe";
+// "earn-pro-splash" / "earn-pro-card": Home's one-time "Your ulam can earn
+// you Pro", and the card after it once it's put away.
+export type IntroId = "browse" | "price-watch" | "discover" | "meal-planner" | "discover-swipe" | "earn-pro-splash" | "earn-pro-card";
+
+// Promos, not page intros: "Replay page intros" leaves them seen.
+const NEVER_REPLAYED: ReadonlySet<IntroId> = new Set<IntroId>(["earn-pro-splash", "earn-pro-card"]);
 
 type SeenIntrosState = {
   seen: Set<IntroId>;
@@ -26,7 +31,8 @@ type SeenIntrosState = {
    *  merges in the phone's (saving the union back). */
   syncAccount: (userId: string | null) => Promise<void>;
   markSeen: (id: IntroId) => void;
-  /** Settings' "Replay page intros": the phone and the account. */
+  /** Settings' "Replay page intros": the phone and the account (not the
+   *  one-time promos, NEVER_REPLAYED). */
   reset: () => void;
 };
 
@@ -81,10 +87,11 @@ export const useSeenIntrosStore = create<SeenIntrosState>((set, get) => {
       if (userId) void setSeenIntros(userId, [...seen]).catch(() => {});
     },
     reset: () => {
-      set({ seen: new Set() });
-      AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
+      const seen = new Set([...get().seen].filter((id) => NEVER_REPLAYED.has(id)));
+      set({ seen });
+      persistPhone(seen);
       const { userId } = get();
-      if (userId) void setSeenIntros(userId, []).catch(() => {});
+      if (userId) void setSeenIntros(userId, [...seen]).catch(() => {});
     },
   };
 });

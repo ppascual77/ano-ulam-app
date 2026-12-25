@@ -83,7 +83,7 @@ import { useDaWeekChanges, type DaWeekChange } from "@/frontend/core/prices/hook
 import { formatMealPrice } from "@/frontend/core/prices/utils/prices";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import type { PriceInfo, PriceInfoItem } from "./PriceInfoSheet";
-import type { EarnProChoice } from "@/frontend/core/pro/components/EarnProSheet";
+import type { EarnProChoice } from "@/frontend/core/pro/earnOffer";
 
 // Small circular icon buttons (back/edit/like) and the servings +/- steppers
 // are visually ~32-36px, under the ~44pt minimum recommended touch target —

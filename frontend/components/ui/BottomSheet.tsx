@@ -39,6 +39,23 @@ export function useModalSheetOpen(): boolean {
   );
 }
 
+// Full-screen moments with a Modal of their own (the Surprise me card, a
+// reward's celebration, signing in). Not sheets, but a second Modal can't
+// open over them either.
+let openPopups = 0;
+/** Counts a component's own Modal while it's up, for isPopupOpen. */
+export function useCountsAsPopup(open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    openPopups += 1;
+    return () => {
+      openPopups -= 1;
+    };
+  }, [open]);
+}
+/** Whether anything modal is up: check it before opening one unasked. */
+export const isPopupOpen = () => openModalSheets > 0 || openPopups > 0;
+
 type BottomSheetProps = {
   visible: boolean;
   onClose: () => void;

@@ -3,7 +3,14 @@ import { Text } from "@/frontend/components/ui/Text";
 import { router, useLocalSearchParams } from "expo-router";
 import { Screen } from "@/frontend/components/ui";
 import { ProPage } from "@/frontend/core/pro/components/ProPage";
+import { openEarnProChoice } from "@/frontend/core/pro/store/useEarnFlowStore";
 import { trackProPageOpened, type ProSource } from "@/frontend/core/analytics/analytics";
+
+// After earning Pro from here instead: the way back to what opened the page.
+const RESUME: Partial<Record<ProSource, string>> = {
+  results_wall: "See every match",
+  limit_sheet: "Keep going",
+};
 
 // The /pro route: the full Pro page as a screen (Settings, the planner's
 // upsell). Inside the meal sheet, MealDetailSheet shows the same ProPage.
@@ -43,6 +50,13 @@ export default function ProScreen() {
           router.back();
           router.navigate({ pathname: "/profile/settings", params: { plan: "1" } });
         }}
+        // EarnFlowHost waits for this page to be gone, then takes over on
+        // the screen underneath.
+        onEarn={(choice) => {
+          router.back();
+          openEarnProChoice(choice);
+        }}
+        earnResume={source ? RESUME[source] : undefined}
         onStarted={() => router.back()}
       />
     </Screen>

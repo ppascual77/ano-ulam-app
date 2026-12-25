@@ -1,14 +1,18 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
-import { Bell, Check, Gift } from "lucide-react-native";
+import { Bell, Camera, Check, Gift } from "lucide-react-native";
 import { AppText, Button, Medallion } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { usePaysForPro } from "@/frontend/core/pro/store/useProStore";
 import { useProRewardProgress } from "@/frontend/core/pro/hooks/useProRewardProgress";
-import { RECIPE_REWARD_DAYS } from "@/frontend/core/pro/proContent";
+import { useEarnOffer } from "@/frontend/core/pro/hooks/useEarnOffer";
+import { RewardRow } from "@/frontend/core/pro/components/RewardRow";
+import { POST_REWARD_DAYS, RECIPE_REWARD_DAYS } from "@/frontend/core/pro/proContent";
+import { noteEarnPick, openEarnProChoice } from "@/frontend/core/pro/store/useEarnFlowStore";
+import { track } from "@/frontend/core/analytics/analytics";
 import { enablePush } from "@/frontend/core/notifications/push";
 import { usePushPermission } from "@/frontend/core/notifications/hooks/usePushPermission";
 import { useAccountSettings, useAccountSettingsActions } from "@/frontend/features/profile/hooks/useProfile";
@@ -79,6 +83,12 @@ export function RecipeSubmittedView({ recipeName, onDone }: { recipeName: string
   const reduceMotion = useReduceMotion();
   const subscribed = usePaysForPro();
   const { data: progress } = useProRewardProgress();
+  // Pro without the wait, while the photo post reward is unclaimed.
+  const { offer } = useEarnOffer();
+  const postOpen = !!offer?.post && !offer.guest;
+  useEffect(() => {
+    if (postOpen) track("earn_pro_shown", { place: "recipe_review" });
+  }, [postOpen]);
   const rewardOpen = !subscribed && !!progress && progress.approvedRecipes === 0;
   // Not asked again once refused, or with notifications off in Settings.
   const push = usePushPermission();
@@ -98,7 +108,7 @@ export function RecipeSubmittedView({ recipeName, onDone }: { recipeName: string
   const fadeUp = (delay: number) => (reduceMotion ? FadeIn.duration(200) : FadeInDown.delay(delay).duration(320).easing(EASE));
 
   return (
-    <View className="flex-1 justify-center px-8">
+    <ScrollView className="flex-1" contentContainerClassName="grow justify-center px-8 py-6" showsVerticalScrollIndicator={false} bounces={false}>
       <View className="items-center">
         <Medallion Icon={Check} tone="primary" delay={T.pop} reduceMotion={reduceMotion} />
       </View>
@@ -127,6 +137,26 @@ export function RecipeSubmittedView({ recipeName, onDone }: { recipeName: string
         </Animated.View>
       )}
 
+      {postOpen && (
+        <Animated.View entering={fadeUp(T.pill)}>
+          <View className="mt-8 gap-2">
+            <Text className="font-inter-semibold text-body text-ink-emphasis">Don&apos;t want to wait?</Text>
+            <View className="rounded-2xl border border-ink-emphasis/10">
+              <RewardRow
+                icon={Camera}
+                title="Share a food post"
+                days={POST_REWARD_DAYS}
+                detail="Pro starts right away."
+                onPress={() => {
+                  noteEarnPick("post", "recipe_review");
+                  openEarnProChoice("post");
+                }}
+              />
+            </View>
+          </View>
+        </Animated.View>
+      )}
+
       <Animated.View entering={fadeUp(T.button)}>
         <View className="mt-9">
           {canAsk && (
@@ -148,6 +178,6 @@ export function RecipeSubmittedView({ recipeName, onDone }: { recipeName: string
           <Text className="mt-3 text-center font-inter-regular text-small text-ink-subtle">Find it anytime under Created in your Profile.</Text>
         </View>
       </Animated.View>
-    </View>
+    </ScrollView>
   );
 }

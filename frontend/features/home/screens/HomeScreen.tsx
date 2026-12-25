@@ -12,6 +12,8 @@ import { useCleanupNote } from "@/frontend/core/pantry/hooks/useCleanupNote";
 import { RandomMealPuller } from "@/frontend/features/home/components/RandomMealPuller";
 import { HomePlanCard } from "@/frontend/features/home/components/HomePlanCard";
 import { useFirstRun } from "@/frontend/core/preferences/store/useFirstRunStore";
+import { EarnProHomeCard } from "@/frontend/features/home/components/EarnProHomeCard";
+import { EarnProSplash } from "@/frontend/features/home/components/EarnProSplash";
 import { PantryNudgeSheet } from "@/frontend/features/home/components/PantryNudgeSheet";
 import { usePlanDayCleanup } from "@/frontend/features/home/hooks/usePlanDayCleanup";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -172,6 +174,7 @@ export default function HomeScreen() {
         <View className="mt-5" onLayout={(e) => setCardBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
           <HomePlanCard />
         </View>
+        <EarnProHomeCard />
 
         <View className="mt-6 mb-4" onLayout={(e) => (switchY.current = e.nativeEvent.layout.y)}>
           {/* The shadow sits on a wrapper: the switch's own overflow-hidden
@@ -196,6 +199,8 @@ export default function HomeScreen() {
       {/* Yesterday's planned meals: "Cooked any of these?" (only when
           there's something to ask, once a day; not over the welcome intro). */}
       <PantryNudgeSheet enabled={!introPending && !intro.showing} />
+      {/* Once ever: your ulam can earn you Pro. */}
+      <EarnProSplash enabled={!introPending && !intro.showing && !spotlight && !spotlightDue} />
       {/* Below the status bar, where they sat before the page went under it. */}
       <View pointerEvents="box-none" style={{ position: "absolute", top: statusBar.top, left: 0, right: 0, bottom: 0 }}>
         {showSurpriseMe && <RandomMealPuller />}

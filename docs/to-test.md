@@ -651,3 +651,23 @@ Delete the app's data (or reinstall) to see it as a new user. Expo Go works.
 - [ ] **Someone else's / official profile:** Saved · Created and Recipes · Posts, same look.
 - [ ] **profile_tab_viewed** reaches PostHog (EXPO_PUBLIC_POSTHOG_IN_DEV=1): tab bar taps
       `via: tab_bar`, the header counts `via: stats`, the save toast's View `via: link`.
+
+## Earning Pro, offered everywhere (2026-12-25, JS only)
+
+Checked in a browser with made-up data; these need a phone, iOS and Android each.
+
+- [ ] **Splash, existing user** (free or guest): open the app, wait on Home. It shows once, also after
+      a restart, and never over a sheet, Surprise me or the keyboard.
+- [ ] **Splash, new user**: not in the launch that finished onboarding; on the next one.
+- [ ] **Maybe later** leaves the Home card; its ✕ hides it for good. Settings → Replay page intros
+      brings neither back.
+- [ ] **Results wall → Pro page → Share a food post**: the Pro page slides away, then the composer
+      opens (iOS: the one to watch, two modals in a row). Post a photo: celebration, "See every
+      match", the same search with nothing locked.
+- [ ] **Same from a meal's page** (locked fiber → Get Pro → Share a food post): the meal closes, the
+      composer opens, and opening another meal doesn't start on the Pro page.
+- [ ] **Guest**: out of searches → Sign in and earn Pro → sign in → composer. With an account that
+      already posted: a toast instead of the composer.
+- [ ] **Recipe submitted**: "Don't want to wait?" shows only while the photo post is unclaimed.
+- [ ] **Recipe in review, post already claimed**: paywalls say it's in review; no splash or Home card.
+- [ ] **On Pro** (trial, earned or paid): no splash or Home card.

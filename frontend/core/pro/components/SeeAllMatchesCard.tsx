@@ -3,11 +3,13 @@ import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Lock } from "lucide-react-native";
+import { Gift, Lock } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { track } from "@/frontend/core/analytics/analytics";
+import { leadChoice } from "../earnOffer";
+import { useEarnOffer } from "../hooks/useEarnOffer";
 
 type SeeAllMatchesCardProps = {
   /** How many results are past the free cap. */
@@ -34,6 +36,15 @@ let lastWall: { screen: WallScreen; at: number } | null = null;
 export const BLUR = 18;
 const THUMB = 40;
 
+function EarnFreePill() {
+  return (
+    <View className="flex-row items-center gap-1.5 rounded-full border border-accent/30 bg-white px-3 py-1">
+      <Gift color={colors.accent} size={12} strokeWidth={2.5} />
+      <Text className="font-inter-semibold text-small text-accent">or earn it free</Text>
+    </View>
+  );
+}
+
 // Where a free account's results stop (FREE_RESULTS_CAP): in place of "Show
 // More", a Pro card over the next locked meal's photo, blurred (a
 // Mobbin-style peek), "See every match with Pro" and how many more there
@@ -58,8 +69,10 @@ export function SeeAllMatchesCard({ hiddenCount, preview = [], variant = "card",
         source: "results_wall",
       },
     });
+  // Sharing earns Pro too (the Pro page this opens says how).
+  const canEarn = leadChoice(useEarnOffer().offer) !== null;
   const more = `+${hiddenCount} more ${hiddenCount === 1 ? "meal" : "meals"}`;
-  const label = `See every match with Pro, ${more}`;
+  const label = `See every match with Pro, ${more}${canEarn ? ", or earn it free" : ""}`;
 
   if (variant === "row") {
     return (
@@ -89,6 +102,7 @@ export function SeeAllMatchesCard({ hiddenCount, preview = [], variant = "card",
           <Text className="font-inter-bold text-body text-ink-emphasis">See every match with Pro</Text>
           <Text className="font-inter-semibold text-small text-accent">{more}</Text>
         </View>
+        {canEarn && <EarnFreePill />}
       </Pressable>
     );
   }
@@ -108,12 +122,13 @@ export function SeeAllMatchesCard({ hiddenCount, preview = [], variant = "card",
           <View className="absolute bottom-0 left-0 right-0 top-0 bg-white/70" />
         </View>
       )}
-      <View className="flex-1 items-center justify-center gap-3 px-5">
-        <View className="h-11 w-11 items-center justify-center rounded-full bg-accent">
+      <View className={`flex-1 items-center justify-center px-5 ${canEarn ? "gap-2" : "gap-3"}`}>
+        <View className={`items-center justify-center rounded-full bg-accent ${canEarn ? "h-9 w-9" : "h-11 w-11"}`}>
           <Lock color={colors.white} size={18} strokeWidth={2.5} />
         </View>
         <Text className="text-center font-inter-bold text-body text-ink-emphasis">See every match with Pro</Text>
         <Text className="font-inter-semibold text-small text-accent">{more}</Text>
+        {canEarn && <EarnFreePill />}
       </View>
     </Pressable>
   );

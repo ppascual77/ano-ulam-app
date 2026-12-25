@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { scheduleOnRN } from "react-native-worklets";
+import { useCountsAsPopup } from "@/frontend/components/ui";
 import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { SlotPicker, type Reel, useSlotSounds } from "./SlotPicker";
@@ -69,6 +70,8 @@ export function MealRevealCard({ meal, onLanded, onViewDetails, onDismiss, overl
 
   // Keep the last meal rendered while fading out.
   const [shown, setShown] = useState<MealType | null>(meal);
+  // Nothing else pops up over it (Home's earn-Pro splash).
+  useCountsAsPopup(!!meal || !!shown);
   const progress = useSharedValue(0);
   const fade = useSharedValue(0);
   // The slot reel is up; the card waits until it has landed.

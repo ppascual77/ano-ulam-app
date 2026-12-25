@@ -9,6 +9,9 @@ import { AppText, Button, showGlobalToast } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { useAuth, useSignIn, type SignInProvider } from "@/frontend/features/auth/hooks/useAuth";
 import { LoginGateSheet } from "@/frontend/features/auth/components/LoginGateSheet";
+import { daysLabel, type EarnProChoice } from "../earnOffer";
+import { useEarnOffer } from "../hooks/useEarnOffer";
+import { EarnProOffer } from "./EarnProOffer";
 import { ProBadge } from "./ProBadge";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProStore, useProSubscription } from "../store/useProStore";
@@ -51,6 +54,11 @@ type ProPageProps = {
   title?: ReactNode;
   /** Defaults to Pro's one-line promise. */
   subtitle?: string;
+  /** A way to earn Pro free was picked: close the page, then go
+   *  (openEarnProChoice). Without it, those aren't offered here. */
+  onEarn?: (choice: EarnProChoice) => void;
+  /** What a post made from here goes back to (see EarnProOffer's resume). */
+  earnResume?: string;
 };
 
 // The full Pro page (ProUpgradeSheet is the quick version, and links here):
@@ -64,13 +72,14 @@ type ProPageProps = {
 // this page (the gates flip under it, so they're open when it ends). Guests
 // sign in first, since Pro is tied to the account. Prices are the App
 // Store's, in the buyer's currency (PLANS until they load).
-export function ProPage({ onClose, onStarted, allowLinks = true, onManage, title, subtitle }: ProPageProps) {
+export function ProPage({ onClose, onStarted, allowLinks = true, onManage, title, subtitle, onEarn, earnResume }: ProPageProps) {
   const insets = useSafeAreaInsets();
   const subscription = useProSubscription();
   const { purchase, prices, trialEligible } = useProStore();
   const { restore: restorePurchases, restoring } = useRestorePurchases();
   const { session } = useAuth();
   const signIn = useSignIn();
+  const { offer } = useEarnOffer();
   const [plan, setPlan] = useState<PlanKey>(subscription?.plan ?? "monthly");
   const chosen = PLANS[plan];
   const price = prices[plan] ?? `₱${chosen.price}`;
@@ -129,6 +138,19 @@ export function ProPage({ onClose, onStarted, allowLinks = true, onManage, title
           </AppText>
           <Text className="mt-2 font-inter-regular text-body text-ink-subtle">{subtitle ?? "Plan the week, spend less, and eat your way."}</Text>
         </View>
+
+        {/* Before the plans, for someone not about to pay. Not on a trial or
+            a subscription: they already have Pro. */}
+        {offer && onEarn && !subscription && (
+          <EarnProOffer
+            offer={offer}
+            place="pro_page"
+            heading="Not ready to pay? Earn Pro instead."
+            detail={`${daysLabel(offer)} free. No card needed.`}
+            resume={earnResume}
+            onPick={onEarn}
+          />
+        )}
 
         <PressFeatures />
         <CompareTable />

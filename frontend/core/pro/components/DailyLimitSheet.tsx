@@ -7,8 +7,13 @@ import { colors } from "@/frontend/constants/theme";
 import { ProBadge } from "./ProBadge";
 import { track } from "@/frontend/core/analytics/analytics";
 import { noteProSheetShown } from "../store/useProAdStore";
-import { EarnProOffer, openEarnProChoice, useShowEarnProOffer } from "./EarnProOffer";
-import type { EarnProChoice } from "./EarnProSheet";
+import { leadChoice, limitBody, type EarnProChoice } from "../earnOffer";
+import { useEarnOffer } from "../hooks/useEarnOffer";
+import { FREE_DAILY_SEARCHES, FREE_DAILY_SUGGESTIONS, PLANS, POST_REWARD_DAYS } from "../proContent";
+import { noteEarnPick, openEarnProChoice } from "../store/useEarnFlowStore";
+import { useProStore } from "../store/useProStore";
+import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
+import { EarnProOffer } from "./EarnProOffer";
 
 type DailyLimitSheetProps = {
   visible: boolean;
@@ -38,9 +43,11 @@ type DailyLimitSheetProps = {
 
 // Shown when a free user tries something new after using up a daily limit
 // (see dailyLimits): Browse search, Suggest by Budget, Suggest by Pantry.
-// Same look as ProUpgradeSheet, kept short: what ran out, the same quiet
-// "See all Pro features" line, and Unlock Pro. Someone with a reward
-// still unclaimed also sees the ways to earn Pro free (EarnProOffer).
+// Same look as ProUpgradeSheet, kept short: what ran out, then the way on.
+// While the photo post reward is unclaimed that's the lead, since it unlocks
+// Pro right away: the ways to earn it (EarnProOffer), a button for the post
+// (a guest signs in first), and Unlock Pro second. With only the recipe
+// left, or nothing, Unlock Pro leads.
 export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro, title, body, secondary, presentation, onEarn = openEarnProChoice }: DailyLimitSheetProps) {
   useEffect(() => {
     if (!visible) return;
@@ -51,7 +58,15 @@ export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro
   const openProPending = useRef(false);
   const secondaryPending = useRef(false);
   const earnPending = useRef<EarnProChoice | null>(null);
-  const showEarn = useShowEarnProOffer();
+  const { offer } = useEarnOffer();
+  const guest = !useAuth().isSignedIn;
+  const monthly = useProStore((s) => s.prices.monthly) ?? `₱${PLANS.monthly.price}`;
+  const postLeads = leadChoice(offer) === "post";
+  const resume = kind === "search" ? "Keep searching" : "Keep going";
+  const earn = (choice: EarnProChoice) => {
+    earnPending.current = choice;
+    onClose();
+  };
   const openPro = () => {
     openProPending.current = true;
     onClose();
@@ -65,9 +80,9 @@ export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro
           secondaryPending.current = false;
           secondary?.onPress();
         }
-        const earn = earnPending.current;
+        const picked = earnPending.current;
         earnPending.current = null;
-        if (earn) onEarn(earn);
+        if (picked) onEarn(picked);
         if (!openProPending.current) return;
         openProPending.current = false;
         onOpenPro();
@@ -83,36 +98,53 @@ export function DailyLimitSheet({ visible, kind, what, limit, onClose, onOpenPro
               {title ?? `You're out of ${what} for today`}
             </AppText>
             <Text className="mt-1 font-inter-regular text-body text-ink-subtle">
-              {body ?? `Free accounts get ${limit ?? ""} ${what} a day, and they reset at midnight. Pro has no daily limit.`}
+              {body ?? limitBody({ guest, limit, freeLimit: kind === "search" ? FREE_DAILY_SEARCHES : FREE_DAILY_SUGGESTIONS, what })}
             </Text>
           </View>
         </View>
-        {/* Same line as ProUpgradeSheet's "Just a few highlights. See all
-            Pro features": unlimited use is only one of Pro's benefits. */}
-        <Pressable
-          onPress={openPro}
-          accessibilityRole="button"
-          accessibilityLabel="Just one of Pro's benefits. See all Pro features."
-          hitSlop={8}
-          className="mt-5 flex-row items-center gap-1 self-start active:opacity-60"
-        >
-          <Text className="font-inter-regular text-small text-ink-subtle">
-            Just one of Pro&apos;s benefits. <Text className="font-inter-semibold text-ink-emphasis">See all Pro features</Text>
-          </Text>
-          <ArrowRight color={colors.ink.emphasis} size={14} />
-        </Pressable>
-        <View className="mt-7">
-          <Button label="Unlock Pro" variant="secondary" onPress={openPro} />
-        </View>
-        {showEarn && (
+        {offer ? (
           <View className="mt-6">
             <EarnProOffer
-              onPick={(choice) => {
-                earnPending.current = choice;
-                onClose();
-              }}
+              offer={offer}
+              place="limit_sheet"
+              heading={kind === "search" ? "Keep searching with free Pro" : "Keep going with free Pro"}
+              resume={resume}
+              onPick={earn}
             />
           </View>
+        ) : (
+          // Same line as ProUpgradeSheet's "Just a few highlights. See all
+          // Pro features": unlimited use is only one of Pro's benefits.
+          <Pressable
+            onPress={openPro}
+            accessibilityRole="button"
+            accessibilityLabel="Just one of Pro's benefits. See all Pro features."
+            hitSlop={8}
+            className="mt-5 flex-row items-center gap-1 self-start active:opacity-60"
+          >
+            <Text className="font-inter-regular text-small text-ink-subtle">
+              Just one of Pro&apos;s benefits. <Text className="font-inter-semibold text-ink-emphasis">See all Pro features</Text>
+            </Text>
+            <ArrowRight color={colors.ink.emphasis} size={14} />
+          </Pressable>
+        )}
+        <View className="mt-7 gap-3">
+          {postLeads && (
+            <Button
+              label={guest ? "Sign in and earn Pro" : `Share a post, get ${POST_REWARD_DAYS} days`}
+              variant="secondary"
+              onPress={() => {
+                noteEarnPick("post", "limit_sheet", resume);
+                earn("post");
+              }}
+            />
+          )}
+          <Button label={`Unlock Pro, ${monthly} a month`} variant={postLeads ? "muted" : "secondary"} onPress={openPro} />
+        </View>
+        {!secondary && (
+          <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8} className="mt-4 self-center py-1 active:opacity-60">
+            <Text className="font-inter-semibold text-body text-ink-subtle">Not now</Text>
+          </Pressable>
         )}
         {secondary && (
           <Pressable

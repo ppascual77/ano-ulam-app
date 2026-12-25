@@ -65,6 +65,19 @@ export async function countMyRecipes(posterId: string): Promise<number> {
   return count ?? 0;
 }
 
+/** Whether a recipe of theirs is waiting on review (Pro prompts then say so
+ *  instead of asking for another). */
+export async function hasPendingRecipe(posterId: string): Promise<boolean> {
+  const { count, error } = await supabase
+    .from("meals")
+    .select("id", { count: "exact", head: true })
+    .eq("poster_id", posterId)
+    .eq("status", "pending")
+    .is("archived_at", null);
+  if (error) throw error;
+  return (count ?? 0) > 0;
+}
+
 // Everything the user has submitted, any status, newest first (Profile's
 // Created tab). `posterId` null = dev-build submissions made without a
 // session (see submitRecipe): those are matched by poster_id null plus the
