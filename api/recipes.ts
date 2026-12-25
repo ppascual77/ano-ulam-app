@@ -1,10 +1,12 @@
 import { supabase } from "@/lib/supabase";
 import {
+  CATALOG_COLUMNS,
   addMealIngredient,
   createMeal,
   recomputeMealTotals,
   updateMeal,
   uploadMealImage,
+  type CatalogMealRow,
   type MealRow,
   type QuantityUnit,
 } from "./meals";
@@ -83,8 +85,8 @@ export async function hasPendingRecipe(posterId: string): Promise<boolean> {
 // session (see submitRecipe): those are matched by poster_id null plus the
 // user_published tag every submission carries, so seeded catalog meals
 // (also poster_id null) stay out.
-export async function listMyRecipes(posterId: string | null): Promise<MealRow[]> {
-  let query = supabase.from("meals").select("*").is("archived_at", null).order("created_at", { ascending: false });
+export async function listMyRecipes(posterId: string | null): Promise<CatalogMealRow[]> {
+  let query = supabase.from("meals").select(CATALOG_COLUMNS).is("archived_at", null).order("created_at", { ascending: false });
   query = posterId ? query.eq("poster_id", posterId) : query.is("poster_id", null).contains("tags", ["user_published"]);
   const { data, error } = await query;
   if (error) throw error;
@@ -93,10 +95,10 @@ export async function listMyRecipes(posterId: string | null): Promise<MealRow[]>
 
 // Another user's published recipes (their profile's Created tab): approved
 // only, newest first.
-export async function listApprovedRecipesByPoster(posterId: string): Promise<MealRow[]> {
+export async function listApprovedRecipesByPoster(posterId: string): Promise<CatalogMealRow[]> {
   const { data, error } = await supabase
     .from("meals")
-    .select("*")
+    .select(CATALOG_COLUMNS)
     .eq("poster_id", posterId)
     .eq("status", "approved")
     .is("archived_at", null)

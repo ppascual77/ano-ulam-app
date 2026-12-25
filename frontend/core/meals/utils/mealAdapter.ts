@@ -40,7 +40,8 @@ const roundPrice = (n: number | null | undefined) => Number((n ?? 0).toFixed(2))
 // as a number -> string) are exactly what this adapter exists to absorb.
 // A list row (CatalogMealRow) has no steps: Meal Details fetches the full meal.
 export function mealRowToMealType(
-  meal: CatalogMealRow & Partial<Pick<MealRow, "procedure" | "procedure_audio">>, mealIngredients?: MealWithIngredients["meal_ingredients"],
+  meal: CatalogMealRow & Partial<Pick<MealRow, "procedure" | "procedure_audio">>,
+  mealIngredients?: MealWithIngredients["meal_ingredients"],
 ): MealType {
   return {
     id: meal.id,

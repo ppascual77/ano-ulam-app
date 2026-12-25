@@ -18,6 +18,7 @@ import {
 } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { BestValueMealsSection } from "@/frontend/core/meals/components/BestValueMealsSection";
+import { useFullMeal } from "@/frontend/core/meals/hooks/useFullMeal";
 import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDetailSheet";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { usePriceItems } from "@/frontend/core/prices/hooks/usePriceItems";
@@ -76,6 +77,8 @@ export default function PriceWatchScreen() {
   // fully closed (see BottomSheet's onClosed), never on top of it.
   const [pendingMeal, setPendingMeal] = useState<MealType | null>(null);
   const [meal, setMeal] = useState<MealType | null>(null);
+  // The sheet's meals come from the catalog list, without ingredients.
+  const { meal: detailMeal, loading: detailLoading } = useFullMeal(meal);
 
   // "Open in Price Watch" from an ingredient's price trend in Meal Details:
   // open that commodity's detail once the list has it.
@@ -208,7 +211,7 @@ export default function PriceWatchScreen() {
         }}
       />
       <MarketsSheet visible={marketsOpen} onClose={() => setMarketsOpen(false)} />
-      <MealDetailSheet meal={meal} onClose={() => setMeal(null)} />
+      <MealDetailSheet meal={detailMeal} loading={detailLoading} onClose={() => setMeal(null)} />
       {statusBar.strip}
       {/* Below the status bar, where it sat before the page went under it. */}
       {intro.showing && (

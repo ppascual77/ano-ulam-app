@@ -1,4 +1,4 @@
-import type { IngredientRow } from "@/api/ingredients";
+import type { CatalogIngredient } from "@/api/meals";
 import type { QuantityUnit } from "@/api/meals";
 
 // The Add a Recipe draft while the user fills it in. Autosaved on the
@@ -28,7 +28,7 @@ export const UNITS: DraftUnit[] = ["g", "kg", "ml", "L", "piece", "to taste"];
 export type DraftIngredient = {
   key: string;
   /** The matched canonical ingredient; null = free text the admin links on review. */
-  ingredient: IngredientRow | null;
+  ingredient: CatalogIngredient | null;
   name: string;
   amount: string;
   unit: DraftUnit;
@@ -138,7 +138,7 @@ export function displayQuantity(line: DraftIngredient): string {
 
 // A sensible starting unit for a freshly picked ingredient: pieces when it
 // has a per-piece weight (eggs, onions), otherwise its basis unit.
-export function defaultUnit(ingredient: IngredientRow): DraftUnit {
+export function defaultUnit(ingredient: CatalogIngredient): DraftUnit {
   if (ingredient.grams_per_piece) return "piece";
   return ingredient.basis_unit === "ml" ? "ml" : "g";
 }

@@ -495,14 +495,22 @@ export async function getIngredientsForMatching() {
 }
 
 // The ingredient catalog for the consumer screens (pantry, recipe form,
-// ingredients to avoid): names, group and role. The full rows above carry
-// price listings and verification fields, ~8x the size.
-export type CatalogIngredient = Pick<IngredientRow, "id" | "canonical_name" | "display_name" | "aliases" | "category" | "role">;
+// ingredients to avoid): names, group, role, and what the recipe form's live
+// price and macros need. The full rows above also carry price listings and
+// verification fields, most of their size.
+export type CatalogIngredient = Pick<
+  IngredientRow,
+  | "id" | "canonical_name" | "display_name" | "aliases" | "category" | "role" | "piece_label"
+  | "basis_amount" | "basis_unit" | "grams_per_piece" | "grams_per_ml"
+  | "calories" | "protein" | "carbohydrates" | "fat" | "estimated_price" | "estimated_price_unit"
+>;
 
 export async function getIngredientCatalog(): Promise<CatalogIngredient[]> {
   const { data, error } = await supabase
     .from("ingredients")
-    .select("id, canonical_name, display_name, aliases, category, role")
+    .select(
+      "id, canonical_name, display_name, aliases, category, role, piece_label, basis_amount, basis_unit, grams_per_piece, grams_per_ml, calories, protein, carbohydrates, fat, estimated_price, estimated_price_unit",
+    )
     .is("archived_at", null);
   if (error) throw error;
   return data;

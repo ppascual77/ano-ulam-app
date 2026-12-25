@@ -1,4 +1,4 @@
-import type { IngredientRow } from "@/api/ingredients";
+import type { CatalogIngredient } from "@/api/meals";
 
 // One-tap adds under the Ingredients step's search, before anything is
 // typed: the aromatics and condiments most Filipino recipes start with
@@ -18,9 +18,9 @@ const QUICK_ADDS: { label: string; names: string[] }[] = [
   { label: "Tomato", names: ["Tomato, raw"] },
 ];
 
-export type QuickAdd = { label: string; ingredient: IngredientRow };
+export type QuickAdd = { label: string; ingredient: CatalogIngredient };
 
-export function resolveQuickAdds(ingredients: IngredientRow[]): QuickAdd[] {
+export function resolveQuickAdds(ingredients: CatalogIngredient[]): QuickAdd[] {
   const byName = new Map(ingredients.map((row) => [row.canonical_name.toLowerCase(), row]));
   const out: QuickAdd[] = [];
   for (const { label, names } of QUICK_ADDS) {
@@ -32,6 +32,6 @@ export function resolveQuickAdds(ingredients: IngredientRow[]): QuickAdd[] {
 
 // The short everyday name for an ingredient ("Garlic, raw" -> "Garlic"),
 // used for chips and for spotting it in a step's text.
-export function shortName(ingredient: IngredientRow): string {
+export function shortName(ingredient: CatalogIngredient): string {
   return (ingredient.display_name ?? ingredient.canonical_name).split(",")[0].trim();
 }

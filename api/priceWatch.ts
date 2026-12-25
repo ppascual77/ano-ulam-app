@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
-import type { MealWithIngredients } from "@/api/meals";
+import type { MealIngredientRow } from "@/api/meals";
+import type { IngredientRow } from "@/api/ingredients";
 
 // Price Watch reads DA commodities directly (da_commodities + daily_prices,
 // filled by Admin → DA Daily Prices), not `ingredients`: one row here is
@@ -53,21 +54,56 @@ export async function getDailyPricesSince(since: string) {
   }
 }
 
-// Approved, non-archived meals that use any of `ingredientIds`, with the
-// ingredient that matched. Through meal_ingredients (real links), not a
-// text search of ingredient names. Each meal comes with its own
-// ingredients and their linked DA commodities (same join as api/meals.ts),
-// so Meal Details opens complete, DA price sources included.
-export async function getMealsUsingIngredientIds(ingredientIds: string[]) {
-  if (ingredientIds.length === 0) return [];
-  const { data, error } = await supabase
-    .from("meal_ingredients")
-    .select(
-      "ingredient_id, meal:meals!inner(*, meal_ingredients(*, ingredient:ingredients(*, da_commodities(id, commodity, specification, unit, unit_size, latest_price, latest_price_date))))",
-    )
-    .in("ingredient_id", ingredientIds)
-    .eq("meal.status", "approved")
-    .is("meal.archived_at", null);
+export type PricedMealLine = Pick<
+  MealIngredientRow,
+  "meal_id" | "ingredient_id" | "quantity_amount" | "quantity_unit" | "price_quantity_amount" | "price_quantity_unit"
+>;
+export type PricedIngredient = Pick<
+  IngredientRow,
+  | "id" | "canonical_name" | "display_name" | "basis_amount" | "basis_unit" | "grams_per_piece" | "grams_per_ml"
+  | "calories" | "protein" | "carbohydrates" | "fat" | "estimated_price" | "estimated_price_unit"
+>;
+
+// The recipe lines using any of `ingredientIds`, and those ingredients'
+// prices once each: just enough to work out what a price change does to each
+// meal. Ids only: the caller matches meals to the catalog it already has
+// (which also leaves out archived and unapproved ones). Paged past
+// PostgREST's row cap.
+export async function getPricedLines(ingredientIds: string[]): Promise<{ lines: PricedMealLine[]; ingredients: PricedIngredient[] }> {
+  if (ingredientIds.length === 0) return { lines: [], ingredients: [] };
+  const loadLines = async () => {
+    const rows: PricedMealLine[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("meal_ingredients")
+        .select("meal_id, ingredient_id, quantity_amount, quantity_unit, price_quantity_amount, price_quantity_unit")
+        .in("ingredient_id", ingredientIds)
+        .order("id")
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < PAGE_SIZE) return rows;
+    }
+  };
+  const loadIngredients = async () => {
+    const { data, error } = await supabase
+      .from("ingredients")
+      .select(
+        "id, canonical_name, display_name, basis_amount, basis_unit, grams_per_piece, grams_per_ml, calories, protein, carbohydrates, fat, estimated_price, estimated_price_unit",
+      )
+      .in("id", ingredientIds);
+    if (error) throw error;
+    return data;
+  };
+  const [lines, ingredients] = await Promise.all([loadLines(), loadIngredients()]);
+  return { lines, ingredients };
+}
+
+// Ids of the meals that use an ingredient, through meal_ingredients (real
+// links), not a text search of ingredient names. The caller matches them to
+// the catalog.
+export async function getMealIdsUsingIngredient(ingredientId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("meal_ingredients").select("meal_id").eq("ingredient_id", ingredientId);
   if (error) throw error;
-  return data as unknown as { ingredient_id: string; meal: MealWithIngredients }[];
+  return [...new Set(data.map((row) => row.meal_id))];
 }
