@@ -38,33 +38,32 @@ export function EarnProOffer({ offer, place, heading = "Or earn Pro free", detai
     onPick(choice);
   };
   return (
-    <View className="gap-2">
+    <View className="gap-1">
       {heading !== null && (
         <View>
           <Text className="font-inter-semibold text-body text-ink-emphasis">{waiting ? "Your free Pro is on its way" : heading}</Text>
           {detail && !waiting && <Text className="font-inter-regular text-small text-ink-subtle">{detail}</Text>}
         </View>
       )}
-      <View className="rounded-2xl border border-ink-emphasis/10">
+      <View>
         {offer.post && (
           <RewardRow
             icon={Camera}
             title="Share a food post"
             days={POST_REWARD_DAYS}
-            detail="Any ulam photo. Starts right away."
             onPress={() => pick("post")}
           />
         )}
         {offer.recipe !== "done" && (
           <View className={offer.post ? "border-t border-ink-emphasis/10" : undefined}>
             {offer.recipe === "in_review" ? (
-              <RewardRow icon={Hourglass} title="Your recipe is in review" days={RECIPE_REWARD_DAYS} detail="Pro starts once it's approved." />
+              <RewardRow icon={Hourglass} title="Your recipe is in review" days={RECIPE_REWARD_DAYS} />
             ) : (
               <RewardRow
                 icon={ChefHat}
                 title="Add a recipe"
                 days={RECIPE_REWARD_DAYS}
-                detail="Starts once it's approved."
+                note="once approved"
                 onPress={() => pick("recipe")}
               />
             )}

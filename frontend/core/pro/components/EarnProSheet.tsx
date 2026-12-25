@@ -43,7 +43,6 @@ export function EarnProSheet({ visible, place, progress, onClose, onClosed }: Ea
   const postDone = progress?.hasPhotoPost ?? false;
   const inReview = offer?.recipe === "in_review";
   const daysLeft = (recipesDone ? 0 : RECIPE_REWARD_DAYS) + (postDone ? 0 : POST_REWARD_DAYS);
-  const recipeDetail = recipesDone ? "Your recipe was approved." : inReview ? "In review. Pro starts once it's approved." : "Starts once it's approved.";
   // Opened from Settings after both are earned: a thank-you, nothing to do.
   const allDone = recipesDone && postDone;
   const recipeOpen = !recipesDone && !inReview;
@@ -73,16 +72,15 @@ export function EarnProSheet({ visible, place, progress, onClose, onClosed }: Ea
         </View>
 
         <View className="gap-3">
-          <View className="rounded-2xl border border-ink-emphasis/10">
+          <View>
             <RewardRow
               icon={Camera}
               title="Share a food post"
               days={POST_REWARD_DAYS}
-              detail={postDone ? "Your photo post is in." : "Any ulam photo. Starts right away."}
               done={postDone}
             />
             <View className="border-t border-ink-emphasis/10">
-              <RewardRow icon={ChefHat} title="Add a recipe" days={RECIPE_REWARD_DAYS} detail={recipeDetail} done={recipesDone} />
+              <RewardRow icon={ChefHat} title={inReview ? "Your recipe is in review" : "Add a recipe"} days={RECIPE_REWARD_DAYS} note={inReview ? undefined : "once approved"} done={recipesDone} />
             </View>
           </View>
           {!allDone && (

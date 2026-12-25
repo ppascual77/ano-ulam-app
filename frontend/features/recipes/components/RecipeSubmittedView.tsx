@@ -139,20 +139,17 @@ export function RecipeSubmittedView({ recipeName, onDone }: { recipeName: string
 
       {postOpen && (
         <Animated.View entering={fadeUp(T.pill)}>
-          <View className="mt-8 gap-2">
+          <View className="mt-8 gap-1">
             <Text className="font-inter-semibold text-body text-ink-emphasis">Don&apos;t want to wait?</Text>
-            <View className="rounded-2xl border border-ink-emphasis/10">
-              <RewardRow
-                icon={Camera}
-                title="Share a food post"
-                days={POST_REWARD_DAYS}
-                detail="Pro starts right away."
-                onPress={() => {
-                  noteEarnPick("post", "recipe_review");
-                  openEarnProChoice("post");
-                }}
-              />
-            </View>
+            <RewardRow
+              icon={Camera}
+              title="Share a food post"
+              days={POST_REWARD_DAYS}
+              onPress={() => {
+                noteEarnPick("post", "recipe_review");
+                openEarnProChoice("post");
+              }}
+            />
           </View>
         </Animated.View>
       )}
