@@ -7,6 +7,17 @@ Test in the dev build (`npx expo start --dev-client`), signed in, with the sandb
 (`patrickgbpascual+sandbox2@gmail.com`, renewal rate 3 minutes) unless it says otherwise.
 RevenueCat's dashboard hides test data: switch on **Sandbox data** (top right) to see it.
 
+## Admin: Send Notification
+
+Needs the `20261225000000_admin_push` migration applied.
+
+- [ ] **Test push.** Profile avatar menu → Send Notification: write a message, "Send a test to me".
+      It arrives on your own phone only, and a tap opens the screen picked under Opens.
+- [ ] **Everyone is locked until tested.** "Send to everyone" is off until a test of that exact
+      message; editing the text turns it off again.
+- [ ] **Send to everyone.** Asks once more, then shows the message under Sent with the number of
+      phones. The same message again the same day is refused.
+
 ## Session replay (PostHog)
 
 Needs a build made after 2026-11-20, "Record user sessions" on in PostHog, and

@@ -4,6 +4,14 @@ import { listenForPushTaps } from "../push";
 import { track } from "@/frontend/core/analytics/analytics";
 import { openMealFromLink, resumeCookStep } from "@/frontend/core/meals/store/useCookResume";
 
+// Where an admin's own push (Admin > Send Notification) can land.
+const ANNOUNCEMENT_ROUTES = {
+  home: "/home",
+  price_watch: "/price-watch",
+  discover: "/discover",
+  meal_planner: "/meal-planner",
+} as const;
+
 // Where a tapped push lands. A cook timer's alert goes to its step. Price pushes (the Pro daily drop alert, the
 // Saturday best buys) open Price Watch; Sunday's new meals open Home; the
 // day's community news opens Discover or the recipe; "Your
@@ -40,6 +48,10 @@ export function PushTapRouter() {
           // A post of theirs hidden, removed or restored: Profile → Created,
           // where it shows with its label.
           setTimeout(() => router.navigate({ pathname: "/profile", params: { tab: "recipes", at: String(Date.now()) } }), 300);
+        } else if (data.type === "announcement") {
+          // Written by an admin. A screen this version doesn't know just opens the app.
+          const route = ANNOUNCEMENT_ROUTES[data.screen as keyof typeof ANNOUNCEMENT_ROUTES];
+          if (route) setTimeout(() => router.navigate(route), 300);
         }
       }),
     [],
