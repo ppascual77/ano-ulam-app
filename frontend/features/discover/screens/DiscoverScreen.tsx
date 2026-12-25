@@ -255,7 +255,7 @@ export default function DiscoverScreen() {
 
   const savePost = useSavePost();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
-  const [composer, setComposer] = useState<{ open: boolean; editPost: FoodPost | null }>({
+  const [composer, setComposer] = useState<{ open: boolean; editPost: FoodPost | null; withPhoto?: boolean }>({
     open: false,
     editPost: null,
   });
@@ -656,6 +656,8 @@ export default function DiscoverScreen() {
             onLogIn={continueWith}
             onToast={showToast}
             onEditPost={(post) => setComposer({ open: true, editPost: post })}
+            author={author}
+            onCreatePost={(withPhoto) => setComposer({ open: true, editPost: null, withPhoto })}
             refreshKey={communityRefreshKey}
             onOpenMeal={detail.open}
             scrollGesture={communityScroll}
@@ -734,6 +736,7 @@ export default function DiscoverScreen() {
         visible={composer.open}
         onClose={() => setComposer({ open: false, editPost: null })}
         editPost={composer.editPost}
+        startWithPhoto={composer.withPhoto}
         author={author}
         onSubmit={submitPost}
       />

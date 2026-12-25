@@ -7,6 +7,7 @@ import {
   formatSaveCount,
   isRising,
   joinTrending,
+  mostSavedEntries,
   trendingSavesLine,
   trendingTitle,
 } from "@/frontend/core/meals/trending";
@@ -75,4 +76,23 @@ test("a day count under 5 never reads as today's", () => {
   const [entry] = joinTrending([{ meal_id: "c", saves_today: 3, saves_week: 9 }], meals);
   assert.equal(trendingSavesLine(entry), "9 saves this week");
   assert.equal(isRising(entry), false);
+});
+
+test("most saved: all-time order, unsaved meals left out, capped, never rising", () => {
+  const catalog = [
+    { id: "a", save_count: 1 },
+    { id: "b", save_count: 128 },
+    { id: "c", save_count: 0 },
+    { id: "d" },
+    { id: "e", save_count: 51 },
+  ];
+  const entries = mostSavedEntries(catalog);
+  assert.deepEqual(
+    entries.map((e) => [e.meal.id, e.rank, trendingSavesLine(e)]),
+    [["b", 1, "120+ saves"], ["e", 2, "51 saves"], ["a", 3, "1 save"]],
+  );
+  assert.equal(trendingTitle(entries), "Most saved");
+  assert.equal(entries.some(isRising), false);
+  assert.equal(mostSavedEntries(catalog, 2).length, 2);
+  assert.deepEqual(mostSavedEntries([]), []);
 });

@@ -38,11 +38,19 @@ import { RatingScores, SHOW_PICK_MS } from "./RatingScores";
 import { RecipePickerSheet } from "./RecipePickerSheet";
 import { compressPostPhoto } from "../utils/compressPostPhoto";
 
+/** What a new post asks, here and in Community's prompt (PostPrompt). */
+export const POST_PROMPT = "What's on your plate?";
+
+// The photo library opens over this sheet once it has slid up.
+const PHOTO_AFTER_OPEN_MS = 500;
+
 type CreatePostSheetProps = {
   visible: boolean;
   onClose: () => void;
   /** Present = editing that post (prefilled, "Save"); absent = a new post. */
   editPost?: FoodPost | null;
+  /** Opens the photo library as soon as the sheet is up. */
+  startWithPhoto?: boolean;
   author: { name: string; avatarUrl: string | null };
   /** Resolves when saved; the sheet shows a spinner until then. */
   onSubmit: (input: PostInput) => Promise<void>;
@@ -226,7 +234,7 @@ type AttachedLink = { url: string; preview: LinkFields | null };
 // from the caption, see findLink). Can post once there's a caption, a link or
 // any attachment. The place, the recipe and the rating are optional and
 // never enough to post alone.
-export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }: CreatePostSheetProps) {
+export function CreatePostSheet({ visible, onClose, editPost, startWithPhoto = false, author, onSubmit }: CreatePostSheetProps) {
   // The official account posts as AnoUlam.
   const userId = useAuth().session?.user.id ?? null;
   const official = isOfficialUser(userId);
@@ -358,6 +366,14 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
     const asset = result.assets[0];
     setAttachment({ kind: "photo", uri: asset.uri, width: asset.width, height: asset.height });
   };
+
+  useEffect(() => {
+    if (!visible || !startWithPhoto) return;
+    const timer = setTimeout(() => void pickPhoto(), PHOTO_AFTER_OPEN_MS);
+    return () => clearTimeout(timer);
+    // Once per opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, startWithPhoto]);
 
   const togglePicker = (kind: KlipyKind) => {
     // Out of the caption so the picker's grid isn't hidden behind the keyboard.
@@ -630,7 +646,7 @@ export function CreatePostSheet({ visible, onClose, editPost, author, onSubmit }
           <TextInput
             value={caption}
             onChangeText={changeCaption}
-            placeholder="What did you eat?"
+            placeholder={POST_PROMPT}
             placeholderTextColor={colors.webInk.muted}
             multiline
             autoFocus
