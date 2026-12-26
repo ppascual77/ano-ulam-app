@@ -22,17 +22,17 @@ import { colors } from "@/frontend/constants/theme";
 import { registerProfileDot, useSaveFeedbackStore } from "@/frontend/core/saved/store/useSaveFeedbackStore";
 
 type Tab = {
-  href: "/home" | "/browse" | "/price-watch";
+  href: "/home" | "/browse" | "/discover" | "/price-watch";
   label: string;
   icon: LucideIcon;
 };
 
-const LEFT_TABS: Tab[] = [
+const TABS: Tab[] = [
   { href: "/home", label: "Home", icon: House },
   { href: "/browse", label: "Browse", icon: Search },
+  { href: "/discover", label: "Discover", icon: Utensils },
+  { href: "/price-watch", label: "Price Watch", icon: TrendingUp },
 ];
-
-const RIGHT_TABS: Tab[] = [{ href: "/price-watch", label: "Price Watch", icon: TrendingUp }];
 
 const BAR = { borderRadius: NAV_HEIGHT / 2 };
 
@@ -46,12 +46,14 @@ const TONES = {
     label: "text-ink",
     activeLabel: "text-primary",
     icon: colors.ink.normal,
+    activeIcon: colors.primary,
   },
   dark: {
     fill: Platform.OS === "ios" ? "border-white/20 bg-black/30" : "border-white/20 bg-black/80",
     label: "text-white/85",
     activeLabel: "text-white",
     icon: "rgba(255,255,255,0.85)",
+    activeIcon: colors.white,
   },
 } as const;
 type Tone = keyof typeof TONES;
@@ -72,7 +74,7 @@ function TabLabel({ active, tone, children }: { active: boolean; tone: Tone; chi
 }
 
 // Active tab: a soft rounded pill behind the icon plus a semibold primary
-// label, so it's obvious at a glance, not just a color change.
+// (white on the dark reel) label, so it's obvious at a glance, not just a color change.
 // `dot`: an orange dot on the icon (Price Watch: a new price drop alert).
 function TabButton({ href, label, icon: Icon, dot = false, tone }: Tab & { dot?: boolean; tone: Tone }) {
   const active = usePathname() === href;
@@ -85,8 +87,8 @@ function TabButton({ href, label, icon: Icon, dot = false, tone }: Tab & { dot?:
       className="h-full flex-1 items-center justify-center gap-1"
     >
       <View className="h-8 w-14 items-center justify-center">
-        <ActivePill active={active} onGlass />
-        <Icon color={active ? colors.primary : TONES[tone].icon} size={22} strokeWidth={active ? 2.4 : 2} />
+        <ActivePill active={active} onGlass={tone} />
+        <Icon color={active ? TONES[tone].activeIcon : TONES[tone].icon} size={22} strokeWidth={active ? 2.4 : 2} />
         {dot && (
           <View
             pointerEvents="none"
@@ -157,11 +159,11 @@ function ProfileTabButton({ tone }: { tone: Tone }) {
         {/* The same active pill as the other tabs, behind the avatar (or,
             for a guest with no face to show, a line icon like its
             neighbors). */}
-        <ActivePill active={active} onGlass />
+        <ActivePill active={active} onGlass={tone} />
         <Animated.View style={popStyle}>
           {isGuest ? (
             <CircleUserRound
-              color={active ? colors.primary : TONES[tone].icon}
+              color={active ? TONES[tone].activeIcon : TONES[tone].icon}
               size={22}
               strokeWidth={active ? 2.4 : 2}
             />
@@ -217,27 +219,6 @@ function ProfileTabButton({ tone }: { tone: Tone }) {
   );
 }
 
-// The featured tab: its pill is always filled green, since it's the app's
-// primary action; the label says whether it's the open one, like the others.
-function DiscoverTabButton({ tone }: { tone: Tone }) {
-  const active = usePathname() === "/discover";
-  return (
-    <Pressable
-      onPress={() => router.navigate("/discover")}
-      accessibilityRole="tab"
-      accessibilityState={{ selected: active }}
-      className="h-full flex-1 items-center justify-center gap-1"
-    >
-      <View className="h-8 w-14 items-center justify-center rounded-full bg-primary">
-        <Utensils color={colors.white} size={22} strokeWidth={active ? 2.4 : 2} />
-      </View>
-      <TabLabel active={active} tone={tone}>
-        Discover
-      </TabLabel>
-    </Pressable>
-  );
-}
-
 // Rendered as the Tabs navigator's custom tabBar (see app/(tabs)/_layout.tsx),
 // so it stays mounted across tab switches instead of sliding with each
 // screen's content. A frosted capsule floating over the page: it takes no room
@@ -266,11 +247,7 @@ export function BottomNav() {
           {Platform.OS === "ios" && (
             <BlurView intensity={60} tint={tone} pointerEvents="none" style={[StyleSheet.absoluteFill, BAR]} />
           )}
-          {LEFT_TABS.map((tab) => (
-            <TabButton key={tab.href} {...tab} tone={tone} />
-          ))}
-          <DiscoverTabButton tone={tone} />
-          {RIGHT_TABS.map((tab) => (
+          {TABS.map((tab) => (
             <TabButton key={tab.href} {...tab} tone={tone} />
           ))}
           <ProfileTabButton tone={tone} />
