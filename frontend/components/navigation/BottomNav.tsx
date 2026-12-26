@@ -44,9 +44,9 @@ const BAR = { borderRadius: NAV_HEIGHT / 2 };
 const TONES = {
   light: {
     fill: LIQUID_GLASS
-      ? "border-ink-emphasis/10 bg-white/50"
+      ? "border-ink-emphasis/10 bg-white/30"
       : Platform.OS === "ios"
-        ? "border-ink-emphasis/10 bg-white/75"
+        ? "border-ink-emphasis/10 bg-white/60"
         : "border-ink-emphasis/10 bg-white/95",
     label: "text-ink",
     activeLabel: "text-primary",
@@ -278,7 +278,7 @@ export function BottomNav() {
             />
           )}
           {!LIQUID_GLASS && Platform.OS === "ios" && (
-            <BlurView intensity={40} tint={tone} pointerEvents="none" style={[StyleSheet.absoluteFill, BAR]} />
+            <BlurView intensity={60} tint={tone} pointerEvents="none" style={[StyleSheet.absoluteFill, BAR]} />
           )}
           {LEFT_TABS.map((tab) => (
             <TabButton key={tab.href} {...tab} tone={tone} />
