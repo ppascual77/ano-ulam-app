@@ -10,6 +10,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft } from "lucide-react-native";
 import { AppText, Screen } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
+import { useNavSpace } from "@/frontend/components/navigation/useNavSpace";
 import { BottomNav } from "@/frontend/components/navigation/BottomNav";
 import { MealCard } from "@/frontend/core/meals/components/card/MealCard";
 import { BestValueMealCard } from "@/frontend/core/prices/components/BestValueMealCard";
@@ -49,6 +50,7 @@ export default function MealListScreen() {
   );
   const servings = servingsParam ? Number(servingsParam) : null;
   const { width: screenWidth } = useWindowDimensions();
+  const { space: navSpace } = useNavSpace();
   const [selectedMeal, setSelectedMeal] = useState<MealType | null>(null);
   // With its ingredients (and so micronutrients): these come from a bulk
   // list without them.
@@ -76,8 +78,8 @@ export default function MealListScreen() {
 
   const cardWidth = (screenWidth - SCREEN_PADDING - COLUMN_GAP) / 2;
 
-  // Top edge only, no padding: the content pads itself, and BottomNav sits
-  // outside it, full width, owning the bottom safe area (like the tab bar).
+  // Top edge only, no padding: the content pads itself, and BottomNav
+  // floats over it (like the tab bar), so the list ends clear of it.
   return (
     <Screen edges={["top"]} padded={false} dismissKeyboardOnTap={false}>
       <View className="flex-1 px-5 pt-2">
@@ -125,7 +127,7 @@ export default function MealListScreen() {
             })}
           </View>
           {hiddenCount > 0 && <SeeAllMatchesCard screen="see_all" hiddenCount={hiddenCount} preview={preview} variant="row" />}
-          <View className="h-6" />
+          <View style={{ height: navSpace + 24 }} />
         </ScrollView>
 
       </View>

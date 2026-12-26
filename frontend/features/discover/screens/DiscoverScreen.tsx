@@ -16,6 +16,8 @@ import { useProRewardProgress } from "@/frontend/core/pro/hooks/useProRewardProg
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useIntroOnce } from "@/frontend/core/preferences/store/useSeenIntrosStore";
 import { colors } from "@/frontend/constants/theme";
+import { useNavSpace } from "@/frontend/components/navigation/useNavSpace";
+import { useTabBarStore } from "@/frontend/components/navigation/useTabBarStore";
 import { useMealDetail } from "@/frontend/core/meals/hooks/useMealDetail";
 import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import { mealRowToMealType } from "@/frontend/core/meals/utils/mealAdapter";
@@ -54,16 +56,12 @@ import { SwipeHint } from "../components/SwipeHint";
 const TOP_GRADIENT = ["rgba(0,0,0,0.6)", "rgba(0,0,0,0)"] as const;
 const BOTTOM_GRADIENT = ["rgba(0,0,0,0)", "rgba(0,0,0,0.5)", "rgba(0,0,0,0.9)"] as const;
 
-// Overlay positions, measured up from the bottom of the reel. The web app's
-// values (176/148/92/16) assume its tab bar overlaps the screen; here the
-// BottomNav sits below the screen instead, so they're shifted down by the
-// web bar's ~56px. Then all lifted 18pt, so "Swipe up for next meal" sits
-// just above the nav's raised Discover button (it rises ~32pt into the
-// screen, under the line's middle).
-const RAIL_BOTTOM = 138;
-const DETAILS_BOTTOM = 110;
-const VIEW_RECIPE_BOTTOM = 54;
-const HINT_BOTTOM = 30;
+// Overlay positions, measured up from the top of the floating bottom nav
+// (useNavSpace), which the reel's photo runs behind.
+const RAIL_BOTTOM = 120;
+const DETAILS_BOTTOM = 92;
+const VIEW_RECIPE_BOTTOM = 36;
+const HINT_BOTTOM = 12;
 // "Swipe up for next meal": the chevron eases a few points up and back,
 // over and over, so the line is noticed (Reduce motion: still).
 const HINT_NUDGE = 4;
@@ -111,6 +109,7 @@ type PendingAction = { type: "save"; meal: MealType } | { type: "create" };
 // DiscoverPage.tsx (mobile branch) for the original.
 export default function DiscoverScreen() {
   const insets = useSafeAreaInsets();
+  const { space: navSpace } = useNavSpace();
   const { isSignedIn, session } = useAuth();
   const signIn = useSignIn();
 
@@ -212,6 +211,10 @@ export default function DiscoverScreen() {
   // The Community slide is a dark reel page too (so it never reads as the
   // end of Discover): the tabs, + and status bar keep their reel look.
   const onDarkReel = tab === "recipes";
+  // The bottom nav too: dark glass over the reel, white over Community.
+  useEffect(() => {
+    useTabBarStore.getState().setReelShowing(onDarkReel);
+  }, [onDarkReel]);
 
   // FlatList requires a stable onViewableItemsChanged; the refs forward to
   // the current pages and setter.
@@ -561,11 +564,11 @@ export default function DiscoverScreen() {
                       topInset={insets.top + TABS_TOP_OFFSET + TABS_ROW_HEIGHT}
                       // Down where a recipe's View Recipe button would be:
                       // the slide has no button, so its text block sits lower.
-                      textBottom={VIEW_RECIPE_BOTTOM}
+                      textBottom={navSpace + VIEW_RECIPE_BOTTOM}
                       onOpenCommunity={() => changeTab("community")}
                     />
                   ) : (
-                    <GuestEndCard onSignIn={continueWith} signingIn={signIn.isPending} />
+                    <GuestEndCard onSignIn={continueWith} signingIn={signIn.isPending} bottomSpace={navSpace} />
                   )}
                 </View>
               )}
@@ -622,7 +625,7 @@ export default function DiscoverScreen() {
               {/* Only the poster row in the details block is tappable, so
                   touches elsewhere pass through to the pager: swiping over the
                   name/price/description still moves to the next meal. */}
-              <View pointerEvents="box-none" className="absolute left-5" style={{ bottom: DETAILS_BOTTOM, right: 76 }}>
+              <View pointerEvents="box-none" className="absolute left-5" style={{ bottom: navSpace + DETAILS_BOTTOM, right: 76 }}>
                 <MealDetailsOverlay
                   key={activeKey}
                   meal={activeMeal}
@@ -630,7 +633,7 @@ export default function DiscoverScreen() {
                 />
               </View>
 
-              <View className="absolute right-4" style={{ bottom: RAIL_BOTTOM }}>
+              <View className="absolute right-4" style={{ bottom: navSpace + RAIL_BOTTOM }}>
                 <ActionRail
                   // Remount per meal, so the confetti only fires for a save
                   // made on this meal, not when swiping onto one.
@@ -644,14 +647,14 @@ export default function DiscoverScreen() {
                 />
               </View>
 
-              <View className="absolute left-5 right-5" style={{ bottom: VIEW_RECIPE_BOTTOM }}>
+              <View className="absolute left-5 right-5" style={{ bottom: navSpace + VIEW_RECIPE_BOTTOM }}>
                 <ViewRecipeButton onPress={openRecipe} />
               </View>
             </>
           )}
 
           {feed.status === "ready" && !isEndCard && !isLastPage && (
-            <View pointerEvents="none" className="absolute left-0 right-0 flex-row items-center justify-center gap-1" style={{ bottom: HINT_BOTTOM }}>
+            <View pointerEvents="none" className="absolute left-0 right-0 flex-row items-center justify-center gap-1" style={{ bottom: navSpace + HINT_BOTTOM }}>
               <Animated.View style={hintNudgeStyle}>
                 <ChevronUp color={colors.white} size={14} strokeWidth={2.4} style={{ opacity: 0.75 }} />
               </Animated.View>

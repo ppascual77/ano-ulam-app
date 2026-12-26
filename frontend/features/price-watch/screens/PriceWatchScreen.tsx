@@ -17,6 +17,7 @@ import {
   TAB_HEADER_CURVES,
 } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
+import { useNavSpace } from "@/frontend/components/navigation/useNavSpace";
 import { BestValueMealsSection } from "@/frontend/core/meals/components/BestValueMealsSection";
 import { useFullMeal } from "@/frontend/core/meals/hooks/useFullMeal";
 import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDetailSheet";
@@ -111,6 +112,7 @@ export default function PriceWatchScreen() {
   );
   // Clear while the textured header still fills it (no hard line where a
   // solid strip would meet the header's light), like Browse.
+  const { space: navSpace } = useNavSpace();
   const statusBar = useStatusBarStrip({
     color: colors.home.top,
     darkUntil: headerBottom ?? 190,
@@ -130,7 +132,7 @@ export default function PriceWatchScreen() {
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingTop: statusBar.top + 8, paddingBottom: 40, paddingHorizontal: 20 }}
+        contentContainerStyle={{ paddingTop: statusBar.top + 8, paddingBottom: navSpace + 24, paddingHorizontal: 20 }}
         onScroll={statusBar.onScroll}
         scrollEventThrottle={32}
         refreshControl={

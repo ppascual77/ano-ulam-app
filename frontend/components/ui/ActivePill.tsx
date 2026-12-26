@@ -20,9 +20,12 @@ type ActivePillProps = {
   /** Adds a straight primary-colored line along the pill's bottom, for tabs
    *  that need a stronger selected state (e.g. Home's pantry tabs). */
   bottomBorder?: boolean;
+  /** Over the bottom nav's glass, where the usual pale gray would vanish:
+   *  a see-through ink tint instead. */
+  onGlass?: boolean;
 };
 
-export function ActivePill({ active, bottomBorder = false }: ActivePillProps) {
+export function ActivePill({ active, bottomBorder = false, onGlass = false }: ActivePillProps) {
   const shown = useSharedValue(active ? 1 : 0);
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export function ActivePill({ active, bottomBorder = false }: ActivePillProps) {
   // can knock out Reanimated's animated values.
   return (
     <Animated.View pointerEvents="none" style={[FILL, pillStyle]}>
-      <View className="flex-1 rounded-full border border-web-divider bg-web-divider/70" />
+      <View className={`flex-1 rounded-full ${onGlass ? "bg-ink-emphasis/10" : "border border-web-divider bg-web-divider/70"}`} />
       {/* A straight line (not a border, which would curve with the rounded
           pill), inset from the rounded ends so it sits flat along the base. */}
       {bottomBorder && <View style={UNDERLINE} />}

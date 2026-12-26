@@ -5,6 +5,7 @@ import { Text } from "@/frontend/components/ui/Text";
 import { ConfirmSheet, Spinner } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import type { FoodPost } from "@/api/posts";
+import { useNavSpace } from "@/frontend/components/navigation/useNavSpace";
 import { usePostList } from "@/frontend/core/posts/hooks/usePosts";
 import { useOpenPostRecipe } from "@/frontend/core/posts/hooks/useOpenPostRecipe";
 import { usePostModeration } from "@/frontend/core/posts/hooks/usePostModeration";
@@ -65,6 +66,7 @@ export function CommunityFeed({
   scrollGesture,
 }: CommunityFeedProps) {
   const feed = usePostList({ userId: null, enabled: !isGuest, pageSize: 5, refreshKey });
+  const { space: navSpace } = useNavSpace();
   const strip = useTrendingOrMostSaved();
   const topPick = strip.trending[0];
   const openRecipe = useOpenPostRecipe(onOpenMeal);
@@ -84,7 +86,7 @@ export function CommunityFeed({
 
   if (isGuest) {
     return (
-      <View className="flex-1 items-center justify-center gap-5 px-8" style={{ paddingTop: topInset }}>
+      <View className="flex-1 items-center justify-center gap-5 px-8" style={{ paddingTop: topInset, paddingBottom: navSpace }}>
         <View className="h-16 w-16 items-center justify-center rounded-full bg-web-divider">
           <Text className="text-heading">🍽️</Text>
         </View>
@@ -104,7 +106,7 @@ export function CommunityFeed({
 
   if (feed.error) {
     return (
-      <View className="flex-1 items-center justify-center gap-3 px-8" style={{ paddingTop: topInset }}>
+      <View className="flex-1 items-center justify-center gap-3 px-8" style={{ paddingTop: topInset, paddingBottom: navSpace }}>
         <Text className="text-center font-inter-regular text-body text-web-ink-muted">
           Couldn't load the community feed.
         </Text>
@@ -144,7 +146,7 @@ export function CommunityFeed({
         data={feed.posts}
         keyExtractor={(post) => post.id}
         className="bg-web-divider"
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: navSpace + 16 }}
         onEndReached={feed.loadMore}
         // Only once you reach the last post, not half a screen before.
         onEndReachedThreshold={0.1}

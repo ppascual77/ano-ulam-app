@@ -18,6 +18,7 @@ import {
   type ToastState,
 } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
+import { useNavSpace } from "@/frontend/components/navigation/useNavSpace";
 import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { DailyLimitSheet } from "@/frontend/core/pro/components/DailyLimitSheet";
 import { CravingTagline } from "@/frontend/features/browse/components/CravingTagline";
@@ -247,6 +248,7 @@ export default function BrowseScreen() {
     />
   );
 
+  const { space: navSpace } = useNavSpace();
   const detailMeal = detail.meal;
   const detailOpen = !!detailMeal;
 
@@ -258,8 +260,8 @@ export default function BrowseScreen() {
       <ScrollView
         ref={scrollRef}
         className="flex-1 bg-white"
-        contentContainerClassName="px-5 pb-2"
-        contentContainerStyle={{ paddingTop: statusBar.top + 8 }}
+        contentContainerClassName="px-5"
+        contentContainerStyle={{ paddingTop: statusBar.top + 8, paddingBottom: navSpace + 16 }}
         onScroll={onScroll}
         scrollEventThrottle={16}
         refreshControl={
