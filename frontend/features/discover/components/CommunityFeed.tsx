@@ -44,8 +44,8 @@ type CommunityFeedProps = {
   scrollGesture: ReturnType<typeof Gesture.Native>;
 };
 
-// Community tab body: a vertically scrolling feed of food posts as white
-// cards on a light gray background, paged by 5, with AnoUlam's official
+// Community tab body: a vertically scrolling feed of food posts, edge
+// to edge with a light gray band between them, paged by 5, with AnoUlam's official
 // posts appended once the list ends.
 // A "What's on your plate?" prompt opens New Post. Under it, trending meals
 // (anonymous save totals), or the most saved of all
@@ -125,13 +125,13 @@ export function CommunityFeed({
 
   if (feed.loading) {
     return (
-      // The feed's own layout (Trending on white, cards on gray), so nothing
+      // The feed's own layout (Trending on white, posts on gray), so nothing
       // moves when the posts arrive. Trending shows as soon as it's in.
       <View className="flex-1 overflow-hidden bg-web-divider" accessibilityLabel="Loading community posts">
         {header}
-        <View className="gap-3 px-3 pt-3">
-          <PostSkeleton framed />
-          <PostSkeleton framed />
+        <View className="gap-2 pt-2">
+          <PostSkeleton layout="feed" />
+          <PostSkeleton layout="feed" />
         </View>
       </View>
     );
@@ -146,7 +146,7 @@ export function CommunityFeed({
         className="bg-web-divider"
         contentContainerStyle={{ paddingBottom: 24 }}
         onEndReached={feed.loadMore}
-        // Only once you reach the last card, not half a screen before.
+        // Only once you reach the last post, not half a screen before.
         onEndReachedThreshold={0.1}
         refreshControl={
           <RefreshControl
@@ -159,15 +159,15 @@ export function CommunityFeed({
             progressViewOffset={topInset}
           />
         }
-        // White behind the tabs and Trending; the cards sit on gray below.
+        // White behind the tabs and Trending; the gray below shows between posts.
         ListHeaderComponent={header}
         renderItem={({ item: post, index }) => {
           const isOwn = !!currentUserId && post.user_id === currentUserId;
           return (
-            <View className="mx-3 mt-3">
+            <View className="mt-2">
               <FoodPostCard
                 post={post}
-                framed
+                layout="feed"
                 currentUserId={currentUserId}
                 onLike={() => feed.toggleLike(post)}
                 onOpenPhoto={(uri) => setLightbox({ uri })}
@@ -200,12 +200,12 @@ export function CommunityFeed({
             </View>
           ) : (
             // The list has ended: AnoUlam's official posts close it out.
-            <View className="gap-3 px-3 pt-3">
+            <View className="gap-2 pt-2">
               {OFFICIAL_POSTS.map((post) => (
                 <OfficialPostCard
                   key={post.guideRoute}
                   post={post}
-                  framed
+                  layout="feed"
                   onOpenPhoto={(image) => setLightbox(image)}
                   onPressAuthor={() => openProfile(null, currentUserId)}
                 />

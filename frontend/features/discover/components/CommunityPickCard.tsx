@@ -13,7 +13,7 @@ type CommunityPickCardProps = {
   onOpenMeal: (meal: MealType) => void;
 };
 
-// After the Community feed's first post: a compact card for the day's most
+// After the Community feed's first post: a compact, edge to edge row for the day's most
 // saved meal ("12 people saved this today"; "Trending this week" when today
 // is quiet). Tap to open it; the bookmark saves it too. A count of people,
 // never who: no names or avatars.
@@ -27,7 +27,7 @@ export function CommunityPickCard({ entry, onOpenMeal }: CommunityPickCardProps)
   const subtitle = today ? headline : trendingSavesLine(entry);
 
   return (
-    <View className="mt-3 flex-row items-center gap-3 rounded-2xl border border-ink-emphasis/10 bg-white p-3">
+    <View className="mt-2 flex-row items-center gap-3 bg-white px-4 py-3">
       <Pressable
         onPress={() => onOpenMeal(entry.meal)}
         accessibilityRole="button"
