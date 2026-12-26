@@ -156,30 +156,38 @@ export function SkeletonImage({
   );
 }
 
-// A framed post: a white rounded card of its own (the Community feed's
-// gray background, Profile's Created list). Unframed posts are feed rows.
-export const FRAMED_POST_CLASS = "overflow-hidden rounded-2xl border border-ink-emphasis/10 bg-white pb-1";
+// How a post sits on its screen:
+// - "feed": edge to edge, white on the gray that shows between posts (Community)
+// - "card": a white rounded card of its own, photo inset (Profile's Created)
+// - "row": a plain row with a divider under it (someone else's profile)
+export type PostLayout = "feed" | "card" | "row";
 
-// The post's photo; tap opens the lightbox. Full-bleed 16:9 in a feed row;
-// inset with rounded corners at 4:3 (as the composer previews it) in a
-// framed card. children overlay the photo (the rating badge).
+export const POST_LAYOUT_CLASS: Record<PostLayout, string> = {
+  feed: "bg-white pb-1",
+  card: "overflow-hidden rounded-2xl border border-ink-emphasis/10 bg-white pb-1",
+  row: "border-b border-web-divider pb-1",
+};
+
+// The post's photo; tap opens the lightbox. 4:3, as the composer previews
+// it: full width in the feed, inset with rounded corners in a card. A row's
+// is full width at 16:9. children overlay the photo (the rating badge).
 export function PostPhoto({
   source,
   onPress,
-  inset = false,
+  layout = "row",
   children,
 }: {
   source: ImageSource | number;
   onPress: () => void;
-  inset?: boolean;
+  layout?: PostLayout;
   children?: ReactNode;
 }) {
   return (
     <Pressable
       onPress={onPress}
-      className={`mt-3 active:opacity-90 ${inset ? "mx-2.5 overflow-hidden rounded-2xl" : "w-full"}`}
+      className={`mt-3 active:opacity-90 ${layout === "card" ? "mx-2.5 overflow-hidden rounded-2xl" : "w-full"}`}
     >
-      <SkeletonImage source={source} style={{ width: "100%", aspectRatio: inset ? 4 / 3 : 16 / 9 }} />
+      <SkeletonImage source={source} style={{ width: "100%", aspectRatio: layout === "row" ? 16 / 9 : 4 / 3 }} />
       {children}
     </Pressable>
   );
@@ -190,7 +198,16 @@ export function PostPhoto({
 // top right (the Discover reel's Community slide, whose captions take the
 // bottom); "inline": a soft orange pill in the post's body, for posts
 // without a photo.
-export function RatingBadge({ rating, variant }: { rating: number; variant: "photo" | "tile" | "inline" }) {
+// layout "feed" moves the photo's pill in line with the post's text.
+export function RatingBadge({
+  rating,
+  variant,
+  layout = "row",
+}: {
+  rating: number;
+  variant: "photo" | "tile" | "inline";
+  layout?: PostLayout;
+}) {
   const label = `Rated ${rating} out of 10`;
   if (variant === "tile") {
     return (
@@ -213,7 +230,7 @@ export function RatingBadge({ rating, variant }: { rating: number; variant: "pho
       <View
         accessible
         accessibilityLabel={label}
-        className="absolute bottom-2.5 left-2.5 flex-row items-center gap-1 rounded-full bg-white py-1 pl-2 pr-3 shadow-sm"
+        className={`absolute flex-row items-center gap-1 rounded-full bg-white py-1 pl-2 pr-3 shadow-sm ${layout === "feed" ? "bottom-3 left-4" : "bottom-2.5 left-2.5"}`}
       >
         <Star color={colors.accent} fill={colors.accent} size={14} />
         <Text className="font-inter-bold text-body text-web-ink">

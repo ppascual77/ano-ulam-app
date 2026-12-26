@@ -707,3 +707,11 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Home and Profile, 3 to 5 p.m.:** the snack is up next; Home's three other meals fit side by side.
 - [ ] **Reopen the app:** the plan comes back with its snacks. A plan made before this opens as it was.
 - [ ] **Nothing fits** (a very low budget): the plan is made, with "No merienda this time".
+
+## Community feed edge to edge (2026-12-26, JS only)
+
+- [ ] **Community:** posts and photos touch both screen edges, with a thin gray band between posts; the
+      rating, recipe card and heart line up with the text.
+- [ ] **Community pick** (when something is trending) and AnoUlam's posts at the end are edge to edge too.
+- [ ] **Loading:** nothing shifts sideways when the posts arrive.
+- [ ] **Profile > Created** and the AnoUlam profile still show rounded cards.

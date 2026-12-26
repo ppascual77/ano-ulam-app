@@ -8,7 +8,7 @@ import { LinkPreviewCard } from "./LinkPreviewCard";
 import { OFFICIAL_NAME, isOfficialUser } from "@/frontend/core/users/official";
 import { PostRecipeCard } from "./PostRecipeCard";
 import { UNNAMED_USER } from "@/frontend/features/auth/hooks/useDisplayName";
-import { FRAMED_POST_CLASS, PostAuthor, PostCaption, PostPhoto, RatingBadge, SkeletonImage } from "./PostParts";
+import { POST_LAYOUT_CLASS, PostAuthor, PostCaption, type PostLayout, PostPhoto, RatingBadge, SkeletonImage } from "./PostParts";
 
 type FoodPostCardProps = {
   post: FoodPost;
@@ -31,9 +31,8 @@ type FoodPostCardProps = {
   onPressAuthor?: () => void;
   /** Opens the recipe they cooked (useOpenPostRecipe). */
   onOpenRecipe: (recipe: PostRecipe) => void;
-  /** A card of its own (rounded, bordered, inset photo) instead of a feed
-   *  row with a divider under it: the Community feed, Profile's Created. */
-  framed?: boolean;
+  /** Edge to edge, a card of its own, or a plain row (see PostLayout). */
+  layout?: PostLayout;
 };
 
 // One community post (the official account's reads as AnoUlam): author (and the place they ate, if tagged), caption, then whichever attachment it has
@@ -53,7 +52,7 @@ export function FoodPostCard({
   onAdminRemove,
   onPressAuthor,
   onOpenRecipe,
-  framed = false,
+  layout = "row",
 }: FoodPostCardProps) {
   const liked = !!currentUserId && post.liked;
   const likeCount = post.like_count;
@@ -76,7 +75,7 @@ export function FoodPostCard({
   ];
 
   return (
-    <View className={framed ? FRAMED_POST_CLASS : "border-b border-web-divider pb-1"}>
+    <View className={POST_LAYOUT_CLASS[layout]}>
       {/* Only its poster still sees a hidden post: say so, and why.
           Reports only hide it while it waits for review; an admin removes. */}
       {post.hidden &&
@@ -141,15 +140,15 @@ export function FoodPostCard({
       )}
 
       {post.image_url && (
-        <PostPhoto source={{ uri: post.image_url }} inset={framed} onPress={() => onOpenPhoto(post.image_url as string)}>
-          {post.rating != null && <RatingBadge rating={post.rating} variant="photo" />}
+        <PostPhoto source={{ uri: post.image_url }} layout={layout} onPress={() => onOpenPhoto(post.image_url as string)}>
+          {post.rating != null && <RatingBadge rating={post.rating} variant="photo" layout={layout} />}
         </PostPhoto>
       )}
       {!post.image_url && post.rating != null && <RatingBadge rating={post.rating} variant="inline" />}
 
-      {/* Lined up with the photo above it. */}
+      {/* Lined up with a card's inset photo, otherwise with the text. */}
       {post.recipe && (
-        <View className={`mt-2.5 ${framed ? "mx-2.5" : "mx-4"}`}>
+        <View className={`mt-2.5 ${layout === "card" ? "mx-2.5" : "mx-4"}`}>
           <PostRecipeCard recipe={post.recipe} onPress={() => onOpenRecipe(post.recipe as PostRecipe)} />
         </View>
       )}

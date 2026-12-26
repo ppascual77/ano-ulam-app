@@ -144,12 +144,12 @@ function OfficialPostsTab({ loadMoreSignal, onToast }: { loadMoreSignal: number;
 
   return (
     <View className="gap-3 pb-6">
-      {posts.loading && <PostSkeleton framed />}
+      {posts.loading && <PostSkeleton layout="card" />}
       {posts.posts.map((post) => (
         <FoodPostCard
           key={post.id}
           post={post}
-          framed
+          layout="card"
           currentUserId={viewerId}
           {...moderation.actionsFor(post)}
           onLike={() => void posts.toggleLike(post)}
@@ -157,10 +157,10 @@ function OfficialPostsTab({ loadMoreSignal, onToast }: { loadMoreSignal: number;
           onOpenRecipe={openRecipe}
         />
       ))}
-      {posts.loadingMore && <PostSkeleton framed />}
+      {posts.loadingMore && <PostSkeleton layout="card" />}
       {!posts.hasMore &&
         OFFICIAL_POSTS.map((post) => (
-          <OfficialPostCard key={post.guideRoute} post={post} framed onOpenPhoto={(image) => setLightbox(image)} />
+          <OfficialPostCard key={post.guideRoute} post={post} layout="card" onOpenPhoto={(image) => setLightbox(image)} />
         ))}
       <MealDetailSheet meal={detail.meal} loading={detail.loading} onClose={detail.close} onNotify={onToast} />
       {moderation.sheets}

@@ -194,7 +194,7 @@ export function CreatedTab({ posterId, canCreate, onCreate, onEditPost, loadMore
                 <FoodPostCard
                   key={post.id}
                   post={post}
-                  framed
+                  layout="card"
                   currentUserId={posterId}
                   onLike={() => void posts.toggleLike(post)}
                   onOpenPhoto={(uri) => setLightbox({ uri })}

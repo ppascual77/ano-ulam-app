@@ -2,7 +2,7 @@ import { Linking, Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { ArrowRight, Share2 } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
-import { FRAMED_POST_CLASS, PostAuthor, PostCaption, PostPhoto } from "./PostParts";
+import { POST_LAYOUT_CLASS, PostAuthor, PostCaption, type PostLayout, PostPhoto } from "./PostParts";
 
 export const WEB_APP_URL = "https://anoulam.app";
 
@@ -40,15 +40,15 @@ type OfficialPostCardProps = {
   onOpenPhoto: (image: number) => void;
   /** Tapping "AnoUlam" (opens the official profile). */
   onPressAuthor?: () => void;
-  /** A card of its own, as FoodPostCard's framed. */
-  framed?: boolean;
+  /** As FoodPostCard's. */
+  layout?: PostLayout;
 };
 
 // Same layout as FoodPostCard, authored by AnoUlam, with a guide link.
 // Share only, no like.
-export function OfficialPostCard({ post, onShare, onOpenPhoto, onPressAuthor, framed = false }: OfficialPostCardProps) {
+export function OfficialPostCard({ post, onShare, onOpenPhoto, onPressAuthor, layout = "row" }: OfficialPostCardProps) {
   return (
-    <View className={framed ? FRAMED_POST_CLASS : "border-b border-web-divider pb-1"}>
+    <View className={POST_LAYOUT_CLASS[layout]}>
       <PostAuthor name="AnoUlam" official onPress={onPressAuthor} />
       <PostCaption text={post.caption} />
       <Pressable
@@ -58,7 +58,7 @@ export function OfficialPostCard({ post, onShare, onOpenPhoto, onPressAuthor, fr
         <Text className="font-inter-semibold text-small text-brand-green">{post.guideLabel}</Text>
         <ArrowRight color={colors.brandGreen.DEFAULT} size={12} />
       </Pressable>
-      <PostPhoto source={post.image} inset={framed} onPress={() => onOpenPhoto(post.image)} />
+      <PostPhoto source={post.image} layout={layout} onPress={() => onOpenPhoto(post.image)} />
       {onShare ? (
         <View className="mt-1 flex-row px-2">
           <Pressable onPress={onShare} accessibilityLabel="Share" className="h-11 w-11 items-center justify-center">
