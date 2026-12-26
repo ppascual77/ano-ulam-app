@@ -9,13 +9,13 @@ RevenueCat's dashboard hides test data: switch on **Sandbox data** (top right) t
 
 ## Floating bottom nav
 
-- [ ] **Glass.** iOS 26: liquid glass, with posts and photos showing softly through it. Older iOS:
-      frosted. Android: near-solid white. Labels stay readable over photos on each.
-- [ ] **Discover.** Dark glass on Recipes, white on Community, switching with the tabs and on a swipe.
+- [ ] **Frost.** iPhone: photos behind the bar show as soft color through the white. Android:
+      near-solid white. Labels stay readable over bright and dark photos.
+- [ ] **Discover.** Dark frost on Recipes, white on Community, switching with the tabs and on a swipe.
       View Recipe, "Swipe up for next meal" and the save rail all sit clear above the bar.
 - [ ] **Nothing stuck behind it.** Scroll to the very end of Home, Browse, Community, Price Watch, each
       Profile tab and a See all list. Profile's + floats above the bar.
-- [ ] **After the welcome intro.** The bar fades in with its glass, not blank.
+- [ ] **After the welcome intro.** The bar fades in with its frost, not see-through.
 - [ ] **Android with three buttons.** The bar sits above the system buttons.
 - [ ] **Largest text size.** All five labels stay on one line inside the bar.
 

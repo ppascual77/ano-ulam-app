@@ -8,7 +8,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, usePathname } from "expo-router";
 import { CircleUserRound, House, Lock, Search, TrendingUp, Utensils } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
@@ -35,26 +34,21 @@ const LEFT_TABS: Tab[] = [
 
 const RIGHT_TABS: Tab[] = [{ href: "/price-watch", label: "Price Watch", icon: TrendingUp }];
 
-const LIQUID_GLASS = isLiquidGlassAvailable();
 const BAR = { borderRadius: NAV_HEIGHT / 2 };
 
-// light: over the pages (white glass). dark: over Discover's Recipes reel,
-// like its Recipes / Community switch (FeedTabs). Liquid glass on iOS 26 (bare
-// on light: a fill or border of ours would dull its own bend and shine), a
-// frosted blur on older iOS, near-solid on Android.
+// Frosted: what's behind shows as soft color. light: over the pages. dark:
+// over Discover's Recipes reel, like its Recipes / Community switch. A blur on
+// iOS, near-solid on Android. Not iOS 26's liquid glass (tried 2026-12-26): the
+// labels faded into dark food photos.
 const TONES = {
   light: {
-    fill: LIQUID_GLASS
-      ? "border-transparent"
-      : Platform.OS === "ios"
-        ? "border-ink-emphasis/10 bg-white/60"
-        : "border-ink-emphasis/10 bg-white/95",
+    fill: Platform.OS === "ios" ? "border-ink-emphasis/10 bg-white/60" : "border-ink-emphasis/10 bg-white/95",
     label: "text-ink",
     activeLabel: "text-primary",
     icon: colors.ink.normal,
   },
   dark: {
-    fill: LIQUID_GLASS ? "border-white/20 bg-black/20" : Platform.OS === "ios" ? "border-white/20 bg-black/30" : "border-white/20 bg-black/80",
+    fill: Platform.OS === "ios" ? "border-white/20 bg-black/30" : "border-white/20 bg-black/80",
     label: "text-white/85",
     activeLabel: "text-white",
     icon: "rgba(255,255,255,0.85)",
@@ -246,7 +240,7 @@ function DiscoverTabButton({ tone }: { tone: Tone }) {
 
 // Rendered as the Tabs navigator's custom tabBar (see app/(tabs)/_layout.tsx),
 // so it stays mounted across tab switches instead of sliding with each
-// screen's content. A glass capsule floating over the page: it takes no room
+// screen's content. A frosted capsule floating over the page: it takes no room
 // of its own, so the page runs to the screen's bottom edge behind it, and
 // each screen keeps its last content clear with useNavSpace.
 export function BottomNav() {
@@ -266,22 +260,10 @@ export function BottomNav() {
       pointerEvents={hidden ? "none" : "auto"}
     >
       {/* The shadow sits on this wrapper: the bar's own overflow-hidden
-          (which rounds the glass) would clip it on iOS. */}
+          (which rounds the blur) would clip it on iOS. */}
       <View className="flex-1 rounded-full shadow-lg">
         <View style={BAR} className={`flex-1 flex-row items-center overflow-hidden border px-1.5 ${TONES[tone].fill}`}>
-          {/* Not while hidden: glass first drawn at zero opacity can stay
-              blank, so it mounts as the bar fades in. */}
-          {LIQUID_GLASS && !hidden && (
-            <GlassView
-              glassEffectStyle={tone === "dark" ? "clear" : "regular"}
-              // Pinned to our tone: left on auto, it follows the phone's
-              // dark mode, under labels that stay dark.
-              colorScheme={tone}
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFill, BAR]}
-            />
-          )}
-          {!LIQUID_GLASS && Platform.OS === "ios" && (
+          {Platform.OS === "ios" && (
             <BlurView intensity={60} tint={tone} pointerEvents="none" style={[StyleSheet.absoluteFill, BAR]} />
           )}
           {LEFT_TABS.map((tab) => (
