@@ -39,12 +39,13 @@ const LIQUID_GLASS = isLiquidGlassAvailable();
 const BAR = { borderRadius: NAV_HEIGHT / 2 };
 
 // light: over the pages (white glass). dark: over Discover's Recipes reel,
-// like its Recipes / Community switch (FeedTabs). Liquid glass on iOS 26, a
+// like its Recipes / Community switch (FeedTabs). Liquid glass on iOS 26 (bare
+// on light: a fill or border of ours would dull its own bend and shine), a
 // frosted blur on older iOS, near-solid on Android.
 const TONES = {
   light: {
     fill: LIQUID_GLASS
-      ? "border-ink-emphasis/10 bg-white/30"
+      ? "border-transparent"
       : Platform.OS === "ios"
         ? "border-ink-emphasis/10 bg-white/60"
         : "border-ink-emphasis/10 bg-white/95",
@@ -273,6 +274,9 @@ export function BottomNav() {
           {LIQUID_GLASS && !hidden && (
             <GlassView
               glassEffectStyle={tone === "dark" ? "clear" : "regular"}
+              // Pinned to our tone: left on auto, it follows the phone's
+              // dark mode, under labels that stay dark.
+              colorScheme={tone}
               pointerEvents="none"
               style={[StyleSheet.absoluteFill, BAR]}
             />
