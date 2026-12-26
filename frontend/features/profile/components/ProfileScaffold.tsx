@@ -26,6 +26,9 @@ type ProfileScaffoldProps = {
   /** The page runs under the status bar (Profile's green header): the tab
    *  bar pins this far down, below it, instead of at the very top. */
   stickyTop?: number;
+  /** Kept clear under the content (own Profile: the floating bottom nav).
+   *  Default: the home indicator. */
+  bottomSpace?: number;
   /** The active tab's content. */
   children: ReactNode;
 };
@@ -58,6 +61,7 @@ export function ProfileScaffold({
   onNearEnd,
   onScroll: onScrollProp,
   stickyTop = 0,
+  bottomSpace,
   children,
 }: ProfileScaffoldProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -114,8 +118,9 @@ export function ProfileScaffold({
       {/* At least a screen tall: with the tab bar pinned, a shorter tab (an
           empty Pantry) would otherwise leave the page shorter than the
           screen, and the scroll would snap back and yank the header. */}
-      {/* Bottom padding clears the home indicator (top-only safe area). */}
-      <View className="px-5 pt-4" style={{ minHeight: windowHeight, paddingBottom: insets.bottom + 40 }}>
+      {/* Bottom padding clears the home indicator (top-only safe area), or
+          the bottom nav. */}
+      <View className="px-5 pt-4" style={{ minHeight: windowHeight, paddingBottom: (bottomSpace ?? insets.bottom) + 40 }}>
         <Animated.View key={activeTab} entering={entering}>
           {children}
         </Animated.View>

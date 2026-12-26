@@ -19,6 +19,7 @@ import {
   type ToastState,
 } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
+import { useNavSpace } from "@/frontend/components/navigation/useNavSpace";
 import { RECIPE_LIMIT } from "@/api/recipes";
 import { type SignInProvider, useAuth, useSignIn } from "@/frontend/features/auth/hooks/useAuth";
 import { CreateSheet, type CreateChoice } from "@/frontend/core/posts/components/CreateSheet";
@@ -87,7 +88,7 @@ const FAB_CIRCLE = { borderRadius: FAB_SIZE / 2 };
 const FAB_SHRUNK_SCALE = 0.82;
 const FAB_TIMING = { duration: 220, easing: Easing.out(Easing.cubic) };
 
-function CreateFab({ onPress, shrunk }: { onPress: () => void; shrunk: boolean }) {
+function CreateFab({ onPress, shrunk, bottom }: { onPress: () => void; shrunk: boolean; bottom: number }) {
   const reduceMotion = useReduceMotion();
   const scale = useSharedValue(1);
   useEffect(() => {
@@ -100,7 +101,7 @@ function CreateFab({ onPress, shrunk }: { onPress: () => void; shrunk: boolean }
   return (
     // The shadow sits on this wrapper: the button's own overflow-hidden
     // (which rounds the glass) would clip it on iOS.
-    <Animated.View entering={FadeIn.duration(220)} style={scaleStyle} className="absolute bottom-5 right-5 rounded-full shadow-sm">
+    <Animated.View entering={FadeIn.duration(220)} style={[{ bottom }, scaleStyle]} className="absolute right-5 rounded-full shadow-sm">
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
@@ -142,6 +143,7 @@ export default function ProfileScreen() {
   const signIn = useSignIn();
   const me = useMe();
   const reduceMotion = useReduceMotion();
+  const { space: navSpace } = useNavSpace();
 
   const isGuest = !isSignedIn;
 
@@ -327,13 +329,14 @@ export default function ProfileScreen() {
           </View>
           {/* flexGrow: the guest view fills the height so it can center its
               pitch and pin its actions (still scrolls on short screens). */}
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingBottom: navSpace }}>
             <GuestProfileView onSignIn={signInWith} signingIn={signIn.isPending} />
           </ScrollView>
         </>
       ) : (
         <ProfileScaffold
           stickyTop={statusBar.top}
+          bottomSpace={navSpace}
           onScroll={onScroll}
           header={
             <View>
@@ -442,7 +445,7 @@ export default function ProfileScreen() {
       <Toast toast={toast} onHide={() => setToast(null)} />
       {/* Create (post or recipe), floating at the lower right: the same
           Create sheet as Discover's +. Signed-in members only. */}
-      {!isGuest && <CreateFab onPress={() => setCreateOpen(true)} shrunk={fabShrunk} />}
+      {!isGuest && <CreateFab onPress={() => setCreateOpen(true)} shrunk={fabShrunk} bottom={navSpace + 12} />}
     </Screen>
   );
 }

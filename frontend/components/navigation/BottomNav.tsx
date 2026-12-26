@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Pressable, View, type ViewInstance } from "react-native";
+import { Platform, Pressable, StyleSheet, View, type ViewInstance } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -7,11 +7,12 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 import { router, usePathname } from "expo-router";
 import { CircleUserRound, House, Lock, Search, TrendingUp, Utensils } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { ActivePill, AppText, Avatar, Dropdown } from "@/frontend/components/ui";
+import { NAV_HEIGHT, NAV_SIDE, useNavSpace } from "./useNavSpace";
 import { useTabBarStore } from "./useTabBarStore";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useDisplayName } from "@/frontend/features/auth/hooks/useDisplayName";
@@ -33,43 +34,59 @@ const LEFT_TABS: Tab[] = [
 
 const RIGHT_TABS: Tab[] = [{ href: "/price-watch", label: "Price Watch", icon: TrendingUp }];
 
-// Same spring as SegmentedSwitch's thumb, so the active pill pops in with
-// the same small bounce as Home's By Budget / By Pantry switch.
-const PILL_SPRING = { damping: 13, stiffness: 220, mass: 0.7 };
-const PILL_FADE_MS = 120;
+const BAR = { borderRadius: NAV_HEIGHT / 2 };
 
-// Active tab: a soft rounded pill behind the icon (SegmentedSwitch's track
-// color) plus a semibold primary label, so it's obvious at a glance, not
-// just a color change. Inactive tabs use the switch's muted ink-subtle.
+// Frosted: what's behind shows as soft color. light: over the pages. dark:
+// over Discover's Recipes reel, like its Recipes / Community switch. A blur on
+// iOS, near-solid on Android. Not iOS 26's liquid glass (tried 2026-12-26): the
+// labels faded into dark food photos.
+const TONES = {
+  light: {
+    fill: Platform.OS === "ios" ? "border-ink-emphasis/10 bg-white/60" : "border-ink-emphasis/10 bg-white/95",
+    label: "text-ink",
+    activeLabel: "text-primary",
+    icon: colors.ink.normal,
+  },
+  dark: {
+    fill: Platform.OS === "ios" ? "border-white/20 bg-black/30" : "border-white/20 bg-black/80",
+    label: "text-white/85",
+    activeLabel: "text-white",
+    icon: "rgba(255,255,255,0.85)",
+  },
+} as const;
+type Tone = keyof typeof TONES;
+
+// One line, shrunk to fit its fifth of the bar: at the bigger text sizes
+// "Price Watch" would otherwise wrap out of the bar's fixed height.
+function TabLabel({ active, tone, children }: { active: boolean; tone: Tone; children: string }) {
+  return (
+    <AppText
+      variant="navLabel"
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      className={`px-0.5 text-center ${active ? `font-inter-semibold ${TONES[tone].activeLabel}` : TONES[tone].label}`}
+    >
+      {children}
+    </AppText>
+  );
+}
+
+// Active tab: a soft rounded pill behind the icon plus a semibold primary
+// label, so it's obvious at a glance, not just a color change.
 // `dot`: an orange dot on the icon (Price Watch: a new price drop alert).
-function TabButton({ href, label, icon: Icon, dot = false }: Tab & { dot?: boolean }) {
+function TabButton({ href, label, icon: Icon, dot = false, tone }: Tab & { dot?: boolean; tone: Tone }) {
   const active = usePathname() === href;
-  const color = active ? colors.primary : colors.ink.subtle;
-  const shown = useSharedValue(active ? 1 : 0);
-
-  useEffect(() => {
-    shown.value = active ? withSpring(1, PILL_SPRING) : withTiming(0, { duration: PILL_FADE_MS });
-  }, [active, shown]);
-
-  const pillStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(shown.value, 1),
-    transform: [{ scaleX: 0.5 + 0.5 * shown.value }],
-  }));
 
   return (
     <Pressable
       onPress={() => router.navigate(href)}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
-      className="flex-1 items-center justify-center gap-1"
+      className="h-full flex-1 items-center justify-center gap-1"
     >
       <View className="h-8 w-14 items-center justify-center">
-        {/* Plain style on the Animated.View, className on the inner View:
-            NativeWind can knock out Reanimated's animated values. */}
-        <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }, pillStyle]}>
-          <View className="flex-1 rounded-full border border-web-divider bg-web-divider/70" />
-        </Animated.View>
-        <Icon color={color} size={22} strokeWidth={active ? 2.4 : 2} />
+        <ActivePill active={active} onGlass />
+        <Icon color={active ? colors.primary : TONES[tone].icon} size={22} strokeWidth={active ? 2.4 : 2} />
         {dot && (
           <View
             pointerEvents="none"
@@ -78,9 +95,9 @@ function TabButton({ href, label, icon: Icon, dot = false }: Tab & { dot?: boole
           />
         )}
       </View>
-      <AppText variant="navLabel" className={active ? "font-inter-semibold text-primary" : "text-ink-subtle"}>
+      <TabLabel active={active} tone={tone}>
         {label}
-      </AppText>
+      </TabLabel>
     </Pressable>
   );
 }
@@ -102,7 +119,7 @@ const NAV_AVATAR = 24;
 // initials, on the same soft pill as the other tabs when active, with an orange dot while there's a
 // newly saved meal the Saved tab hasn't shown yet. Admins get the admin menu (opening
 // upward); everyone else goes straight to their profile.
-function ProfileTabButton() {
+function ProfileTabButton({ tone }: { tone: Tone }) {
   const pathname = usePathname();
   const active = pathname === "/profile";
   const { session, isAdmin } = useAuth();
@@ -140,11 +157,11 @@ function ProfileTabButton() {
         {/* The same active pill as the other tabs, behind the avatar (or,
             for a guest with no face to show, a line icon like its
             neighbors). */}
-        <ActivePill active={active} />
+        <ActivePill active={active} onGlass />
         <Animated.View style={popStyle}>
           {isGuest ? (
             <CircleUserRound
-              color={active ? colors.primary : colors.ink.subtle}
+              color={active ? colors.primary : TONES[tone].icon}
               size={22}
               strokeWidth={active ? 2.4 : 2}
             />
@@ -168,9 +185,9 @@ function ProfileTabButton() {
           </View>
         </Animated.View>
       </View>
-      <AppText variant="navLabel" className={active ? "font-inter-semibold text-primary" : "text-ink-subtle"}>
+      <TabLabel active={active} tone={tone}>
         Profile
-      </AppText>
+      </TabLabel>
     </View>
   );
 
@@ -193,34 +210,43 @@ function ProfileTabButton() {
       accessibilityRole="tab"
       accessibilityLabel={unseen ? "Profile, new saved meal" : "Profile"}
       accessibilityState={{ selected: active }}
-      className="flex-1 items-center justify-center"
+      className="h-full flex-1 items-center justify-center"
     >
       {content}
     </Pressable>
   );
 }
 
-// The featured tab: always shown filled/elevated rather than toggling
-// active/inactive like the other four, since it's the app's primary action.
-function DiscoverTabButton() {
+// The featured tab: its pill is always filled green, since it's the app's
+// primary action; the label says whether it's the open one, like the others.
+function DiscoverTabButton({ tone }: { tone: Tone }) {
+  const active = usePathname() === "/discover";
   return (
-    <Pressable onPress={() => router.navigate("/discover")} className="flex-1 items-center justify-center gap-1">
-      <View className="-mt-8 h-16 w-16 items-center justify-center rounded-full bg-primary shadow-sm">
-        <Utensils color={colors.white} size={25} strokeWidth={2} />
+    <Pressable
+      onPress={() => router.navigate("/discover")}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      className="h-full flex-1 items-center justify-center gap-1"
+    >
+      <View className="h-8 w-14 items-center justify-center rounded-full bg-primary">
+        <Utensils color={colors.white} size={22} strokeWidth={active ? 2.4 : 2} />
       </View>
-      <AppText variant="navLabel" className="text-primary">
+      <TabLabel active={active} tone={tone}>
         Discover
-      </AppText>
+      </TabLabel>
     </Pressable>
   );
 }
 
 // Rendered as the Tabs navigator's custom tabBar (see app/(tabs)/_layout.tsx),
 // so it stays mounted across tab switches instead of sliding with each
-// screen's content. Owns its own bottom safe-area inset since it's no longer
-// nested inside a screen's <Screen> (which only covers the "top" edge for
-// tab screens).
+// screen's content. A frosted capsule floating over the page: it takes no room
+// of its own, so the page runs to the screen's bottom edge behind it, and
+// each screen keeps its last content clear with useNavSpace.
 export function BottomNav() {
+  const { bottom } = useNavSpace();
+  const reelShowing = useTabBarStore((s) => s.reelShowing);
+  const tone: Tone = usePathname() === "/discover" && reelShowing ? "dark" : "light";
   // Hidden under a full-screen moment (see useTabBarStore); fades back in.
   const hidden = useTabBarStore((s) => s.hidden);
   const shownValue = useSharedValue(hidden ? 0 : 1);
@@ -229,19 +255,27 @@ export function BottomNav() {
   }, [hidden, shownValue]);
   const navStyle = useAnimatedStyle(() => ({ opacity: shownValue.value }));
   return (
-    <Animated.View style={navStyle} pointerEvents={hidden ? "none" : "auto"}>
-      <SafeAreaView edges={["bottom"]} className="border-t border-ink-emphasis/10 bg-white">
-        <View className="flex-row items-end justify-between px-6 pt-2 pb-1">
+    <Animated.View
+      style={[{ position: "absolute", left: NAV_SIDE, right: NAV_SIDE, bottom, height: NAV_HEIGHT }, navStyle]}
+      pointerEvents={hidden ? "none" : "auto"}
+    >
+      {/* The shadow sits on this wrapper: the bar's own overflow-hidden
+          (which rounds the blur) would clip it on iOS. */}
+      <View className="flex-1 rounded-full shadow-lg">
+        <View style={BAR} className={`flex-1 flex-row items-center overflow-hidden border px-1.5 ${TONES[tone].fill}`}>
+          {Platform.OS === "ios" && (
+            <BlurView intensity={60} tint={tone} pointerEvents="none" style={[StyleSheet.absoluteFill, BAR]} />
+          )}
           {LEFT_TABS.map((tab) => (
-            <TabButton key={tab.href} {...tab} />
+            <TabButton key={tab.href} {...tab} tone={tone} />
           ))}
-          <DiscoverTabButton />
+          <DiscoverTabButton tone={tone} />
           {RIGHT_TABS.map((tab) => (
-            <TabButton key={tab.href} {...tab} />
+            <TabButton key={tab.href} {...tab} tone={tone} />
           ))}
-          <ProfileTabButton />
+          <ProfileTabButton tone={tone} />
         </View>
-      </SafeAreaView>
+      </View>
     </Animated.View>
   );
 }

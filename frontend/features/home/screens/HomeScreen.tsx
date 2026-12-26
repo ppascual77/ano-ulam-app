@@ -25,6 +25,7 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { HomeIntro } from "@/frontend/features/home/components/HomeIntro";
 import { useDisplayName } from "@/frontend/features/auth/hooks/useDisplayName";
 import { colors } from "@/frontend/constants/theme";
+import { useNavSpace } from "@/frontend/components/navigation/useNavSpace";
 import { useTabBarStore } from "@/frontend/components/navigation/useTabBarStore";
 
 type Mode = "budget" | "pantry";
@@ -63,6 +64,7 @@ export default function HomeScreen() {
   // and suggested, see BudgetSection), and the one-time mode spotlight.
   const firstRun = useFirstRun();
   const insets = useSafeAreaInsets();
+  const { space: navSpace } = useNavSpace();
 
   // The welcome intro plays once, right after onboarding (which lands here
   // with ?intro=1 and where its page indicator's dot was), not on every
@@ -160,8 +162,8 @@ export default function HomeScreen() {
       <ScrollView
         ref={scrollRef}
         className="flex-1 bg-white"
-        contentContainerClassName="px-5 pb-2"
-        contentContainerStyle={{ paddingTop: statusBar.top + 8 }}
+        contentContainerClassName="px-5"
+        contentContainerStyle={{ paddingTop: statusBar.top + 8, paddingBottom: navSpace + 16 }}
         onScroll={statusBar.onScroll}
         scrollEventThrottle={32}
         showsVerticalScrollIndicator={false}
