@@ -490,6 +490,8 @@ Needs an account that hasn't claimed the photo reward yet (reset in Supabase: de
 
 ## Onboarding and preferences
 
+- [ ] **Scan your ref slide:** second in onboarding and in the tour from Settings; the GIF shakes, the
+      spirals spin, and nothing is cut off on a common Android size.
 - [ ] **Onboarding:** no goals preselected, no "None" chips, Clear appears once something is
       picked, glass sign-in buttons on the last slide, the 7-days-free note under the benefits.
 - [ ] **Preferences** in Settings and Home's sheet: no "None" chip, dietary focus can be cleared,
