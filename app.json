@@ -43,6 +43,7 @@
     },
     "plugins": [
       "./plugins/withOptionalPortrait",
+      "./plugins/withLocalBlurView",
       [
         "expo-router",
         {
