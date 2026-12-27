@@ -77,7 +77,9 @@ export function CameraStage({
   const [found, setFound] = useState(0);
 
   const items = result?.kind === "found" ? result.items : [];
-  const total = items.length;
+  // What it couldn't name has no label to pop in: the check list asks.
+  const named = items.filter((d) => d.label);
+  const total = named.length;
   const problem = result?.kind === "nothing" || result?.kind === "failed" ? result.kind : null;
   const done = total > 0 && found === total;
 
@@ -236,7 +238,7 @@ export function CameraStage({
           <Animated.View entering={FadeIn.duration(250)} pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
             <LinearGradient colors={SHADE_COLORS}>
               <View className="flex-row flex-wrap justify-center gap-1.5 px-3 pb-4 pt-10">
-                {items.slice(0, MAX_CHIPS).map((item, i) => (
+                {named.slice(0, MAX_CHIPS).map((item, i) => (
                   <FoundChip key={item.key} label={item.label} unsure={item.unsure} shown={i < found} />
                 ))}
                 {more > 0 && <FoundChip label={`+${more} more`} shown={found > MAX_CHIPS} />}
@@ -292,7 +294,7 @@ export function CameraStage({
             <View className="flex-row items-center justify-between">
               <Text className="font-inter-bold text-subheading text-white">{done ? `Found ${total} ${total === 1 ? "item" : "items"}` : "Looking inside your ref…"}</Text>
               {done
-                ? unsure > 0 && <Text className="font-inter-regular text-small text-white/75">Please check {unsure} of them</Text>
+                ? unsure > 0 && <Text className="font-inter-regular text-small text-white/75">{unsure} to check</Text>
                 : total > 0 && <RollingText value={found} rank={found} className="font-inter-bold text-subheading text-white" />}
             </View>
             <View className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15">

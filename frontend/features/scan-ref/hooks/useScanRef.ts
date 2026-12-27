@@ -9,7 +9,7 @@ import { pantryName } from "@/frontend/core/pantry/pantryName";
 import type { PantryIngredient } from "@/frontend/core/pantry/types";
 import { usePlannerPool } from "@/frontend/features/meal-planner/hooks/usePlannerPool";
 import { HOME_BASICS, QUICK_ADDS } from "../constants/homeItems";
-import { useScanSessionStore } from "../store/useScanSessionStore";
+import { useScanSessionStore, type FoundItem } from "../store/useScanSessionStore";
 import { buildScanPlan } from "../utils/buildScanPlan";
 import type { Source, SourceOf } from "../utils/scanPantryChange";
 
@@ -21,7 +21,7 @@ const NO_PANTRY: PantryIngredient[] = [];
 // pantry together) and the 5-day plan. Looking changes nothing; saving is
 // useScanCommit's.
 export function useScanRef() {
-  const { day, found, removed, added, basics, begin, change, decideBasics } = useScanSessionStore();
+  const { day, found, removed, confirmed, added, basics, begin, change, decideBasics } = useScanSessionStore();
   const { data: pantry = NO_PANTRY, isSuccess: pantryReady } = usePantry();
   // Decided once per scan: saving a meal fills the pantry, and the rest of
   // the basics still count.
@@ -37,7 +37,12 @@ export function useScanRef() {
 
   const byName = useMemo(() => new Map((catalog ?? []).map((row) => [row.canonical_name, row])), [catalog]);
   const byId = useMemo(() => new Map((catalog ?? []).map((row) => [row.id, row])), [catalog]);
-  const items = useMemo(() => found.filter((d) => !removed.includes(d.key)), [found, removed]);
+  const { items, unsure } = useMemo(() => {
+    const kept = found.filter((d) => !removed.includes(d.key));
+    const asking = (d: FoundItem) => !!d.unsure && !confirmed.includes(d.key);
+    // One they named themselves is in `added`, under its real name.
+    return { items: kept.filter((d) => d.label && !asking(d)), unsure: kept.filter(asking) };
+  }, [found, removed, confirmed]);
 
   const { have, sources } = useMemo(() => {
     const sources = new Map<string, { source: Source; label: string }>();
@@ -100,9 +105,10 @@ export function useScanRef() {
   const add = useCallback(
     (item: PantryIngredient) => {
       const now = useScanSessionStore.getState();
-      // Something removed by mistake: put the found item back.
+      // Something removed by mistake, or that the scan wasn't sure of: it's
+      // the found item.
       const seen = now.found.find((d) => d.names.includes(item.name));
-      if (seen) return change({ removed: now.removed.filter((k) => k !== seen.key) });
+      if (seen) return change({ removed: now.removed.filter((k) => k !== seen.key), confirmed: [...now.confirmed, seen.key] });
       if (!now.added.some((p) => p.id === item.id)) change({ added: [...now.added, item] });
     },
     [change],
@@ -113,6 +119,10 @@ export function useScanRef() {
     /** Everything the photo showed, removed or not. */
     foundCount: found.length,
     items,
+    /** Not counted until they say yes (confirm). */
+    unsure,
+    confirm: (key: string) => change({ confirmed: [...useScanSessionStore.getState().confirmed, key] }),
+    confirmedCount: found.filter((d) => d.unsure && confirmed.includes(d.key)).length,
     added,
     pantry,
     pantryReady,

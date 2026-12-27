@@ -20,7 +20,10 @@ export type RefScanAllowance = {
 export type RefScanDenied = "limit" | "day_limit" | "tries" | "busy";
 
 export type RefPhotoItem = {
+  /** Empty: it saw food there but can't tell what. */
   name: string;
+  /** What it saw and where ("Blue can, middle shelf"). */
+  seen?: string;
   sure: boolean;
   /** Catalog names (canonical_name) it counts as; empty: not in our catalog. */
   catalog: string[];

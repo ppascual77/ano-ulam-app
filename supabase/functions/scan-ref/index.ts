@@ -9,7 +9,7 @@
 // they were.
 //
 // POST { image }  (a JPEG, base64, no data: prefix)
-//   -> { items: [{ name, sure, catalog }] }   none: the scan is given back
+//   -> { items: [{ name, seen, sure, catalog }] }   none: the scan is given back
 //   -> { denied: "limit" | "day_limit" | "tries" | "busy" }
 // Secrets: OPENAI_API_KEY; OPENAI_SCAN_MODEL to change the model without a
 // redeploy.

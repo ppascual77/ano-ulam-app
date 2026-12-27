@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
-import { Pressable, TextInputProps, View } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { Pressable, TextInputProps, View, type TextInputInstance } from "react-native";
 import { TextInput } from "./Text";
 import { CircleX, Search } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 
 type SearchBarProps = Omit<TextInputProps, "placeholder"> & {
   placeholder?: string;
+  /** The input itself, to focus it from outside. */
+  ref?: Ref<TextInputInstance>;
   className?: string;
   /** Shows a clear (x) button while there's text; it should empty the
    *  value (same as deleting all the text). */

@@ -11,8 +11,11 @@ const STORAGE_KEY = "anoulam.todaysScan";
 
 export type FoundItem = {
   key: string;
+  /** Empty: food it couldn't name, only describe (`seen`). */
   label: string;
-  /** The scan wasn't sure: marked for them to check. */
+  /** What it saw and where. */
+  seen?: string;
+  /** The scan wasn't sure: asked about, and left out until they say yes. */
   unsure?: boolean;
   /** Catalog names it counts as. The catalog has a few twins ("eggs" and
    *  "Chicken egg, raw") and recipes use either, so one item covers all. */
@@ -20,7 +23,7 @@ export type FoundItem = {
 };
 
 export const toFoundItems = (items: RefPhotoItem[]): FoundItem[] =>
-  items.map(({ name, sure, catalog }) => ({ key: name.toLowerCase(), label: name, unsure: !sure, names: catalog }));
+  items.map(({ name, seen, sure, catalog }) => ({ key: name.toLowerCase() || `?${seen}`, label: name, seen, unsure: !sure, names: catalog }));
 
 type Session = {
   /** The day it was taken; null: no scan yet. */
@@ -29,6 +32,8 @@ type Session = {
   found: FoundItem[];
   /** Keys of the found items taken off the list. */
   removed: string[];
+  /** Keys of the unsure ones they've answered: right, or named by them. */
+  confirmed: string[];
   /** Added by hand. */
   added: PantryIngredient[];
   /** With an empty pantry, the basics we take as given (labels), minus the
@@ -44,13 +49,13 @@ type ScanSessionStore = Session & {
   decideBasics: (pantryEmpty: boolean) => void;
 };
 
-const EMPTY: Session = { day: null, found: [], removed: [], added: [], basics: null };
+const EMPTY: Session = { day: null, found: [], removed: [], confirmed: [], added: [], basics: null };
 
 export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
   const update = (patch: Partial<Session>) => {
     set(patch);
-    const { day, found, removed, added, basics } = get();
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, found, removed, added, basics })).catch(() => {});
+    const { day, found, removed, confirmed, added, basics } = get();
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, found, removed, confirmed, added, basics })).catch(() => {});
   };
   return {
     ...EMPTY,

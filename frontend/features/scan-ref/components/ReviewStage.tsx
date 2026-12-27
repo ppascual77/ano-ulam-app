@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
+import { Pressable, ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronUp, CookingPot, ScanLine, Undo2 } from "lucide-react-native";
@@ -14,6 +14,7 @@ import { pantryName } from "@/frontend/core/pantry/pantryName";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import type { ScanRef } from "../hooks/useScanRef";
 import { StageFooter } from "./StageParts";
+import { UnsureRow } from "./UnsureRow";
 
 const SETTLE = LinearTransition.duration(240).easing(Easing.out(Easing.cubic));
 
@@ -99,6 +100,10 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
   const [typing, setTyping] = useState(false);
   const searching = typing || !!query.trim();
   const layout = reduce ? undefined : SETTLE;
+  // "Name it": the next ingredient picked is what that one is.
+  const search = useRef<TextInputInstance>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  const namingItem = scan.unsure.find((d) => d.key === naming);
 
   // See what I can cook, once pressed: thinking (the wave), ready (waiting on the meals
   // if they're slow), then celebrate and go.
@@ -120,6 +125,8 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
   const pick: OnPick = (ingredient) => {
     void Haptics.selectionAsync();
     scan.add({ id: ingredient.id, name: ingredient.canonical_name });
+    if (namingItem) scan.confirm(namingItem.key);
+    setNaming(null);
     setQuery("");
   };
   const remove = (key: string) => {
@@ -165,13 +172,48 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
         />
         <View className="mt-3 flex-row flex-wrap gap-2">
           {scan.items.map((d) => (
-            <PantryChip key={d.key} item={{ id: d.key, name: d.label }} note={d.unsure ? "Not sure" : undefined} onRemove={() => remove(d.key)} />
+            <PantryChip key={d.key} item={{ id: d.key, name: d.label }} onRemove={() => remove(d.key)} />
           ))}
         </View>
 
+        {scan.unsure.length > 0 && (
+          <Animated.View layout={layout} exiting={reduce ? undefined : FadeOut.duration(140)}>
+            <Divider />
+            <SectionTitle title="Not sure about these" count={scan.unsure.length} />
+            <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Are these right? We'll leave out any you skip.</Text>
+            <View className="gap-2">
+              {scan.unsure.map((d) => (
+                <UnsureRow
+                  key={d.key}
+                  item={d}
+                  onYes={() => {
+                    void Haptics.selectionAsync();
+                    scan.confirm(d.key);
+                  }}
+                  onName={() => {
+                    setNaming(d.key);
+                    search.current?.focus();
+                  }}
+                  onNo={() => remove(d.key)}
+                />
+              ))}
+            </View>
+          </Animated.View>
+        )}
+
         <Animated.View layout={layout} onLayout={(e) => (addTop.current = e.nativeEvent.layout.y)}>
           <Divider />
-          <SectionTitle title="Did we miss anything?" />
+          <SectionTitle
+            title={namingItem ? "What is it?" : "Did we miss anything?"}
+            action={
+              namingItem && (
+                <Pressable onPress={() => setNaming(null)} hitSlop={8} accessibilityRole="button" className="active:opacity-60">
+                  <Text className="font-inter-semibold text-small text-primary">Never mind</Text>
+                </Pressable>
+              )
+            }
+          />
+          {!!namingItem?.seen && <Text className="mt-1 font-inter-regular text-small text-ink-subtle">{namingItem.seen}</Text>}
           <View className="h-3" />
           {scan.added.length > 0 && (
             <View className="mb-3 flex-row flex-wrap gap-2">
@@ -181,6 +223,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
             </View>
           )}
           <SearchBar
+            ref={search}
             placeholder="Search ingredients to add..."
             value={query}
             onChangeText={setQuery}

@@ -7,7 +7,7 @@ import { MAX_BASE64, jpegSize, photoProblem, readItems, systemPrompt } from "@/s
 
 const CATALOG = ["Tomato, raw", "tomato", "Chicken egg, raw", "eggs", "Mango, ripe, raw"];
 const answer = (...items) => JSON.stringify({ items });
-const item = (name, catalog = [], sure = true) => ({ name, sure, catalog });
+const item = (name, catalog = [], sure = true, seen = "") => ({ seen, name, sure, catalog });
 // The start of a JPEG of this size, enough for its header to be read.
 const jpeg = (width, height) =>
   Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 17, 8, height >> 8, height & 255, width >> 8, width & 255, 3, 0, 0, 0]).toString("base64");
@@ -27,28 +27,33 @@ test("only a JPEG of the size the app sends is read", () => {
 
 test("only real catalog names come back, spelled as the catalog does", () => {
   const [tomatoes] = readItems(answer(item("tomatoes", ["TOMATO, RAW", "Tomatillo", "tomato"])), CATALOG);
-  assert.deepEqual(tomatoes, { name: "Tomatoes", sure: true, catalog: ["Tomato, raw", "tomato"] });
+  assert.deepEqual(tomatoes, { name: "Tomatoes", seen: "", sure: true, catalog: ["Tomato, raw", "tomato"] });
 });
 
 test("the same food twice is one item, sure if either was", () => {
   const items = readItems(answer(item("Eggs", ["eggs"], false), item("eggs", ["Chicken egg, raw"])), CATALOG);
-  assert.deepEqual(items, [{ name: "Eggs", sure: true, catalog: ["eggs", "Chicken egg, raw"] }]);
+  assert.deepEqual(items, [{ name: "Eggs", seen: "", sure: true, catalog: ["eggs", "Chicken egg, raw"] }]);
 });
 
 test("odd answers: long names cut, junk dropped, no food is an empty list", () => {
   const items = readItems(answer(item("Jam <b>\n" + "x".repeat(99)), item("123"), { sure: true }, null, item("Mango", "Mango, ripe, raw")), CATALOG);
   assert.equal(items.length, 2);
   assert.ok(items[0].name.length <= 40 && !/[<>\n]/.test(items[0].name));
-  assert.deepEqual(items[1], { name: "Mango", sure: true, catalog: [] });
+  assert.deepEqual(items[1], { name: "Mango", seen: "", sure: true, catalog: [] });
   assert.deepEqual(readItems(answer(), CATALOG), []);
   assert.throws(() => readItems('{"food":[]}', CATALOG));
   assert.throws(() => readItems("sorry", CATALOG));
   assert.equal(readItems(answer(...Array.from({ length: 99 }, (_, i) => item(`Food ${i}`))), CATALOG).length, 40);
 });
 
-test("a guess the catalog doesn't have is dropped, a sure find or a known guess stays", () => {
-  const items = readItems(answer(item("Unknown food", [], false), item("Cake"), item("Mango", ["Mango, ripe, raw"], false)), CATALOG);
-  assert.deepEqual(items.map((i) => i.name), ["Cake", "Mango"]);
+test("food it can't name comes back described, a few at most, after the named ones", () => {
+  const tub = item("", [], false, "clear tub, brown food <b>");
+  const items = readItems(answer(tub, item("Leftovers", [], true, "foil"), item("Unknown food", [], false), item("Cake", [], false, "dome"), ...Array(9).fill(tub)), CATALOG);
+  assert.deepEqual(items[0], { name: "Cake", seen: "Dome", sure: false, catalog: [] });
+  assert.deepEqual(items[1], { name: "", seen: "Clear tub, brown food b", sure: false, catalog: [] });
+  assert.equal(items.length, 5);
+  // Nothing named at all: no food found, so the scan is given back.
+  assert.deepEqual(readItems(answer(tub), CATALOG), []);
 });
 
 test("the prompt is the same whatever order the catalog comes in", () => {

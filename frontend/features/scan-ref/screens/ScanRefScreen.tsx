@@ -149,7 +149,7 @@ export default function ScanRefScreen() {
       }
       const items = toFoundItems(result.items);
       scan.begin(items);
-      track("scan_taken", { from, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => !d.names.length).length });
+      track("scan_taken", { from, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => d.label && !d.names.length).length, unnamed: items.filter((d) => !d.label).length });
       return { kind: "found", items };
     } catch {
       track("scan_failed", { reason: "error" });
@@ -167,6 +167,8 @@ export default function ScanRefScreen() {
     track("scan_checked", {
       found: scan.foundCount,
       removed: scan.removedCount,
+      confirmed: scan.confirmedCount,
+      skipped: scan.unsure.length,
       added: scan.added.length,
       basics_removed: scan.basicsRemoved,
     });

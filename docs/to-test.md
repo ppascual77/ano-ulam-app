@@ -750,6 +750,9 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Airplane mode:** "We couldn't read that one", and Try again works once back online.
 - [ ] **Limits:** a free account gets 1; a sandbox trial shows 10; paid Pro shows 50 a month.
 - [ ] **Leaving while it's reading,** then coming back: the list is there.
+- [ ] **Not sure about these:** the check list asks about each unsure find ("Butter?": yes or no; "What's
+      this?": Name it opens the search with the keyboard, and the pick replaces it). Skipped ones
+      aren't used for meals.
 - [ ] **Free scan used, the next day:** Home's Scan your ref and Settings → Pro features have a lock;
       a tap opens the sheet with the ref photo turning into meals. On the same day Home says "Go back
       to today's scan" and opens the list.
