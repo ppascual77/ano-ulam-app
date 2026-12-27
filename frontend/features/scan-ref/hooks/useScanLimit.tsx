@@ -39,6 +39,7 @@ export function useScanLimit(onBackToList: () => void) {
 
   const deny = (reason: RefScanDenied) => {
     track("limit_sheet_shown", { kind: "scan" });
+    track("scan_limit_hit", { reason, plan: tier });
     setWhy(reason);
     setOpen(true);
   };
@@ -99,5 +100,5 @@ export function useScanLimit(onBackToList: () => void) {
     </>
   );
 
-  return { check, deny, refresh: () => void refetch(), note: isSignedIn ? scanNote(allowance ?? null, trialGoesOn) : "Sign in to try it free", sheet };
+  return { check, deny, tier, refresh: () => void refetch(), note: isSignedIn ? scanNote(allowance ?? null, trialGoesOn) : "Sign in to try it free", sheet };
 }

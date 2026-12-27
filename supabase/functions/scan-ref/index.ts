@@ -19,8 +19,9 @@ import { photoProblem, readItems, RESPONSE_SCHEMA, systemPrompt } from "./logic.
 
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
 const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
-// OpenAI's smallest GPT-6, picked for the price (Patrick, 2026-12-27).
-const MODEL = Deno.env.get("OPENAI_SCAN_MODEL") ?? "gpt-6-luna";
+// About ₱0.50 a photo; gpt-6-luna is about ₱0.06 but missed or misread much
+// more on real refs (Patrick, 2026-12-27).
+const MODEL = Deno.env.get("OPENAI_SCAN_MODEL") ?? "gpt-6.1-terra";
 const OPENAI_TIMEOUT_MS = 40_000;
 const MAX_OUTPUT_TOKENS = 3000;
 const CATALOG_FOR_MS = 10 * 60 * 1000;

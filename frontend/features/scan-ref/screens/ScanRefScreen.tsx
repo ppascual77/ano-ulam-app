@@ -137,6 +137,8 @@ export default function ScanRefScreen() {
 
   // The list is kept as soon as it's back, so leaving meanwhile loses nothing.
   const readPhoto = async (shot: Shot, from: "camera" | "library"): Promise<ReadResult> => {
+    const started = Date.now();
+    const how = () => ({ plan: limit.tier, seconds: Math.round((Date.now() - started) / 1000) });
     try {
       const result = await readRefPhoto(await preparePhoto(shot));
       if ("denied" in result) {
@@ -144,15 +146,15 @@ export default function ScanRefScreen() {
         return { kind: "denied" };
       }
       if (!result.items.length) {
-        track("scan_failed", { reason: "nothing_found" });
+        track("scan_failed", { reason: "nothing_found", ...how() });
         return { kind: "nothing" };
       }
       const items = toFoundItems(result.items);
       scan.begin(items);
-      track("scan_taken", { from, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => d.label && !d.names.length).length, unnamed: items.filter((d) => !d.label).length });
+      track("scan_taken", { from, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => d.label && !d.names.length).length, unnamed: items.filter((d) => !d.label).length, ...how() });
       return { kind: "found", items };
     } catch {
-      track("scan_failed", { reason: "error" });
+      track("scan_failed", { reason: "error", ...how() });
       return { kind: "failed" };
     } finally {
       limit.refresh();
