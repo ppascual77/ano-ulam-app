@@ -20,6 +20,7 @@ Run everything from the project folder (`ano-ulam-mobile`).
 | `eas build --profile development --platform ios` | New **dev build**. Only needed after adding or upgrading a native package, or changing `app.json` (permissions, icon, plugins). |
 | `eas build --profile production --platform ios` | **Production build**: the real App Store app (fast, no dev tools). Build number goes up automatically. |
 | `eas submit --platform ios --latest` | Uploads the newest build to App Store Connect, where it shows up in TestFlight after processing (5 to 30 min). |
+| GitHub → Actions → **Build for TestFlight** → Run workflow | The two commands above without a computer: pick the branch, and Expo builds it and sends it to TestFlight (`.github/workflows/build-testflight.yml`). |
 | `eas build:list` | Lists your builds and their status. |
 | `npx eas-cli build:list --platform ios --buildProfile development --status finished --limit 1 --non-interactive` | Shows the newest finished iOS **dev build**. Open its "Logs" link in Safari on the phone and tap **Install** to (re)install it. |
 
