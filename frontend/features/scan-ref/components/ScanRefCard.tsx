@@ -9,10 +9,11 @@ import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
 import { dayKey } from "@/frontend/core/pantry/store/useNudgeStore";
-import { SAMPLE_PHOTO } from "../mock/sampleScan";
 import { useScanSessionStore } from "../store/useScanSessionStore";
 
-const PHOTO = { width: 92, height: 120 };
+const HERO = require("@/assets/scan/scan-hero.jpg");
+// The hero's own shape, so its corner brackets aren't cut off.
+const PHOTO = { width: 113, height: 120 };
 const SWEEP_MS = 1900;
 const REST_MS = 1400;
 
@@ -54,7 +55,7 @@ export function ScanRefCard() {
             <Text className="font-inter-regular text-small text-white/85">Take a photo of your ref. We&apos;ll show you what you can cook.</Text>
           </View>
           <View style={[PHOTO, { transform: [{ rotate: "5deg" }] }]} className="overflow-hidden rounded-2xl border-2 border-white bg-white/20">
-            <Image source={SAMPLE_PHOTO} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+            <Image source={HERO} style={{ width: "100%", height: "100%" }} contentFit="cover" />
             <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: 0, height: 2, backgroundColor: colors.brandOrange }, beam]} />
           </View>
         </View>
