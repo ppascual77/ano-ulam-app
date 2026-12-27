@@ -93,23 +93,7 @@ export function useScanCommit(scan: ScanRef) {
     });
   };
 
-  /** The whole list into the pantry, when they ask for it (saving a meal
-   *  only puts in what that meal uses). */
-  const addToPantry = () => {
-    const { picks, unknown } = scan.toPantry;
-    if (!picks.length) return;
-    const ids = picks.map((p) => p.id);
-    const session = useScanSessionStore.getState();
-    pantryActions.addMany(picks);
-    session.change({ pantried: [...session.pantried, ...ids] });
-    track("scan_pantry_added", { items: picks.length, not_in_catalog: unknown });
-    showGlobalToast({
-      tone: "success",
-      message: `Added ${picks.length} ${picks.length === 1 ? "item" : "items"} to your pantry.${unknown ? ` ${unknown} ${unknown === 1 ? "isn't" : "aren't"} in our ingredients yet.` : ""}`,
-      action: { label: "Undo", onPress: () => takeOut(ids) },
-    });
-  };
-  /** Off the list, so out of the pantry too, if "Add to pantry" put it there. */
+  /** Off the list, so out of the pantry too, if leaving a scan put it there (ScanPantryPrompt). */
   const takeOut = (ids: string[]) => {
     const { pantried, change } = useScanSessionStore.getState();
     const out = ids.filter((id) => pantried.includes(id));
@@ -158,7 +142,6 @@ export function useScanCommit(scan: ScanRef) {
     unsave: saved.unsave,
     changeFor,
     saveMeal,
-    addToPantry,
     takeOut,
     keepPlan,
     /** Its details are open: if it gets saved there, its ref items follow. */

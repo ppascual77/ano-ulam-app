@@ -13,6 +13,7 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { HOME_BASICS } from "../constants/homeItems";
 import type { ScanCommit } from "../hooks/useScanCommit";
 import type { ScanRef } from "../hooks/useScanRef";
+import { QuestionTitle } from "./QuestionTitle";
 import { ScanPhotos } from "./ScanPhotos";
 import { StageFooter, StageNav } from "./StageParts";
 import { AddRow, RowGrid, TickRow, UnsureRow } from "./TickRow";
@@ -24,41 +25,12 @@ const THINK_MS = 1200;
 // the confetti fly.
 const CELEBRATE_MS = 1100;
 
-// How much of a title's line, from the bottom, holds the "?"'s dot; and the
-// whole line again, measured from that part. Without its full height the
-// phone cuts the orange "?" short from the top, not down to its dot.
-const QUESTION_DOT = "37%";
-const WHOLE_LINE = `${100 / 0.37}%` as const;
-
 // Not out yet, but a tap still tells us who wants it.
 function PlanSoon() {
   return (
     <Pressable onPress={() => track("scan_plan_soon_tapped", {})} accessibilityRole="button" accessibilityState={{ disabled: true }} className="min-h-11 items-center justify-center">
       <Text className="font-inter-regular text-small tracking-normal text-ink-subtle">Plan my week is coming soon</Text>
     </Pressable>
-  );
-}
-
-// The titles' orange dot, for a question: the question mark's own dot. An
-// orange "?" over the dark one, cut to its bottom part, so the two line up at
-// any text size.
-function QuestionTitle({ text }: { text: string }) {
-  return (
-    <View accessible accessibilityRole="header" accessibilityLabel={`${text}?`} className="mt-1 flex-row items-end">
-      <AppText variant="sectionTitle" className="shrink">
-        {text}
-      </AppText>
-      <View>
-        <AppText variant="sectionTitle">?</AppText>
-        <View className="absolute bottom-0 left-0 right-0 overflow-hidden" style={{ height: QUESTION_DOT }}>
-          <View className="absolute bottom-0 left-0 right-0" style={{ height: WHOLE_LINE }}>
-            <AppText variant="sectionTitle">
-              <Text className="text-accent">?</Text>
-            </AppText>
-          </View>
-        </View>
-      </View>
-    </View>
   );
 }
 
@@ -123,7 +95,6 @@ export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook,
     scan.toggle(row.key);
     if (row.on) commit.takeOut((scan.catalog ?? []).filter((c) => row.names.includes(c.canonical_name)).map((c) => c.id));
   };
-  const toAdd = scan.toPantry.picks.length;
   const quick = allQuick ? scan.suggestions : scan.suggestions.slice(0, QUICK_SHOWN);
 
   return (
@@ -137,7 +108,9 @@ export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook,
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
-        <QuestionTitle text="Did we get it right" />
+        <View className="mt-1">
+          <QuestionTitle text="Did we get it right" />
+        </View>
         <Text className="mt-1 font-inter-regular text-body text-ink-subtle">Untick anything that's wrong.</Text>
         <ScanPhotos photos={scan.photos} onAnother={onAnother} />
 
@@ -158,23 +131,13 @@ export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook,
           );
         })}
 
-        {/* Nothing left to add: it's in there. (Nothing the pantry knows: no line.) */}
-        {(toAdd > 0 || scan.items.length + scan.added.length > scan.toPantry.unknown) && (
-          <View className="mt-2 min-h-11 flex-row items-center justify-between">
-            <Text className="font-inter-regular text-body text-ink">{toAdd > 0 ? "Keep these in your pantry" : "These are in your pantry"}</Text>
-            {toAdd > 0 ? (
-              <Pressable onPress={commit.addToPantry} disabled={!scan.pantryReady} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Add ${toAdd} to your pantry`} className="h-11 justify-center active:opacity-60">
-                <Text className="font-inter-semibold text-body text-primary">Add {toAdd}</Text>
-              </Pressable>
-            ) : (
-              <Check color={colors.primary} size={18} strokeWidth={2.6} />
-            )}
-          </View>
-        )}
-
         {scan.unsureRows.length > 0 && (
           <>
-            <Heading title="Is this right?" hint="We weren't sure. Tick what you really have." />
+            {/* Set apart from the list above: these don't count until ticked. */}
+            <View className="mb-3 mt-11">
+              <QuestionTitle text="Is this right" variant="sectionSubtitle" />
+              <Text className="mt-1 font-inter-regular text-[15px] leading-[21px] text-ink">We weren't sure. Tick what you really have.</Text>
+            </View>
             {scan.unsureRows.map((d) => (
               <UnsureRow
                 key={d.key}

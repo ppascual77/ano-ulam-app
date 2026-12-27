@@ -104,7 +104,8 @@ export function useScanRef() {
     return map;
   }, [index, sourceOf]);
 
-  // What "Add to pantry" would put in, the ones added by hand included.
+  // What saving the list to the pantry would put in, the ones added by hand
+  // included.
   const toPantry = useMemo(() => {
     const uses = new Map<string, number>();
     for (const meal of index ?? []) for (const { ingredient_id } of meal.meal_ingredients) uses.set(ingredient_id, (uses.get(ingredient_id) ?? 0) + 1);

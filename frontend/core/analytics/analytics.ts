@@ -87,6 +87,7 @@ type Events = {
   scan_failed: { reason: "nothing_found" | "error"; plan: ScanPlanTier; seconds: number };
   scan_limit_hit: { reason: "limit" | "day_limit" | "tries" | "busy"; plan: ScanPlanTier };
   scan_checked: { found: number; removed: number; confirmed: number; skipped: number; added: number; basics_removed: number };
+  scan_pantry_asked: { items: number };
   scan_pantry_added: { items: number; not_in_catalog: number };
   scan_plan_soon_tapped: Record<string, never>;
   scan_meals_shown: { cook_now: number; almost: number; trip: number };

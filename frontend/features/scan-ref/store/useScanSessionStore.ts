@@ -40,13 +40,21 @@ type Session = {
   /** With an empty pantry, the basics we take as given (labels), minus the
    *  ones they said they don't have. null: not decided yet. */
   basics: string[] | null;
-  /** Ids "Add to pantry" put in: taken off the list, they come back out. */
+  /** Ids "Save to your pantry?" put in: taken off the list, they come back out. */
   pantried: string[];
+  /** They've been asked that, about this list. */
+  askedPantry: boolean;
 };
+
+/** The list's items that aren't in the pantry yet. `unknown`: how many can't go in. */
+export type PantryOffer = { picks: PantryIngredient[]; unknown: number };
 
 type ScanSessionStore = Session & {
   /** The photos on this list, while the app stays open: never saved. */
   photos: string[];
+  /** What Home asks about once they've left the scan (ScanPantryPrompt). */
+  leftWith: PantryOffer | null;
+  setLeftWith: (offer: PantryOffer | null) => void;
   load: () => Promise<void>;
   /** A new photo: a fresh list. */
   begin: (found: FoundItem[], photo: string) => void;
@@ -56,17 +64,19 @@ type ScanSessionStore = Session & {
   decideBasics: (pantryEmpty: boolean) => void;
 };
 
-const EMPTY: Session = { day: null, found: [], removed: [], confirmed: [], added: [], basics: null, pantried: [] };
+const EMPTY: Session = { day: null, found: [], removed: [], confirmed: [], added: [], basics: null, pantried: [], askedPantry: false };
 
 export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
   const update = (patch: Partial<Session>) => {
     set(patch);
-    const { day, found, removed, confirmed, added, basics, pantried } = get();
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, found, removed, confirmed, added, basics, pantried })).catch(() => {});
+    const { day, found, removed, confirmed, added, basics, pantried, askedPantry } = get();
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, found, removed, confirmed, added, basics, pantried, askedPantry })).catch(() => {});
   };
   return {
     ...EMPTY,
     photos: [],
+    leftWith: null,
+    setLeftWith: (leftWith) => set({ leftWith }),
     load: async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
@@ -83,7 +93,7 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
     },
     addPhoto: (found, photo) => {
       set({ photos: [...get().photos, photo] });
-      update({ ...mergeFound(get(), found), day: dayKey(new Date()) });
+      update({ ...mergeFound(get(), found), day: dayKey(new Date()), askedPantry: false });
     },
     change: update,
     decideBasics: (pantryEmpty) => update({ basics: pantryEmpty ? HOME_BASICS.map((p) => p.label) : [] }),

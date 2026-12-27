@@ -90,7 +90,8 @@ A funnel, in the order it happens. Counts only: never which ingredients or meals
 | `limit_sheet_shown` | Out of scans | `kind`: scan |
 | `scan_limit_hit` | With it: which limit | `reason` (limit: none left, day_limit: Pro's 10 today, tries: 30 today, busy: the whole app's 2,000), `plan` |
 | `scan_checked` | "See what I can cook" on the check screen | `found`, `removed` (wrong finds taken off), `confirmed` (unsure ones they said yes to or named), `skipped` (unsure ones left unanswered, so left out), `added` (missed ones added), `basics_removed` |
-| `scan_pantry_added` | "Add to pantry" on the check screen | `items` (put in), `not_in_catalog` (couldn't go in) |
+| `scan_pantry_asked` | Home asks "Save these to your pantry?" after a scan (once per list) | `items` (how many it offers) |
+| `scan_pantry_added` | They tap Save there | `items` (put in), `not_in_catalog` (couldn't go in) |
 | `scan_plan_soon_tapped` | "Plan my week" is tapped while it says Coming soon (who wants it?) | (the common ones) |
 | `scan_meals_shown` | The meals show | `cook_now`, `almost`, `trip` (how many of each) |
 | `scan_meal_opened` | A meal's sheet opens | `tier` (cookNow, almost, trip) |

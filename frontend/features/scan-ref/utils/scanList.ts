@@ -23,7 +23,7 @@ export function mergeFound({ found, removed }: List, more: FoundItem[]): List {
   return { found: list, removed: removed.filter((k) => !back.has(k)) };
 }
 
-/** What "Add to pantry" puts in: one ingredient per item not there yet. The
+/** What saving the list to the pantry puts in: one ingredient per item not there yet. The
  *  catalog has twins ("eggs" and "Chicken egg, raw"): the one more meals use.
  *  `unknown`: how many no ingredient stands for, so they can't go in. */
 export function pantryPicks(items: PantryIngredient[][], pantry: PantryIngredient[], mealsUsing: (id: string) => number): { picks: PantryIngredient[]; unknown: number } {
@@ -38,4 +38,13 @@ export function pantryPicks(items: PantryIngredient[][], pantry: PantryIngredien
     picks.push(pick);
   }
   return { picks, unknown };
+}
+
+/** "Carrot, broccoli and eggs"; a long list ends in "and 6 more". */
+export function namesLine(names: string[], most: number): string {
+  const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  const shown = names.slice(0, names.length > most + 1 ? most : names.length).map((n, i) => (i ? lower(n) : n));
+  const more = names.length - shown.length;
+  if (more) return `${shown.join(", ")} and ${more} more`;
+  return shown.length < 2 ? shown.join("") : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 }

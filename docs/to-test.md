@@ -748,7 +748,10 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
       unticked. Tapping a photo opens it.
 - [ ] **Another photo:** after the fridge, "Another photo" and the freezer. One list, nothing twice, and
       each photo used one scan. "Start over" makes a new list instead.
-- [ ] **Add to pantry:** Profile → Pantry has the list. Undo takes it back out, and so does ✕ on the list.
+- [ ] **Leaving the scan** (the back button, a swipe from the edge, Android's back): Home asks "Save these to
+      your pantry?" once. Save: Profile → Pantry has them; Undo takes them back out, and so does unticking
+      one on the list. "Not now": not asked again for that list, but a new photo asks again. Nothing new:
+      it doesn't ask.
 - [ ] **The "?" in "Did we get it right?"** has only its dot in orange, on iPhone and Android, at large text too.
 - [ ] **A photo with no food:** "We couldn't spot any food", and the scan isn't used up.
 - [ ] **Airplane mode:** "We couldn't read that one", and Try again works once back online.

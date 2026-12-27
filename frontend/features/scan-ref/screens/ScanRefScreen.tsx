@@ -29,7 +29,7 @@ import { useScanCommit } from "../hooks/useScanCommit";
 import { useScanConsent } from "../hooks/useScanConsent";
 import { useScanLimit } from "../hooks/useScanLimit";
 import { useScanRef } from "../hooks/useScanRef";
-import { toFoundItems, useScanSessionStore } from "../store/useScanSessionStore";
+import { toFoundItems, useScanSessionStore, type PantryOffer } from "../store/useScanSessionStore";
 import type { ScanPlan } from "../utils/buildScanPlan";
 import { preparePhoto, type Shot } from "../utils/preparePhoto";
 import { isWater } from "../utils/scanPantryChange";
@@ -85,6 +85,16 @@ export default function ScanRefScreen() {
       track("scan_opened", { resumed });
       setAt({ stage: resumed ? "review" : "camera", forward: true });
     });
+  }, []);
+
+  // However they leave (a swipe back too), Home asks about the pantry, once per
+  // list. Nothing new in it: nothing to ask.
+  const offer = useRef<PantryOffer | null>(null);
+  offer.current = scan.hasList && scan.pantryReady && scan.toPantry.picks.length ? scan.toPantry : null;
+  useEffect(() => {
+    const { setLeftWith } = useScanSessionStore.getState();
+    setLeftWith(null);
+    return () => setLeftWith(useScanSessionStore.getState().askedPantry ? null : offer.current);
   }, []);
 
   const go = (next: Stage) => setAt({ stage: next, forward: true });

@@ -6,7 +6,7 @@ import { changeMessage, scanPantryChange } from "@/frontend/features/scan-ref/ut
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { pantryHas } from "@/frontend/core/pantry/hooks/usePantry";
 import { missingLine } from "@/frontend/features/scan-ref/utils/missingLine";
-import { mergeFound, pantryPicks } from "@/frontend/features/scan-ref/utils/scanList";
+import { mergeFound, namesLine, pantryPicks } from "@/frontend/features/scan-ref/utils/scanList";
 import { scanNote } from "@/frontend/features/scan-ref/utils/scanNote";
 import { askableAge } from "@/frontend/core/pantry/store/useNudgeStore";
 
@@ -101,4 +101,12 @@ test("what a meal is missing, in words", () => {
   assert.equal(line("cookNow", "Bay leaf"), "Without bay leaf");
   assert.equal(line("almost", "Sesame oil", "Oyster sauce"), "Buy sesame oil and oyster sauce");
   assert.equal(line("trip", "Sesame oil", "Oyster sauce", "Salt", "Garlic"), "Buy sesame oil, oyster sauce and 2 more");
+});
+
+test("the pantry question names the items, and shortens a long list", () => {
+  assert.equal(namesLine(["Eggs"], 3), "Eggs");
+  assert.equal(namesLine(["Carrot", "Broccoli", "Eggs"], 3), "Carrot, broccoli and eggs");
+  // One over the limit is named: "and 1 more" is no shorter.
+  assert.equal(namesLine(["A", "B", "C", "D"], 3), "A, b, c and d");
+  assert.equal(namesLine(["A", "B", "C", "D", "E"], 3), "A, b, c and 2 more");
 });
