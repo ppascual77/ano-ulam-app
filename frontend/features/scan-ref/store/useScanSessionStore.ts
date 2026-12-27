@@ -2,15 +2,31 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { dayKey } from "@/frontend/core/pantry/store/useNudgeStore";
 import type { PantryIngredient } from "@/frontend/core/pantry/types";
-import { SAMPLE_PANTRY } from "../mock/sampleScan";
+import type { RefPhotoItem } from "@/api/refScans";
+import { HOME_BASICS } from "../constants/homeItems";
 
 // Today's scan and the changes made to its list, kept on the phone until
 // midnight: scans are limited, so closing the screen mustn't cost one.
 const STORAGE_KEY = "anoulam.todaysScan";
 
+export type FoundItem = {
+  key: string;
+  label: string;
+  /** The scan wasn't sure: marked for them to check. */
+  unsure?: boolean;
+  /** Catalog names it counts as. The catalog has a few twins ("eggs" and
+   *  "Chicken egg, raw") and recipes use either, so one item covers all. */
+  names: string[];
+};
+
+export const toFoundItems = (items: RefPhotoItem[]): FoundItem[] =>
+  items.map(({ name, sure, catalog }) => ({ key: name.toLowerCase(), label: name, unsure: !sure, names: catalog }));
+
 type Session = {
   /** The day it was taken; null: no scan yet. */
   day: string | null;
+  /** What the photo showed. */
+  found: FoundItem[];
   /** Keys of the found items taken off the list. */
   removed: string[];
   /** Added by hand. */
@@ -23,18 +39,18 @@ type Session = {
 type ScanSessionStore = Session & {
   load: () => Promise<void>;
   /** A new photo: a fresh list. */
-  begin: () => void;
-  change: (patch: Partial<Omit<Session, "day">>) => void;
+  begin: (found: FoundItem[]) => void;
+  change: (patch: Partial<Omit<Session, "day" | "found">>) => void;
   decideBasics: (pantryEmpty: boolean) => void;
 };
 
-const EMPTY: Session = { day: null, removed: [], added: [], basics: null };
+const EMPTY: Session = { day: null, found: [], removed: [], added: [], basics: null };
 
 export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
   const update = (patch: Partial<Session>) => {
     set(patch);
-    const { day, removed, added, basics } = get();
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, removed, added, basics })).catch(() => {});
+    const { day, found, removed, added, basics } = get();
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, found, removed, added, basics })).catch(() => {});
   };
   return {
     ...EMPTY,
@@ -47,8 +63,8 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
         // Unreadable: no scan to reopen.
       }
     },
-    begin: () => update({ ...EMPTY, day: dayKey(new Date()) }),
+    begin: (found) => update({ ...EMPTY, found, day: dayKey(new Date()) }),
     change: update,
-    decideBasics: (pantryEmpty) => update({ basics: pantryEmpty ? SAMPLE_PANTRY.map((p) => p.label) : [] }),
+    decideBasics: (pantryEmpty) => update({ basics: pantryEmpty ? HOME_BASICS.map((p) => p.label) : [] }),
   };
 });

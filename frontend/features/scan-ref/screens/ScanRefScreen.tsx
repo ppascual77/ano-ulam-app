@@ -3,6 +3,7 @@ import { BackHandler, View } from "react-native";
 import { router } from "expo-router";
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { CalendarCheck } from "lucide-react-native";
+import { readRefPhoto } from "@/api/refScans";
 import { Button, ConfirmSheet, Screen, usePageIntro } from "@/frontend/components/ui";
 import { showGlobalToast } from "@/frontend/components/ui/GlobalToast";
 import { colors } from "@/frontend/constants/theme";
@@ -16,7 +17,7 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { useIntroOnce } from "@/frontend/core/preferences/store/useSeenIntrosStore";
 import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { GeneratingView } from "@/frontend/features/meal-planner/components/GeneratingView";
-import { CameraStage } from "../components/CameraStage";
+import { CameraStage, type ReadResult } from "../components/CameraStage";
 import { CookStage } from "../components/CookStage";
 import { GroceryStage } from "../components/GroceryStage";
 import { PlanStage } from "../components/PlanStage";
@@ -25,11 +26,12 @@ import { ScanMealSheet, type OpenedMeal } from "../components/ScanMealSheet";
 import { ScanRefIntro } from "../components/ScanRefIntro";
 import { StageHeader } from "../components/StageParts";
 import { useScanCommit } from "../hooks/useScanCommit";
+import { useScanConsent } from "../hooks/useScanConsent";
 import { useScanLimit } from "../hooks/useScanLimit";
 import { useScanRef } from "../hooks/useScanRef";
-import { SAMPLE_DETECTIONS } from "../mock/sampleScan";
-import { useScanSessionStore } from "../store/useScanSessionStore";
+import { toFoundItems, useScanSessionStore } from "../store/useScanSessionStore";
 import type { ScanPlan } from "../utils/buildScanPlan";
+import { preparePhoto, type Shot } from "../utils/preparePhoto";
 import { isWater } from "../utils/scanPantryChange";
 
 type Stage = "opening" | "camera" | "review" | "cook" | "building" | "plan" | "grocery";
@@ -50,13 +52,13 @@ const BUILD_STEPS = (count: number) => [
 ];
 
 // "Scan my ref": camera, check the list, then what they can cook (By Pantry's matches)
-// or Plan my week (5 days and what to buy; off, see PLAN_FROM_SCAN). Only the photo and what it finds
-// are MOCK (see mock/sampleScan); saving a meal or keeping the plan is real.
-// Today's scan reopens on its list instead of the camera.
+// or Plan my week (5 days and what to buy; off, see PLAN_FROM_SCAN). The photo is read on
+// the server (api/refScans). Today's scan reopens on its list instead of the camera.
 export default function ScanRefScreen() {
   const scan = useScanRef();
   const commit = useScanCommit(scan);
   const limit = useScanLimit(() => setAt({ stage: "review", forward: false }));
+  const consent = useScanConsent();
   const isPro = useIsPro();
   const reduce = useReduceMotion();
   const [{ stage, forward }, setAt] = useState<{ stage: Stage; forward: boolean }>({ stage: "opening", forward: true });
@@ -133,13 +135,37 @@ export default function ScanRefScreen() {
     />
   );
 
+  // The list is kept as soon as it's back, so leaving meanwhile loses nothing.
+  const readPhoto = async (shot: Shot, from: "camera" | "library"): Promise<ReadResult> => {
+    try {
+      const result = await readRefPhoto(await preparePhoto(shot));
+      if ("denied" in result) {
+        limit.deny(result.denied);
+        return { kind: "denied" };
+      }
+      if (!result.items.length) {
+        track("scan_failed", { reason: "nothing_found" });
+        return { kind: "nothing" };
+      }
+      const items = toFoundItems(result.items);
+      scan.begin(items);
+      track("scan_taken", { from, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => !d.names.length).length });
+      return { kind: "found", items };
+    } catch {
+      track("scan_failed", { reason: "error" });
+      return { kind: "failed" };
+    } finally {
+      limit.refresh();
+    }
+  };
+
   const open = (meal: MealType, match: PantryMealMatch) => {
     track("scan_meal_opened", { tier: match.tier });
     setOpened({ meal, match });
   };
   const cook = () => {
     track("scan_checked", {
-      found: SAMPLE_DETECTIONS.length,
+      found: scan.foundCount,
       removed: scan.removedCount,
       added: scan.added.length,
       basics_removed: scan.basicsRemoved,
@@ -157,14 +183,8 @@ export default function ScanRefScreen() {
             note={limit.note}
             shutterRef={intro.targetRef}
             shutterShown={intro.landed}
-            onShoot={async () => {
-              const ok = await limit.take();
-              if (ok) {
-                scan.begin();
-                track("scan_taken", { found: SAMPLE_DETECTIONS.length, not_sure: SAMPLE_DETECTIONS.filter((d) => d.unsure).length });
-              }
-              return ok;
-            }}
+            onBeforeShot={(go) => limit.check() && consent.ask(go)}
+            onRead={readPhoto}
             onClose={back}
             onDone={() => go("review")}
           />
@@ -235,6 +255,7 @@ export default function ScanRefScreen() {
         }}
       />
       {limit.sheet}
+      {consent.sheet}
     </Screen>
   );
 }

@@ -6,8 +6,10 @@ import Animated, { Easing, FadeInDown, interpolate, useAnimatedStyle, useSharedV
 import { INTRO_DOT_REST_MS, PageIntro, type IntroSize } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
-import { PHOTO_SIZE, SAMPLE_PHOTO } from "../mock/sampleScan";
 import { ViewfinderCorners } from "./ViewfinderCorners";
+
+const SAMPLE_PHOTO = require("@/assets/scan/open-ref.jpg");
+const PHOTO_SIZE = { width: 905, height: 948 };
 
 // A quick glance at what Scan your ref does, which also shows how to take
 // the photo, on the camera's black:

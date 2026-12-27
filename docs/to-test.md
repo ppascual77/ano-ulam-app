@@ -737,3 +737,16 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Tap to skip** and Android's back button go straight to the camera. Settings → Replay page intros
       brings it back.
 - [ ] **Reduce motion** on: no intro, the shutter is there from the start.
+
+## Scan your ref, the real scan (2026-12-27, needs the 1.3.0 build and the steps in `docs/releases.md`)
+
+- [ ] **Real refs:** scan 5 or more (bright, dark, messy, nearly empty). Is the list right? Anything
+      made up? Do the names match our ingredients?
+- [ ] **Camera:** first open asks for permission, after the intro. Say no: "Camera is off" shows, its
+      button leads to Settings, and it works on coming back. The gallery button works either way.
+- [ ] **A photo held sideways,** and a landscape one from the gallery, are read the right way up.
+- [ ] **First scan** asks about sending the photo to OpenAI, once. "Not now" sends nothing.
+- [ ] **A photo with no food:** "We couldn't spot any food", and the scan isn't used up.
+- [ ] **Airplane mode:** "We couldn't read that one", and Try again works once back online.
+- [ ] **Limits:** a free account gets 1; a sandbox trial shows 10; paid Pro shows 50 a month.
+- [ ] **Leaving while it's reading,** then coming back: the list is there.

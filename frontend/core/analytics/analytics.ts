@@ -93,7 +93,8 @@ type Events = {
   // Scan my ref, in order. Counts only: never which ingredients or meals.
   scan_opened: { resumed: boolean };
   scan_sign_in_asked: Record<string, never>;
-  scan_taken: { found: number; not_sure: number };
+  scan_taken: { from: "camera" | "library"; found: number; not_sure: number; not_in_catalog: number };
+  scan_failed: { reason: "nothing_found" | "error" };
   scan_checked: { found: number; removed: number; added: number; basics_removed: number };
   scan_plan_soon_tapped: Record<string, never>;
   scan_meals_shown: { cook_now: number; almost: number; trip: number };

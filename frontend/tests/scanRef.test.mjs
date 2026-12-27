@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { changeMessage, scanPantryChange } from "@/frontend/features/scan-ref/utils/scanPantryChange";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { pantryHas } from "@/frontend/core/pantry/hooks/usePantry";
-import { freeScanUsed, proScansUsed, takeFreeScan, takeProScan } from "@/frontend/core/pro/scanCounts";
+import { scanNote } from "@/frontend/features/scan-ref/utils/scanNote";
 import { askableAge } from "@/frontend/core/pantry/store/useNudgeStore";
 
 const item = (name) => ({ id: name.toLowerCase(), name, canonicalName: name, ingredientId: name, price: 10, usedPrice: 10, category: "main", meals: 1, qty: "1", buy: "1", section: "produce" });
@@ -52,19 +52,15 @@ test("pieces, pcs and large add up as one count", () => {
   assert.equal(item.buy, "5 pieces");
 });
 
-test("a free account scans once, ever; another account has its own", async () => {
-  assert.equal(await takeFreeScan("a"), true);
-  assert.equal(await freeScanUsed("a"), true);
-  assert.equal(await takeFreeScan("a"), false);
-  assert.equal(await takeFreeScan("b"), true);
-});
-
-test("Pro scans 50 times a month, starting over on the 1st", async () => {
-  const dec = new Date(2026, 11, 31);
-  for (let i = 0; i < 50; i++) assert.equal(await takeProScan("p", 50, dec), true);
-  assert.equal(await takeProScan("p", 50, dec), false);
-  assert.equal(await proScansUsed("p", dec), 50);
-  assert.equal(await proScansUsed("q", dec), 0);
-  assert.equal(await takeProScan("p", 50, new Date(2027, 0, 1)), true);
-  assert.equal(await proScansUsed("p", new Date(2027, 0, 1)), 1);
+test("the camera says how many scans are left", () => {
+  const note = (tier, left, leftToday = null) => scanNote({ tier, max: 50, left, leftToday });
+  assert.equal(scanNote(null), "");
+  assert.equal(note("free", 1), "Your first scan is free");
+  assert.equal(note("free", 0), "You've used your free scan");
+  assert.equal(note("tryout", 10), "10 scans left");
+  assert.equal(note("tryout", 0), "No scans left");
+  assert.equal(note("pro", 50, 10), "50 scans left this month");
+  assert.equal(note("pro", 1, 1), "1 scan left this month");
+  assert.equal(note("pro", 40, 0), "No more scans today");
+  assert.equal(note("pro", 0, 0), "No scans left this month");
 });

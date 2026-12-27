@@ -1016,6 +1016,7 @@ export type Database = {
           newsletter_subscribed: boolean
           preferences: Json
           pro_reward_until: string | null
+          pro_trial_until: string | null
           pro_until: string | null
           push_enabled: boolean
           push_community: boolean
@@ -1038,6 +1039,7 @@ export type Database = {
           newsletter_subscribed?: boolean
           preferences?: Json
           pro_reward_until?: string | null
+          pro_trial_until?: string | null
           pro_until?: string | null
           push_enabled?: boolean
           push_community?: boolean
@@ -1060,6 +1062,7 @@ export type Database = {
           newsletter_subscribed?: boolean
           preferences?: Json
           pro_reward_until?: string | null
+          pro_trial_until?: string | null
           pro_until?: string | null
           push_enabled?: boolean
           push_community?: boolean
@@ -1267,6 +1270,16 @@ export type Database = {
       }
       is_admin: { Args: never; Returns: boolean }
       is_pro: { Args: { p_user: string }; Returns: boolean }
+      my_ref_scans: {
+        Args: never
+        Returns: {
+          left_today: number
+          max_scans: number
+          resets_on: string
+          scans_left: number
+          tier: string
+        }[]
+      }
       my_reward_claims: { Args: never; Returns: string[] }
       price_alert_min_drop: { Args: never; Returns: number }
       process_push_responses: { Args: never; Returns: string }

@@ -6,7 +6,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 import { colors } from "@/frontend/constants/theme";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useDailyLimit, type LimitKind } from "@/frontend/core/pro/dailyLimits";
-import { useFreeScan } from "@/frontend/core/pro/scanCounts";
+import { useRefScans } from "@/frontend/core/pro/hooks/useRefScans";
 import {
   FREE_DAILY_SEARCHES,
   FREE_DAILY_SUGGESTIONS,
@@ -65,21 +65,21 @@ export function FreeLimitsCard() {
   const search = useDailyLimit("search", kinds[0].limit);
   const budget = useDailyLimit("budget", kinds[1].limit);
   const pantry = useDailyLimit("pantry", kinds[2].limit);
-  const scan = useFreeScan();
+  const scan = useRefScans();
   const daily = [search, budget, pantry];
   useFocusEffect(
     useCallback(() => {
       search.refresh();
       budget.refresh();
       pantry.refresh();
-      scan.refresh();
-    }, [search.refresh, budget.refresh, pantry.refresh, scan.refresh]),
+      if (isSignedIn) void scan.refetch();
+    }, [search.refresh, budget.refresh, pantry.refresh, scan.refetch, isSignedIn]),
   );
 
   const rows: { label: string; used: number; limit: number; pro?: string }[] = [
     { label: "Saved meals", used: Math.min(saved.length, SAVED_MEALS_LIMIT), limit: SAVED_MEALS_LIMIT },
     // Guests sign in to scan, so they have no scan meter.
-    ...(isSignedIn ? [{ label: "Free ref scan", used: scan.used ? 1 : 0, limit: 1, pro: `Pro gets ${PRO_MONTHLY_SCANS} a month.` }] : []),
+    ...(scan.data?.tier === "free" ? [{ label: "Free ref scan", used: scan.data.max - scan.data.left, limit: scan.data.max, pro: `Pro gets ${PRO_MONTHLY_SCANS} a month.` }] : []),
     ...kinds.map((k, i) => ({ label: k.label, used: daily[i].left == null ? 0 : Math.max(0, k.limit - daily[i].left!), limit: k.limit })),
   ];
 

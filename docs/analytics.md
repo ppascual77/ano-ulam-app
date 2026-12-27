@@ -91,7 +91,8 @@ A funnel, in the order it happens. Counts only: never which ingredients or meals
 | --- | --- | --- |
 | `scan_opened` | The scan screen opens | `resumed` (true: back to today's scan, no new photo) |
 | `scan_sign_in_asked` | A guest taps the shutter and is asked to sign in | (the common ones) |
-| `scan_taken` | A photo is taken and counted against the limit | `found`, `not_sure` (items the scan was unsure of) |
+| `scan_taken` | A photo was read and food was found | `from` (camera, library), `found`, `not_sure` (items the scan was unsure of), `not_in_catalog` (items no meal can use yet) |
+| `scan_failed` | A photo gave no list | `reason` (nothing_found, error) |
 | `limit_sheet_shown` | Out of scans | `kind`: scan |
 | `scan_checked` | "See what I can cook" on the check screen | `found`, `removed` (wrong finds taken off), `added` (missed ones added), `basics_removed` |
 | `scan_plan_soon_tapped` | "Plan my week" is tapped while it says Coming soon (who wants it?) | (the common ones) |

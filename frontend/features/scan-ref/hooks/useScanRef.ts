@@ -8,7 +8,7 @@ import { pantryProteinGroups, proteinGroupOf } from "@/frontend/core/pantry/matc
 import { pantryName } from "@/frontend/core/pantry/pantryName";
 import type { PantryIngredient } from "@/frontend/core/pantry/types";
 import { usePlannerPool } from "@/frontend/features/meal-planner/hooks/usePlannerPool";
-import { MISSED_SUGGESTIONS, SAMPLE_DETECTIONS, SAMPLE_PANTRY } from "../mock/sampleScan";
+import { HOME_BASICS, QUICK_ADDS } from "../constants/homeItems";
 import { useScanSessionStore } from "../store/useScanSessionStore";
 import { buildScanPlan } from "../utils/buildScanPlan";
 import type { Source, SourceOf } from "../utils/scanPantryChange";
@@ -21,7 +21,7 @@ const NO_PANTRY: PantryIngredient[] = [];
 // pantry together) and the 5-day plan. Looking changes nothing; saving is
 // useScanCommit's.
 export function useScanRef() {
-  const { day, removed, added, basics, begin, change, decideBasics } = useScanSessionStore();
+  const { day, found, removed, added, basics, begin, change, decideBasics } = useScanSessionStore();
   const { data: pantry = NO_PANTRY, isSuccess: pantryReady } = usePantry();
   // Decided once per scan: saving a meal fills the pantry, and the rest of
   // the basics still count.
@@ -37,7 +37,7 @@ export function useScanRef() {
 
   const byName = useMemo(() => new Map((catalog ?? []).map((row) => [row.canonical_name, row])), [catalog]);
   const byId = useMemo(() => new Map((catalog ?? []).map((row) => [row.id, row])), [catalog]);
-  const items = useMemo(() => SAMPLE_DETECTIONS.filter((d) => !removed.includes(d.key)), [removed]);
+  const items = useMemo(() => found.filter((d) => !removed.includes(d.key)), [found, removed]);
 
   const { have, sources } = useMemo(() => {
     const sources = new Map<string, { source: Source; label: string }>();
@@ -57,7 +57,7 @@ export function useScanRef() {
     items.forEach((d) => putNamed(d.names, "ref", d.label));
     added.forEach((a) => put(a, "added", pantryName(a.name)));
     pantry.forEach((p) => put(p, "pantry", pantryName(p.name)));
-    SAMPLE_PANTRY.filter((p) => basics?.includes(p.label)).forEach((p) => putNamed(p.names, "basic", p.label));
+    HOME_BASICS.filter((p) => basics?.includes(p.label)).forEach((p) => putNamed(p.names, "basic", p.label));
     return { have, sources };
   }, [items, added, pantry, basics, byName]);
 
@@ -93,7 +93,7 @@ export function useScanRef() {
   );
 
   const suggestions = useMemo(
-    () => MISSED_SUGGESTIONS.map((n) => byName.get(n)).filter((row): row is CatalogIngredient => !!row && !sources.has(row.id)),
+    () => QUICK_ADDS.map((n) => byName.get(n)).filter((row): row is CatalogIngredient => !!row && !sources.has(row.id)),
     [byName, sources],
   );
 
@@ -101,8 +101,8 @@ export function useScanRef() {
     (item: PantryIngredient) => {
       const now = useScanSessionStore.getState();
       // Something removed by mistake: put the found item back.
-      const found = SAMPLE_DETECTIONS.find((d) => d.names.includes(item.name));
-      if (found) return change({ removed: now.removed.filter((k) => k !== found.key) });
+      const seen = now.found.find((d) => d.names.includes(item.name));
+      if (seen) return change({ removed: now.removed.filter((k) => k !== seen.key) });
       if (!now.added.some((p) => p.id === item.id)) change({ added: [...now.added, item] });
     },
     [change],
@@ -110,13 +110,15 @@ export function useScanRef() {
 
   return {
     begin,
+    /** Everything the photo showed, removed or not. */
+    foundCount: found.length,
     items,
     added,
     pantry,
     pantryReady,
     basics: basics ?? [],
     /** Basics taken off (with an empty pantry they start as all of them). */
-    basicsRemoved: basics?.length || pantry.length === 0 ? SAMPLE_PANTRY.length - (basics?.length ?? 0) : 0,
+    basicsRemoved: basics?.length || pantry.length === 0 ? HOME_BASICS.length - (basics?.length ?? 0) : 0,
     /** Items on the list, pantry and basics included. */
     count: items.length + added.length + pantry.length + (basics?.length ?? 0),
     removedCount: removed.length,
