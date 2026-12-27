@@ -1,22 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import * as Haptics from "expo-haptics";
-import Animated, { Easing, FadeIn, FadeOut, FadeOutLeft, LinearTransition } from "react-native-reanimated";
-import { CalendarDays, Camera, CookingPot, Undo2, X } from "lucide-react-native";
-import { Button, SearchBar } from "@/frontend/components/ui";
+import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import { ArrowRight, CalendarDays, ChevronLeft, ChevronUp, CookingPot, ScanLine, Undo2 } from "lucide-react-native";
+import { AppText, Button, SearchBar } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { track } from "@/frontend/core/analytics/analytics";
 import { PantryChip } from "@/frontend/core/pantry/components/PantryChip";
-import { PantrySearchResults, QuickAddChips, type OnPick } from "@/frontend/core/pantry/components/PantrySearch";
+import { PantrySearchResults, QuickChip, type OnPick } from "@/frontend/core/pantry/components/PantrySearch";
 import { usePantryGroups } from "@/frontend/core/pantry/hooks/usePantryMatches";
 import { pantryName } from "@/frontend/core/pantry/pantryName";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import type { ScanRef } from "../hooks/useScanRef";
-import { PhotoCrop, StageFooter, StageHeader, useRowEntrance } from "./StageParts";
+import { StageFooter } from "./StageParts";
 
 const SETTLE = LinearTransition.duration(240).easing(Easing.out(Easing.cubic));
-const EYEBROW = "font-inter-bold text-sub uppercase tracking-widest text-ink-subtle";
 
 // "See what I can cook" waits like Home's Suggest Meals: the wave rolls (at least this
 // long, and until the meals are in), then snaps into confetti.
@@ -44,12 +43,28 @@ function PlanSoonRow() {
   );
 }
 
-// "Did we get it right?": what the scan found, each with its bit of the photo, to
+function SectionTitle({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
+  return (
+    <View className="min-h-6 flex-row items-center gap-2">
+      <Text className="font-inter-bold text-body-lg text-ink-emphasis">{title}</Text>
+      {count != null && (
+        <View className="rounded-full bg-tinted-bg px-2 py-1">
+          <Text className="font-inter-bold text-sub text-primary">{count}</Text>
+        </View>
+      )}
+      <View className="flex-1 items-end">{action}</View>
+    </View>
+  );
+}
+
+const Divider = () => <View className="my-5 h-px bg-ink-emphasis/10" />;
+
+// "Did we get it right?": what the scan found, to
 // remove or add to before picking a path.
 export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: ScanRef; onBack: () => void; onRescan: () => void; onCook: () => void; /** Absent: "Coming soon" (see PLAN_FROM_SCAN). */ onPlan?: () => void }) {
   const [query, setQuery] = useState("");
   const reduce = useReduceMotion();
-  const enter = useRowEntrance();
+  const [allQuick, setAllQuick] = useState(false);
   const groups = usePantryGroups(scan.added);
   const haveIds = useMemo(() => new Set(scan.sources.keys()), [scan.sources]);
   const empty = scan.items.length + scan.added.length === 0;
@@ -88,56 +103,54 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
     scan.remove(key);
   };
 
+  const quick = scan.suggestions.map((row) => <QuickChip key={row.id} ingredient={row} onPick={pick} tinted />);
+
   return (
     <View className="flex-1">
-      <StageHeader title="Did we get it right?" subtitle="Tap ✕ on anything wrong, and add what we missed" onBack={onBack} />
+      <View className="px-5 pb-3 pt-2">
+        <View className="flex-row items-center justify-between">
+          <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" className="h-10 w-10 items-center justify-center rounded-full border border-ink-emphasis/10 bg-white active:bg-ink-emphasis/5">
+            <ChevronLeft color={colors.ink.emphasis} size={20} />
+          </Pressable>
+          <Pressable onPress={onRescan} hitSlop={8} accessibilityRole="button" className="h-10 flex-row items-center gap-2 rounded-full border border-ink-emphasis/10 bg-white px-4 active:bg-ink-emphasis/5">
+            <ScanLine color={colors.ink.emphasis} size={16} />
+            <Text className="font-inter-semibold text-body text-ink-emphasis">Scan again</Text>
+          </Pressable>
+        </View>
+        <AppText variant="sectionTitle" className="mt-4 text-primary">
+          Did we get it right?
+        </AppText>
+        <Text className="mt-1 font-inter-regular text-body text-ink-subtle">Tap ✕ on anything wrong, and add what we missed.</Text>
+      </View>
       <ScrollView
         ref={scroll}
         className="flex-1"
         contentContainerClassName={`px-5 pt-1 ${searching ? "pb-96" : "pb-8"}`}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-        <View className="min-h-8 flex-row items-center gap-4">
-          <Text className={`flex-1 ${EYEBROW}`}>We saw these · {scan.items.length}</Text>
-          {scan.removedCount > 0 && (
-            <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)}>
-              <Pressable onPress={scan.restore} hitSlop={8} accessibilityRole="button" className="flex-row items-center gap-1.5 active:opacity-60">
-                <Undo2 color={colors.primary} size={14} />
-                <Text className="font-inter-semibold text-small text-primary">Put back {scan.removedCount}</Text>
-              </Pressable>
-            </Animated.View>
-          )}
-          <Pressable onPress={onRescan} hitSlop={8} accessibilityRole="button" className="flex-row items-center gap-1.5 active:opacity-60">
-            <Camera color={colors.primary} size={14} />
-            <Text className="font-inter-semibold text-small text-primary">New photo</Text>
-          </Pressable>
+        <SectionTitle
+          title="We found these"
+          count={scan.items.length}
+          action={
+            scan.removedCount > 0 && (
+              <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)}>
+                <Pressable onPress={scan.restore} hitSlop={8} accessibilityRole="button" className="flex-row items-center gap-1.5 active:opacity-60">
+                  <Undo2 color={colors.primary} size={14} />
+                  <Text className="font-inter-semibold text-small text-primary">Put back {scan.removedCount}</Text>
+                </Pressable>
+              </Animated.View>
+            )
+          }
+        />
+        <View className="mt-3 flex-row flex-wrap gap-2">
+          {scan.items.map((d) => (
+            <PantryChip key={d.key} item={{ id: d.key, name: d.label }} note={d.unsure ? "Not sure" : undefined} onRemove={() => remove(d.key)} />
+          ))}
         </View>
-        {scan.items.map((d, i) => (
-          <Animated.View key={d.key} entering={enter(i)} exiting={reduce ? FadeOut.duration(120) : FadeOutLeft.duration(200)} layout={layout}>
-            <View className="flex-row items-center gap-3 border-b border-ink-emphasis/5 py-2">
-              <PhotoCrop box={d.box} size={44} />
-              <View className="flex-1 flex-row items-center gap-2">
-                <Text className="font-inter-semibold text-body-lg text-ink-emphasis">{d.label}</Text>
-                {d.unsure && (
-                  <View className="rounded-full bg-notice-bg px-2 py-1">
-                    <Text className="font-inter-bold text-sub text-notice-text">Not sure</Text>
-                  </View>
-                )}
-              </View>
-              <Pressable
-                onPress={() => remove(d.key)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${d.label}`}
-                className="h-8 w-8 items-center justify-center rounded-full active:bg-ink-emphasis/10"
-              >
-                <X color={colors.ink.subtle} size={18} />
-              </Pressable>
-            </View>
-          </Animated.View>
-        ))}
 
         <Animated.View layout={layout} onLayout={(e) => (addTop.current = e.nativeEvent.layout.y)}>
-          <Text className={`mb-3 mt-6 ${EYEBROW}`}>Did we miss anything?</Text>
+          <Divider />
+          <SectionTitle title="Did we miss anything?" />
+          <View className="h-3" />
           {scan.added.length > 0 && (
             <View className="mb-3 flex-row flex-wrap gap-2">
               {scan.added.map((item) => (
@@ -146,7 +159,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
             </View>
           )}
           <SearchBar
-            placeholder="Search ingredients"
+            placeholder="Search ingredients to add..."
             value={query}
             onChangeText={setQuery}
             onClear={() => setQuery("")}
@@ -156,20 +169,39 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
             }}
             onBlur={() => setTyping(false)}
           />
-          <View className="mt-3">
-            {query.trim() ? (
+          {query.trim() ? (
+            <View className="mt-3">
               <PantrySearchResults query={query} catalog={scan.catalog} isLoading={scan.loadingCatalog} addedIds={haveIds} onPick={pick} />
-            ) : (
-              <QuickAddChips title="Quick add" items={scan.suggestions} onPick={pick} />
-            )}
-          </View>
+            </View>
+          ) : (
+            scan.suggestions.length > 0 && (
+              <View className="mt-5">
+                <View className="mb-3 flex-row items-center justify-between">
+                  <Text className="font-inter-bold text-body text-ink-emphasis">Quick add</Text>
+                  <Pressable onPress={() => setAllQuick((on) => !on)} hitSlop={10} accessibilityRole="button" className="flex-row items-center gap-1 active:opacity-60">
+                    <Text className="font-inter-semibold text-small text-primary">{allQuick ? "See less" : "See more"}</Text>
+                    {allQuick ? <ChevronUp color={colors.primary} size={14} /> : <ArrowRight color={colors.primary} size={14} />}
+                  </Pressable>
+                </View>
+                {allQuick ? (
+                  <View className="flex-row flex-wrap gap-2">{quick}</View>
+                ) : (
+                  // To the screen's edges, so it reads as a row that scrolls.
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" className="-mx-5" contentContainerClassName="gap-2 px-5">
+                    {quick}
+                  </ScrollView>
+                )}
+              </View>
+            )
+          )}
 
           {/* An empty pantry would put salt and oil on every list, and a
               photo of the ref can't see them: ask, once per scan. */}
           {scan.basics.length > 0 && (
             <>
-              <Text className={`mt-6 ${EYEBROW}`}>Do you have these at home? · {scan.basics.length}</Text>
-              <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Most homes do. Tap ✕ on anything you ran out of.</Text>
+              <Divider />
+              <SectionTitle title="Ingredients at home" count={scan.basics.length} />
+              <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Most homes have these. Tap ✕ if you ran out.</Text>
               <View className="flex-row flex-wrap gap-2">
                 {scan.basics.map((name) => (
                   <PantryChip key={name} item={{ id: name, name }} onRemove={() => scan.removeBasic(name)} />
@@ -179,8 +211,9 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
           )}
           {scan.pantry.length > 0 && (
             <>
-              <Text className={`mb-2 mt-6 ${EYEBROW}`}>Also in your pantry · {scan.pantry.length}</Text>
-              <Text className="font-inter-regular text-body text-ink">{scan.pantry.map((p) => pantryName(p.name)).join(", ")}</Text>
+              <Divider />
+              <SectionTitle title="Also in your pantry" count={scan.pantry.length} />
+              <Text className="mt-2 font-inter-regular text-body text-ink">{scan.pantry.map((p) => pantryName(p.name)).join(", ")}</Text>
             </>
           )}
         </Animated.View>

@@ -136,7 +136,8 @@ export function PantrySearchResults({
   );
 }
 
-function QuickChip({ ingredient, onPick }: { ingredient: CatalogIngredient; onPick: OnPick }) {
+/** `tinted`: soft green instead of outlined. */
+export function QuickChip({ ingredient, onPick, tinted }: { ingredient: CatalogIngredient; onPick: OnPick; tinted?: boolean }) {
   const ref = useRef<ViewInstance>(null);
   const name = pantryName(ingredient.canonical_name);
   return (
@@ -145,7 +146,7 @@ function QuickChip({ ingredient, onPick }: { ingredient: CatalogIngredient; onPi
       onPress={() => pickFrom(ref, ingredient, onPick)}
       accessibilityRole="button"
       accessibilityLabel={`Add ${name}`}
-      className="flex-row items-center gap-1.5 rounded-full border border-ink-emphasis/10 bg-white py-2 pl-3.5 pr-3 active:bg-ink-emphasis/5"
+      className={`flex-row items-center gap-1.5 rounded-full border py-2 pl-3.5 pr-3 ${tinted ? "border-transparent bg-mood-bg active:bg-tinted-bg" : "border-ink-emphasis/10 bg-white active:bg-ink-emphasis/5"}`}
     >
       <Text className="font-inter-medium text-body text-ink-emphasis">{name}</Text>
       <Plus color={colors.primary} size={14} />

@@ -50,5 +50,22 @@ export const SAMPLE_PANTRY: { label: string; names: string[] }[] = [
   { label: "Broth cubes", names: ["Chicken broth cubes", "Pork broth cubes"] },
 ];
 
-/** One-tap adds under "Add what we missed". */
-export const MISSED_SUGGESTIONS = ["Moringa leaves, raw", "Squash, raw", "Ground pork, raw", "Potato, raw"];
+/** One-tap adds ("Quick add"): what a ref often holds, first ones first. */
+export const MISSED_SUGGESTIONS = [
+  "Moringa leaves, raw",
+  "Squash, raw",
+  "Ground pork, raw",
+  "Potato, raw",
+  "Carrot, raw",
+  "Cabbage, raw",
+  "Pork belly, raw",
+  "Milkfish, raw",
+  "Shrimp, raw",
+  "Hotdog",
+  "String beans, raw",
+  "Bitter gourd, raw",
+  "Okra, raw",
+  "Bok choy, raw",
+  "Calamansi, raw",
+  "Butter",
+];

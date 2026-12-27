@@ -33,12 +33,15 @@ export function ChipFace({ name, group, trailing }: { name: string; group: Pantr
 export function PantryChip({
   item,
   group = "staples",
+  note,
   onRemove,
   hidden = false,
 }: {
   item: PantryIngredient;
   /** Unknown until the ingredient catalog loads: staples' tint. */
   group?: PantryGroup;
+  /** A small amber tag after the name (the scan's "Not sure"). */
+  note?: string;
   /** Holds its place but stays invisible (the sheet's tray, while this
    *  chip is still flying in). */
   hidden?: boolean;
@@ -53,15 +56,23 @@ export function PantryChip({
       group={group}
       trailing={
         onRemove && (
-          // A 24px target around the small x, so it's easy to hit.
-          <Pressable
-            onPress={onRemove}
-            hitSlop={6}
-            accessibilityLabel={`Remove ${name}`}
-            className="h-6 w-6 items-center justify-center rounded-full active:bg-ink-emphasis/10"
-          >
-            <X color={colors.ink.emphasis} size={14} />
-          </Pressable>
+          <>
+            {note && (
+              <View className="rounded-full bg-notice-bg px-2 py-1">
+                <Text className="font-inter-bold text-sub text-notice-text">{note}</Text>
+              </View>
+            )}
+            {/* A 24px target around the small x, so it's easy to hit. */}
+            <Pressable
+              onPress={onRemove}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${name}`}
+              className="h-6 w-6 items-center justify-center rounded-full active:bg-ink-emphasis/10"
+            >
+              <X color={colors.ink.emphasis} size={14} />
+            </Pressable>
+          </>
         )
       }
     />
