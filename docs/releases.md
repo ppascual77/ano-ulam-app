@@ -73,7 +73,8 @@ In this order, before the build goes out:
 2. Deploy `scan-ref` (it uses the `OPENAI_API_KEY` secret that's already there; **done 2026-12-27**) and redeploy
    `revenuecat-webhook --no-verify-jwt`, which now records free trials. A trial that started before
    the redeploy counts as paid Pro until RevenueCat's next event for it.
-3. Set a monthly budget and an alert on the OpenAI account: the database's daily cap is the first
+3. **Before releasing (the owner asked to be reminded):** check the OpenAI account's limits, then set
+   a monthly budget and an alert there: the database's daily cap is the first
    stop, this is the second.
 4. Say on anoulam.app/privacy that ref photos go to OpenAI to be read and aren't kept by AnoUlam,
    and check the App Store privacy answers and Play's Data safety form for photos.
