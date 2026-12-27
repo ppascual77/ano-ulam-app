@@ -47,7 +47,7 @@ const BUILD_STEPS = (count: number) => [
   { title: "Writing your grocery list", detail: "Only what's missing", doneDetail: "Left off what you have" },
 ];
 
-// "Scan my ref": camera, check the list, then Cook now (By Pantry's matches)
+// "Scan my ref": camera, check the list, then what they can cook (By Pantry's matches)
 // or Plan my week (5 days and what to buy; off, see PLAN_FROM_SCAN). Only the photo and what it finds
 // are MOCK (see mock/sampleScan); saving a meal or keeping the plan is real.
 // Today's scan reopens on its list instead of the camera.

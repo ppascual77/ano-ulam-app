@@ -93,7 +93,7 @@ A funnel, in the order it happens. Counts only: never which ingredients or meals
 | `scan_sign_in_asked` | A guest taps the shutter and is asked to sign in | (the common ones) |
 | `scan_taken` | A photo is taken and counted against the limit | `found`, `not_sure` (items the scan was unsure of) |
 | `limit_sheet_shown` | Out of scans | `kind`: scan |
-| `scan_checked` | "Cook now" on the check screen | `found`, `removed` (wrong finds taken off), `added` (missed ones added), `basics_removed` |
+| `scan_checked` | "See what I can cook" on the check screen | `found`, `removed` (wrong finds taken off), `added` (missed ones added), `basics_removed` |
 | `scan_plan_soon_tapped` | "Plan my week" is tapped while it says Coming soon (who wants it?) | (the common ones) |
 | `scan_meals_shown` | The meals show | `cook_now`, `almost`, `trip` (how many of each) |
 | `scan_meal_opened` | A meal's sheet opens | `tier` (cookNow, almost, trip) |

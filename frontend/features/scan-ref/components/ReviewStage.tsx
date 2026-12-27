@@ -18,7 +18,7 @@ import { PhotoCrop, StageFooter, StageHeader, useRowEntrance } from "./StagePart
 const SETTLE = LinearTransition.duration(240).easing(Easing.out(Easing.cubic));
 const EYEBROW = "font-inter-bold text-sub uppercase tracking-widest text-ink-subtle";
 
-// "Cook now" waits like Home's Suggest Meals: the wave rolls (at least this
+// "See what I can cook" waits like Home's Suggest Meals: the wave rolls (at least this
 // long, and until the meals are in), then snaps into confetti.
 const THINK_MS = 1200;
 // From the wave ending to the meals: its snap (500ms in), then time to see
@@ -61,7 +61,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
   const searching = typing || !!query.trim();
   const layout = reduce ? undefined : SETTLE;
 
-  // Cook now, once pressed: thinking (the wave), ready (waiting on the meals
+  // See what I can cook, once pressed: thinking (the wave), ready (waiting on the meals
   // if they're slow), then celebrate and go.
   const [cooking, setCooking] = useState<"idle" | "thinking" | "ready" | "celebrating">("idle");
   const onCookRef = useRef(onCook);
@@ -187,10 +187,10 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
       </ScrollView>
       {!searching && (
         <StageFooter>
-          <Text className="mb-3 font-inter-bold text-body text-ink-emphasis">{empty ? "Add at least one ingredient to start" : "All good? Let's cook something."}</Text>
+          <Text className="mb-3 font-inter-bold text-body text-ink-emphasis">{empty ? "Add at least one ingredient to start" : "All good? Let's find you a meal."}</Text>
           <View className="gap-3">
             <Button
-              label="Cook now"
+              label="See what I can cook"
               accessibilityRole="button"
               icon={<CookingPot color={colors.white} size={20} />}
               loading={cooking === "thinking" || cooking === "ready"}
