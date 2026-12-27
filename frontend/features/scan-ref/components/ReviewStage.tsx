@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, { Easing, FadeIn, FadeOut, FadeOutLeft, LinearTransition } from "react-native-reanimated";
-import { CalendarDays, Camera, CookingPot, Undo2, X, type LucideIcon } from "lucide-react-native";
-import { SearchBar } from "@/frontend/components/ui";
+import { CalendarDays, Camera, CookingPot, Undo2, X } from "lucide-react-native";
+import { Button, SearchBar } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { track } from "@/frontend/core/analytics/analytics";
@@ -18,26 +18,28 @@ import { PhotoCrop, StageFooter, StageHeader, useRowEntrance } from "./StagePart
 const SETTLE = LinearTransition.duration(240).easing(Easing.out(Easing.cubic));
 const EYEBROW = "font-inter-bold text-sub uppercase tracking-widest text-ink-subtle";
 
-function PathButton({ Icon, title, note, filled, soon, disabled, onPress }: { Icon: LucideIcon; title: string; note: string; filled?: boolean; /** Not out yet: dimmed, with a badge. */ soon?: boolean; disabled: boolean; onPress: () => void }) {
+// "Cook now" waits like Home's Suggest Meals: the wave rolls (at least this
+// long, and until the meals are in), then snaps into confetti.
+const THINK_MS = 1200;
+// From the wave ending to the meals: its snap (500ms in), then time to see
+// the confetti fly.
+const CELEBRATE_MS = 1100;
+
+// Not out yet, but a tap still tells us who wants it.
+function PlanSoonRow() {
   return (
     <Pressable
-      onPress={onPress}
-      disabled={disabled}
+      onPress={() => track("scan_plan_soon_tapped", {})}
       accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || soon }}
-      accessibilityLabel={`${title}. ${soon ? "Coming soon" : note}`}
-      className={`flex-1 rounded-2xl border px-4 py-3 ${filled ? "border-primary bg-primary active:opacity-80" : soon ? "border-ink-emphasis/10 bg-ink-emphasis/5" : "border-primary bg-white active:bg-primary/5"} ${disabled ? "opacity-40" : ""}`}
+      accessibilityState={{ disabled: true }}
+      accessibilityLabel="Plan my week. Coming soon"
+      className="flex-row items-center justify-center gap-2 rounded-xl border border-ink-emphasis/10 bg-ink-emphasis/5 px-5 py-3"
     >
-      <View className="min-h-6 flex-row items-center justify-between">
-        <Icon color={filled ? colors.white : soon ? colors.ink.placeholder : colors.accent} size={22} />
-        {soon && (
-          <View className="rounded-full bg-notice-bg px-2 py-1">
-            <Text className="font-inter-bold text-sub text-notice-text">Coming soon</Text>
-          </View>
-        )}
+      <CalendarDays color={colors.ink.placeholder} size={20} />
+      <Text className="font-inter-semibold text-body-lg text-ink-subtle">Plan my week</Text>
+      <View className="rounded-full bg-notice-bg px-2 py-1">
+        <Text className="font-inter-bold text-sub text-notice-text">Coming soon</Text>
       </View>
-      <Text className={`mt-2 font-inter-bold text-body-lg ${filled ? "text-white" : soon ? "text-ink-subtle" : "text-ink-emphasis"}`}>{title}</Text>
-      <Text className={`mt-0.5 font-inter-regular text-small ${filled ? "text-white/80" : "text-ink-subtle"}`}>{note}</Text>
     </Pressable>
   );
 }
@@ -58,6 +60,23 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
   const [typing, setTyping] = useState(false);
   const searching = typing || !!query.trim();
   const layout = reduce ? undefined : SETTLE;
+
+  // Cook now, once pressed: thinking (the wave), ready (waiting on the meals
+  // if they're slow), then celebrate and go.
+  const [cooking, setCooking] = useState<"idle" | "thinking" | "ready" | "celebrating">("idle");
+  const onCookRef = useRef(onCook);
+  onCookRef.current = onCook;
+  useEffect(() => {
+    if (cooking === "idle") return;
+    // Emptied the list or went to search meanwhile: they're not done here.
+    if (empty || searching) return setCooking("idle");
+    if (cooking === "ready") {
+      if (!scan.isLoading) setCooking("celebrating");
+      return;
+    }
+    const timer = cooking === "thinking" ? setTimeout(() => setCooking("ready"), THINK_MS) : setTimeout(() => onCookRef.current(), reduce ? 0 : CELEBRATE_MS);
+    return () => clearTimeout(timer);
+  }, [cooking, empty, searching, scan.isLoading, reduce]);
 
   const pick: OnPick = (ingredient) => {
     void Haptics.selectionAsync();
@@ -169,10 +188,22 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
       {!searching && (
         <StageFooter>
           <Text className="mb-3 font-inter-bold text-body text-ink-emphasis">{empty ? "Add at least one ingredient to start" : "All good? Let's cook something."}</Text>
-          <View className="flex-row gap-3">
-            <PathButton Icon={CookingPot} title="Cook now" note="Meals for today" filled disabled={empty} onPress={onCook} />
-            {/* Not out yet, but a tap still tells us who wants it. */}
-            <PathButton Icon={CalendarDays} title="Plan my week" note="5 days of meals" soon={!onPlan} disabled={!!onPlan && empty} onPress={onPlan ?? (() => track("scan_plan_soon_tapped", {}))} />
+          <View className="gap-3">
+            <Button
+              label="Cook now"
+              accessibilityRole="button"
+              icon={<CookingPot color={colors.white} size={20} />}
+              loading={cooking === "thinking" || cooking === "ready"}
+              // Reduce motion: the twirling spiral, no wave snap or confetti.
+              loader={reduce ? "spiral" : "wave"}
+              disabled={empty}
+              onPress={() => cooking === "idle" && setCooking("thinking")}
+            />
+            {onPlan ? (
+              <Button label="Plan my week" variant="outline" icon={<CalendarDays color={colors.primary} size={20} />} disabled={empty || cooking !== "idle"} onPress={onPlan} />
+            ) : (
+              <PlanSoonRow />
+            )}
           </View>
         </StageFooter>
       )}
