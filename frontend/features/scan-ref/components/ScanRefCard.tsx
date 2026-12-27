@@ -8,7 +8,9 @@ import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
+import { dayKey } from "@/frontend/core/pantry/store/useNudgeStore";
 import { SAMPLE_PHOTO } from "../mock/sampleScan";
+import { useScanSessionStore } from "../store/useScanSessionStore";
 
 const PHOTO = { width: 92, height: 120 };
 const SWEEP_MS = 1900;
@@ -18,6 +20,11 @@ const REST_MS = 1400;
 // ref photo a light keeps passing over.
 export function ScanRefCard() {
   const reduce = useReduceMotion();
+  const { day, load } = useScanSessionStore();
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const again = day === dayKey(new Date());
   const sweep = useSharedValue(0);
   useEffect(() => {
     if (reduce) return;
@@ -33,7 +40,7 @@ export function ScanRefCard() {
       <Pressable
         onPress={() => router.push("/scan-ref")}
         accessibilityRole="button"
-        accessibilityLabel="Scan my ref, a Pro feature. Snap your fridge and get meals to cook now, or a week planned around it"
+        accessibilityLabel={again ? "Back to today's scan" : "Scan my ref. Snap your fridge and get meals to cook now, or a week planned around it"}
         className="overflow-hidden rounded-3xl bg-primary p-5 active:opacity-90"
       >
         <View className="flex-row items-center gap-4">
@@ -53,7 +60,7 @@ export function ScanRefCard() {
         </View>
         <View className="mt-4 flex-row items-center justify-center gap-2 rounded-xl bg-white py-3.5">
           <ScanLine color={colors.primary} size={20} strokeWidth={2.25} />
-          <Text className="font-inter-semibold text-subheading text-primary">Scan my ref</Text>
+          <Text className="font-inter-semibold text-subheading text-primary">{again ? "Back to today's scan" : "Scan my ref"}</Text>
         </View>
       </Pressable>
     </View>

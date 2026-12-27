@@ -206,10 +206,10 @@ type FoldProps = {
   children: ReactNode;
 };
 
-// A section folded into one line ("In your cart", "In your pantry"): a
+// A section folded into one line ("In your cart", "At home"): a
 // filled card with a big icon and a count, so it reads as part of the list
 // rather than a footnote. Opens in place, the chevron turning as it goes.
-function Fold({ Icon, tone, title, subtitle, count, open, onToggle, children }: FoldProps) {
+export function Fold({ Icon, tone, title, subtitle, count, open, onToggle, children }: FoldProps) {
   const reduceMotion = useReduceMotion();
   const turn = useSharedValue(open ? 1 : 0);
   useEffect(() => {
@@ -483,7 +483,7 @@ export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initial
           {(atHome.length > 0 || gotIt.length > 0) && <View className="h-3" />}
 
           {/* Checked off on this visit, folded away: the list above keeps
-              getting shorter as you shop. Next time they're In your pantry. */}
+              getting shorter as you shop. Next time they're At home. */}
           {gotIt.length > 0 && (
             <Fold
               Icon={ShoppingCart}
@@ -504,8 +504,8 @@ export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initial
             <Fold
               Icon={House}
               tone="neutral"
-              title="In your pantry"
-              subtitle="Already at home, not in the total"
+              title="At home"
+              subtitle="You already have these, not in the total"
               count={atHome.length}
               open={homeOpen}
               onToggle={() => setHomeOpen((open) => !open)}

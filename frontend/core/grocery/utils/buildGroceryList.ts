@@ -60,9 +60,13 @@ const UNIT_ALIASES: Record<string, { unit: string; factor: number }> = {
   l: { unit: "ml", factor: 1000 },
 };
 
+const PIECES = /^(pcs?\.?|pieces?|large|medium|small)$/i;
+
 function parseQty(ingredient: IngredientType): QtyPart {
   if (ingredient.count) {
-    return { key: `count:${ingredient.count.label}`, amount: ingredient.count.amount, unit: ingredient.count.label };
+    // "2 pieces + 2 pcs + 1 large" eggs is 5 pieces.
+    const label = PIECES.test(ingredient.count.label.trim()) ? "piece" : ingredient.count.label;
+    return { key: `count:${label}`, amount: ingredient.count.amount, unit: label };
   }
   // "500 g", "1.5 kg", "1/4 cup", "½ cup", "2 cups, chopped": an amount,
   // then a unit word. Any prep notes after it are dropped (they don't
@@ -71,6 +75,7 @@ function parseQty(ingredient: IngredientType): QtyPart {
   if (!split) return { key: `text:${ingredient.qty}`, text: ingredient.qty };
   const { amount } = split;
   const unit = split.rest.trim().match(/^[a-zA-Z]+/)?.[0] ?? "";
+  if (PIECES.test(unit)) return { key: "count:piece", amount, unit: "piece" };
   const alias = UNIT_ALIASES[unit.toLowerCase()];
   if (alias) return { key: `unit:${alias.unit}`, amount: amount * alias.factor, unit: alias.unit };
   return { key: `unit:${unit.toLowerCase()}`, amount, unit };

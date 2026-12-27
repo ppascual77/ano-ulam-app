@@ -2,13 +2,14 @@ import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, type ScrollViewInstance } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, { Easing, FadeIn, FadeOut, FadeOutLeft, LinearTransition } from "react-native-reanimated";
-import { CalendarDays, CookingPot, Undo2, X, type LucideIcon } from "lucide-react-native";
+import { CalendarDays, Camera, CookingPot, Undo2, X, type LucideIcon } from "lucide-react-native";
 import { SearchBar } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { PantryChip } from "@/frontend/core/pantry/components/PantryChip";
 import { PantrySearchResults, QuickAddChips, type OnPick } from "@/frontend/core/pantry/components/PantrySearch";
 import { usePantryGroups } from "@/frontend/core/pantry/hooks/usePantryMatches";
+import { pantryName } from "@/frontend/core/pantry/pantryName";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import type { ScanRef } from "../hooks/useScanRef";
 import { PhotoCrop, StageFooter, StageHeader, useRowEntrance } from "./StageParts";
@@ -34,7 +35,7 @@ function PathButton({ Icon, title, note, filled, disabled, onPress }: { Icon: Lu
 
 // "Is this right?": what the scan found, each with its bit of the photo, to
 // remove or add to before picking a path.
-export function ReviewStage({ scan, onBack, onCook, onPlan }: { scan: ScanRef; onBack: () => void; onCook: () => void; onPlan: () => void }) {
+export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: ScanRef; onBack: () => void; onRescan: () => void; onCook: () => void; onPlan: () => void }) {
   const [query, setQuery] = useState("");
   const reduce = useReduceMotion();
   const enter = useRowEntrance();
@@ -67,8 +68,8 @@ export function ReviewStage({ scan, onBack, onCook, onPlan }: { scan: ScanRef; o
         className="flex-1"
         contentContainerClassName={`px-5 pt-1 ${searching ? "pb-96" : "pb-8"}`}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-        <View className="min-h-8 flex-row items-center justify-between">
-          <Text className={EYEBROW}>From your photo · {scan.items.length}</Text>
+        <View className="min-h-8 flex-row items-center gap-4">
+          <Text className={`flex-1 ${EYEBROW}`}>From your photo · {scan.items.length}</Text>
           {scan.removedCount > 0 && (
             <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)}>
               <Pressable onPress={scan.restore} hitSlop={8} accessibilityRole="button" className="flex-row items-center gap-1.5 active:opacity-60">
@@ -77,6 +78,10 @@ export function ReviewStage({ scan, onBack, onCook, onPlan }: { scan: ScanRef; o
               </Pressable>
             </Animated.View>
           )}
+          <Pressable onPress={onRescan} hitSlop={8} accessibilityRole="button" className="flex-row items-center gap-1.5 active:opacity-60">
+            <Camera color={colors.primary} size={14} />
+            <Text className="font-inter-semibold text-small text-primary">New photo</Text>
+          </Pressable>
         </View>
         {scan.items.map((d, i) => (
           <Animated.View key={d.key} entering={enter(i)} exiting={reduce ? FadeOut.duration(120) : FadeOutLeft.duration(200)} layout={layout}>
@@ -90,7 +95,6 @@ export function ReviewStage({ scan, onBack, onCook, onPlan }: { scan: ScanRef; o
                   </View>
                 )}
               </View>
-              <Text className="font-inter-regular text-small text-ink-subtle">{d.amount}</Text>
               <Pressable
                 onPress={() => remove(d.key)}
                 hitSlop={8}
@@ -132,8 +136,25 @@ export function ReviewStage({ scan, onBack, onCook, onPlan }: { scan: ScanRef; o
             )}
           </View>
 
-          <Text className={`mb-2 mt-6 ${EYEBROW}`}>Also counting your pantry · {scan.pantry.length}</Text>
-          <Text className="font-inter-regular text-body text-ink">{scan.pantry.map((p) => p.label).join(", ")}</Text>
+          {/* An empty pantry would put salt and oil on every list, and a
+              photo of the ref can't see them: ask, once per scan. */}
+          {scan.basics.length > 0 && (
+            <>
+              <Text className={`mt-6 ${EYEBROW}`}>Do you have these at home? · {scan.basics.length}</Text>
+              <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Most kitchens do. Remove any you&apos;re out of.</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {scan.basics.map((name) => (
+                  <PantryChip key={name} item={{ id: name, name }} onRemove={() => scan.removeBasic(name)} />
+                ))}
+              </View>
+            </>
+          )}
+          {scan.pantry.length > 0 && (
+            <>
+              <Text className={`mb-2 mt-6 ${EYEBROW}`}>Also counting your pantry · {scan.pantry.length}</Text>
+              <Text className="font-inter-regular text-body text-ink">{scan.pantry.map((p) => pantryName(p.name)).join(", ")}</Text>
+            </>
+          )}
         </Animated.View>
       </ScrollView>
       {!searching && (

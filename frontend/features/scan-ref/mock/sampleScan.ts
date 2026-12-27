@@ -11,7 +11,6 @@ export type Box = { x: number; y: number; w: number; h: number };
 export type Detection = {
   key: string;
   label: string;
-  amount: string;
   box: Box;
   /** Low confidence: marked "Not sure" for the user to check. */
   unsure?: boolean;
@@ -23,18 +22,19 @@ export type Detection = {
 };
 
 export const SAMPLE_DETECTIONS: Detection[] = [
-  { key: "eggs", label: "Eggs", amount: "6 pcs", box: { x: 38, y: 174, w: 248, h: 110 }, names: ["Chicken egg, raw", "eggs"] },
-  { key: "chicken", label: "Chicken", amount: "About ½ kg", box: { x: 324, y: 194, w: 302, h: 100 }, names: ["Chicken"] },
-  { key: "tomatoes", label: "Tomatoes", amount: "4 pcs", box: { x: 42, y: 474, w: 200, h: 110 }, names: ["Tomato, raw", "tomato", "tomatoes"] },
-  { key: "onions", label: "Onions", amount: "2 pcs", box: { x: 246, y: 504, w: 130, h: 80 }, names: ["Onion, red, raw", "Onion, white, raw", "Onion"] },
-  { key: "eggplant", label: "Eggplant", amount: "2 pcs", box: { x: 402, y: 498, w: 236, h: 96 }, labelRight: true, names: ["Eggplant, raw"] },
-  { key: "kangkong", label: "Kangkong", amount: "1 bundle", box: { x: 10, y: 668, w: 408, h: 124 }, names: ["Water spinach, raw"] },
-  { key: "sayote", label: "Sayote", amount: "1 pc", box: { x: 524, y: 674, w: 106, h: 114 }, unsure: true, labelRight: true, names: ["Chayote, raw"] },
-  { key: "tofu", label: "Tofu", amount: "1 block", box: { x: 152, y: 794, w: 164, h: 114 }, unsure: true, names: ["Tofu, firm"] },
-  { key: "ginger", label: "Ginger", amount: "1 piece", box: { x: 422, y: 858, w: 124, h: 66 }, names: ["Ginger, raw"] },
+  { key: "eggs", label: "Eggs", box: { x: 38, y: 174, w: 248, h: 110 }, names: ["Chicken egg, raw", "eggs"] },
+  { key: "chicken", label: "Chicken", box: { x: 324, y: 194, w: 302, h: 100 }, names: ["Chicken"] },
+  { key: "tomatoes", label: "Tomatoes", box: { x: 42, y: 474, w: 200, h: 110 }, names: ["Tomato, raw", "tomato", "tomatoes"] },
+  { key: "onions", label: "Onions", box: { x: 246, y: 504, w: 130, h: 80 }, names: ["Onion, red, raw", "Onion, white, raw", "Onion"] },
+  { key: "eggplant", label: "Eggplant", box: { x: 402, y: 498, w: 236, h: 96 }, labelRight: true, names: ["Eggplant, raw"] },
+  { key: "kangkong", label: "Kangkong", box: { x: 10, y: 668, w: 408, h: 124 }, names: ["Water spinach, raw"] },
+  { key: "sayote", label: "Sayote", box: { x: 524, y: 674, w: 106, h: 114 }, unsure: true, labelRight: true, names: ["Chayote, raw"] },
+  { key: "tofu", label: "Tofu", box: { x: 152, y: 794, w: 164, h: 114 }, unsure: true, names: ["Tofu, firm"] },
+  { key: "ginger", label: "Ginger", box: { x: 422, y: 858, w: 124, h: 66 }, names: ["Ginger, raw"] },
 ];
 
-/** Used only while the user's own pantry is empty. */
+/** With an empty pantry: the basics most kitchens have, taken as given and
+ *  shown on the check screen to take out (a photo can't see the cooking oil). */
 export const SAMPLE_PANTRY: { label: string; names: string[] }[] = [
   { label: "Rice", names: ["White rice, raw", "Rice, white, raw", "White rice, cooked"] },
   { label: "Garlic", names: ["Garlic", "Garlic, raw"] },

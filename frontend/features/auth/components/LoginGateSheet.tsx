@@ -7,7 +7,7 @@ import { SignInButtons } from "./SignInButtons";
 import { EarnProNote } from "@/frontend/core/pro/components/EarnProNote";
 import { POST_REWARD_DAYS, RECIPE_REWARD_DAYS } from "@/frontend/core/pro/proContent";
 
-export type LoginGateReason = "save" | "create" | "pro" | "earn-post" | "earn-recipe";
+export type LoginGateReason = "save" | "create" | "scan" | "pro" | "earn-post" | "earn-recipe";
 
 // Copy from the web app's SaveMealLoginPrompt. The second half of the title
 // is colored (orange for save, green for create).
@@ -31,6 +31,12 @@ const COPY: Record<LoginGateReason, GateCopy> = {
     highlight: "community!",
     tone: "text-brand-green",
     description: "Sign in to post food finds, share recipes, and join the conversation.",
+  },
+  scan: {
+    title: "Sign in to scan ",
+    highlight: "your ref!",
+    tone: "text-brand-orange",
+    description: "Your free account gets a scan every day. We'll find meals you can cook with what's inside.",
   },
   // Buying Pro (the Pro page): it's tied to the account.
   pro: {

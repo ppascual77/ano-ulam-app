@@ -73,7 +73,7 @@ export type EarnPlace =
 
 type Events = {
   pro_wall_shown: { screen: "browse" | "mood" | "budget" | "pantry" | "see_all"; hidden_count: number };
-  limit_sheet_shown: { kind: "search" | "budget" | "pantry" | "saved_meals" | "narration" };
+  limit_sheet_shown: { kind: "search" | "budget" | "pantry" | "saved_meals" | "narration" | "scan" };
   pro_page_opened: { source: ProSource };
   pro_ad_shown: { feature: string };
   // Earning Pro free: offered, picked, put off, and a post made from it.

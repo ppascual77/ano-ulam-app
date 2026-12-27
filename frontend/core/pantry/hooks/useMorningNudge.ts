@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useSavedMealsForGrocery } from "@/frontend/core/grocery/hooks/useSavedMealsForGrocery";
 import type { SavedMeal } from "@/frontend/core/saved/types";
-import { dayKey, daysBetween, useNudge } from "../store/useNudgeStore";
+import { askableAge, dayKey, daysBetween, useNudge } from "../store/useNudgeStore";
 import { usePantry } from "./usePantry";
 import type { UsedUpMeal } from "../usedUp";
 
@@ -20,7 +20,6 @@ export type NudgeMeal = UsedUpMeal & {
 };
 
 function savedLabel(age: number): string {
-  if (age <= 0) return "Saved today";
   if (age === 1) return "Saved yesterday";
   return `Saved ${age} days ago`;
 }
@@ -29,7 +28,9 @@ function savedLabel(age: number): string {
  * Home's "Cooked any of your saved meals?": saved means "cooking this", so
  * this asks which ones got cooked, then takes them off the list (unsaves
  * them) and what they used up out of the pantry. Only saved meals that use
- * something in the pantry (nothing to take out otherwise). Once a day
+ * something in the pantry (nothing to take out otherwise), and none saved
+ * today: nobody's cooked it yet, and saving from a scan puts its
+ * ingredients in the pantry at once, which would ask right away. Once a day
  * (answered or skipped); after three skips in a row, every three days.
  * Meal plan days tidy the pantry on their own (usePlanDayCleanup).
  */
@@ -50,7 +51,8 @@ export function useMorningNudge() {
     return saved.flatMap((meal) => {
       const ingredients = meal.ingredients ?? [];
       if (!ingredients.some((i) => i.ingredientId && have.has(i.ingredientId))) return [];
-      const age = daysBetween(dayKey(new Date(meal.date_saved)), today);
+      const age = askableAge(meal.date_saved, today);
+      if (age === null) return [];
       return [{ key: meal.saved_id, name: meal.name, ingredients, saved: meal, likely: age >= LIKELY_COOKED_DAYS, savedLabel: savedLabel(age) }];
     });
   }, [saved, pantry, today]);

@@ -10,8 +10,8 @@ import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { TIER_COLOR } from "@/frontend/core/pantry/components/PantryMatchCard";
 import type { MatchTier, MissingIngredient, PantryMealMatch } from "@/frontend/core/pantry/hooks/usePantryMatches";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
-import { useSavedMealActions } from "@/frontend/core/saved/hooks/useSavedMeals";
 import { MatchRow } from "@/frontend/features/pantry/screens/PantryResultsScreen";
+import type { ScanCommit } from "../hooks/useScanCommit";
 import type { ScanRef } from "../hooks/useScanRef";
 import { StageFooter, StageHeader, useRowEntrance } from "./StageParts";
 
@@ -28,21 +28,27 @@ const TIERS: { tier: MatchTier; label: string; hint: string }[] = [
 // can cook", readiest first.
 export function CookStage({
   scan,
+  commit,
   onBack,
   onPlan,
   onOpen,
 }: {
   scan: ScanRef;
+  commit: ScanCommit;
   onBack: () => void;
   onPlan: () => void;
   onOpen: (meal: MealType, match: PantryMealMatch) => void;
 }) {
-  const saved = useSavedMealActions();
   const reduce = useReduceMotion();
   const enter = useRowEntrance();
   const [justAdded, setJustAdded] = useState<Set<string>>(new Set());
   const byId = new Map(scan.meals.map((m) => [m.id, m]));
   const uses = (id: string) => scan.usesByMeal.get(id) ?? [];
+
+  const toggleSave = (meal: MealType) => {
+    const entry = commit.savedFor(meal);
+    void (entry ? commit.unsave(entry) : commit.saveMeal(meal));
+  };
 
   const haveIt = (ing: MissingIngredient) => {
     void Haptics.selectionAsync();
@@ -96,9 +102,9 @@ export function CookStage({
                         last={i === rows.length - 1}
                         yourProtein={null}
                         uses={uses(match.mealId)}
-                        saved={!!saved.savedFor(meal)}
+                        saved={!!commit.savedFor(meal)}
                         justAdded={justAdded}
-                        onToggleSave={() => void saved.toggle(meal)}
+                        onToggleSave={() => toggleSave(meal)}
                         onSaveBurst={() => {}}
                         onHaveIt={haveIt}
                         onPress={() => onOpen(meal, match)}

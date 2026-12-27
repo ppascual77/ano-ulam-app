@@ -7,10 +7,12 @@ import { colors } from "@/frontend/constants/theme";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useDailyLimit, type LimitKind } from "@/frontend/core/pro/dailyLimits";
 import {
+  FREE_DAILY_SCANS,
   FREE_DAILY_SEARCHES,
   FREE_DAILY_SUGGESTIONS,
   GUEST_DAILY_SEARCHES,
   GUEST_DAILY_SUGGESTIONS,
+  PRO_DAILY_SCANS,
 } from "@/frontend/core/pro/proContent";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useSavedMeals } from "@/frontend/core/saved/hooks/useSavedMeals";
@@ -21,7 +23,7 @@ const ALMOST_FULL = 0.8;
 const FILL_MS = 700;
 
 // One meter: label, "8 of 10", a bar that fills to the share used.
-function Meter({ label, used, limit, index, last }: { label: string; used: number; limit: number; index: number; last: boolean }) {
+function Meter({ label, used, limit, index, last, pro = "Pro has no limit." }: { label: string; used: number; limit: number; index: number; last: boolean; pro?: string }) {
   const reduce = useReduceMotion();
   const share = limit > 0 ? Math.min(1, used / limit) : 0;
   const full = share >= ALMOST_FULL;
@@ -43,13 +45,13 @@ function Meter({ label, used, limit, index, last }: { label: string; used: numbe
             Reanimated's animated values). */}
         <Animated.View style={[{ height: "100%", borderRadius: 999, backgroundColor: full ? colors.accent : colors.primary }, fillStyle]} />
       </View>
-      {full && <Text className="mt-1.5 font-inter-semibold text-sub text-accent">{used >= limit ? "All used. Pro has no limit." : "Almost full. Pro has no limit."}</Text>}
+      {full && <Text className="mt-1.5 font-inter-semibold text-sub text-accent">{used >= limit ? "All used." : "Almost full."} {pro}</Text>}
     </View>
   );
 }
 
 // A free account's (or a guest's) limits as meters: saved meals (in total),
-// and today's searches, budget suggestions and pantry matches (reset each
+// and today's searches, budget suggestions, pantry matches and ref scans (reset each
 // day). Re-read whenever Settings comes back into view.
 export function FreeLimitsCard() {
   const { isSignedIn } = useAuth();
@@ -59,28 +61,32 @@ export function FreeLimitsCard() {
     { kind: "search", label: "Searches today", limit: tier(GUEST_DAILY_SEARCHES, FREE_DAILY_SEARCHES) },
     { kind: "budget", label: "Budget suggestions today", limit: tier(GUEST_DAILY_SUGGESTIONS, FREE_DAILY_SUGGESTIONS) },
     { kind: "pantry", label: "Pantry matches today", limit: tier(GUEST_DAILY_SUGGESTIONS, FREE_DAILY_SUGGESTIONS) },
+    { kind: "scan", label: "Ref scans today", limit: FREE_DAILY_SCANS },
   ];
   const search = useDailyLimit("search", kinds[0].limit);
   const budget = useDailyLimit("budget", kinds[1].limit);
   const pantry = useDailyLimit("pantry", kinds[2].limit);
-  const daily = [search, budget, pantry];
+  const scan = useDailyLimit("scan", kinds[3].limit);
+  const daily = [search, budget, pantry, scan];
   useFocusEffect(
     useCallback(() => {
       search.refresh();
       budget.refresh();
       pantry.refresh();
-    }, [search.refresh, budget.refresh, pantry.refresh]),
+      scan.refresh();
+    }, [search.refresh, budget.refresh, pantry.refresh, scan.refresh]),
   );
 
-  const rows = [
+  const rows: { label: string; used: number; limit: number; pro?: string }[] = [
     { label: "Saved meals", used: Math.min(saved.length, SAVED_MEALS_LIMIT), limit: SAVED_MEALS_LIMIT },
-    ...kinds.map((k, i) => ({ label: k.label, used: daily[i].left == null ? 0 : Math.max(0, k.limit - daily[i].left!), limit: k.limit })),
+    // Guests sign in to scan, so they have no scan meter.
+    ...kinds.filter((k) => isSignedIn || k.kind !== "scan").map((k, i) => ({ label: k.label, used: daily[i].left == null ? 0 : Math.max(0, k.limit - daily[i].left!), limit: k.limit, pro: k.kind === "scan" ? `Pro gets ${PRO_DAILY_SCANS}.` : undefined })),
   ];
 
   return (
     <View className="rounded-2xl border border-ink-emphasis/10 px-5 py-1">
       {rows.map((r, i) => (
-        <Meter key={r.label} label={r.label} used={r.used} limit={r.limit} index={i} last={i === rows.length - 1} />
+        <Meter key={r.label} label={r.label} used={r.used} limit={r.limit} index={i} last={i === rows.length - 1} pro={r.pro} />
       ))}
     </View>
   );

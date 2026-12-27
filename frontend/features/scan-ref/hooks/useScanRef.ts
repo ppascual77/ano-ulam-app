@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getIngredientCatalog, getMealIngredientIndex, type CatalogIngredient } from "@/api/meals";
 import { useRealMeals } from "@/frontend/core/meals/hooks/useRealMeals";
@@ -9,21 +9,26 @@ import { pantryName } from "@/frontend/core/pantry/pantryName";
 import type { PantryIngredient } from "@/frontend/core/pantry/types";
 import { usePlannerPool } from "@/frontend/features/meal-planner/hooks/usePlannerPool";
 import { MISSED_SUGGESTIONS, SAMPLE_DETECTIONS, SAMPLE_PANTRY } from "../mock/sampleScan";
+import { useScanSessionStore } from "../store/useScanSessionStore";
 import { buildScanPlan } from "../utils/buildScanPlan";
+import type { Source, SourceOf } from "../utils/scanPantryChange";
 
 const PLAN_SERVINGS = 2;
-
-/** Where an ingredient comes from, in the meal sheet. */
-export type Source = "ref" | "added" | "pantry";
+const NO_PANTRY: PantryIngredient[] = [];
 
 // The scan's list (what was found, minus removals, plus adds) and what comes
-// of it: the By Pantry matches (usePantryMatches, over the list and the saved
-// pantry together) and the 5-day plan. Nothing here is saved: the list lives
-// as long as the screen does.
+// of it: the By Pantry matches (usePantryMatches, over the list and the
+// pantry together) and the 5-day plan. Looking changes nothing; saving is
+// useScanCommit's.
 export function useScanRef() {
-  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  const [added, setAdded] = useState<PantryIngredient[]>([]);
-  const { data: savedPantry = [] } = usePantry();
+  const { day, removed, added, basics, begin, change, decideBasics } = useScanSessionStore();
+  const { data: pantry = NO_PANTRY, isSuccess: pantryReady } = usePantry();
+  // Decided once per scan: saving a meal fills the pantry, and the rest of
+  // the basics still count.
+  useEffect(() => {
+    if (day && basics === null && pantryReady) decideBasics(pantry.length === 0);
+  }, [day, basics, pantryReady, pantry.length, decideBasics]);
+
   // Both shared with By Pantry (same query keys).
   const { data: catalog, isLoading: loadingCatalog } = useQuery({ queryKey: ["ingredients", "matching"], queryFn: getIngredientCatalog, staleTime: 10 * 60 * 1000 });
   const { data: index } = useQuery({ queryKey: ["meals", "ingredient-index"], queryFn: getMealIngredientIndex, staleTime: 5 * 60 * 1000 });
@@ -31,54 +36,56 @@ export function useScanRef() {
   const { pool } = usePlannerPool();
 
   const byName = useMemo(() => new Map((catalog ?? []).map((row) => [row.canonical_name, row])), [catalog]);
-  const items = useMemo(() => SAMPLE_DETECTIONS.filter((d) => !removed.has(d.key)), [removed]);
-  const pantry = useMemo(
-    () => (savedPantry.length > 0 ? savedPantry.map((p) => ({ label: pantryName(p.name), names: [p.name] })) : SAMPLE_PANTRY),
-    [savedPantry],
-  );
+  const byId = useMemo(() => new Map((catalog ?? []).map((row) => [row.id, row])), [catalog]);
+  const items = useMemo(() => SAMPLE_DETECTIONS.filter((d) => !removed.includes(d.key)), [removed]);
 
-  const { have, sources, labels } = useMemo(() => {
-    const sources = new Map<string, Source>();
-    const labels = new Map<string, string>();
+  const { have, sources } = useMemo(() => {
+    const sources = new Map<string, { source: Source; label: string }>();
     const have: PantryIngredient[] = [];
-    const put = (name: string, source: Source, label?: string) => {
-      const row = byName.get(name);
-      if (!row || sources.has(row.id)) return;
-      sources.set(row.id, source);
-      if (label) labels.set(row.id, label);
-      have.push({ id: row.id, name: row.canonical_name });
+    // First one in wins: chicken in the photo and in the pantry is one
+    // chicken, seen in the ref.
+    const put = (item: PantryIngredient, source: Source, label: string) => {
+      if (sources.has(item.id)) return;
+      sources.set(item.id, { source, label });
+      have.push(item);
     };
-    items.forEach((d) => d.names.forEach((n) => put(n, "ref", d.label)));
-    added.forEach((a) => put(a.name, "added", pantryName(a.name)));
-    pantry.forEach((p) => p.names.forEach((n) => put(n, "pantry")));
-    return { have, sources, labels };
-  }, [items, added, pantry, byName]);
+    const putNamed = (names: string[], source: Source, label: string) =>
+      names.forEach((n) => {
+        const row = byName.get(n);
+        if (row) put({ id: row.id, name: row.canonical_name }, source, label);
+      });
+    items.forEach((d) => putNamed(d.names, "ref", d.label));
+    added.forEach((a) => put(a, "added", pantryName(a.name)));
+    pantry.forEach((p) => put(p, "pantry", pantryName(p.name)));
+    SAMPLE_PANTRY.filter((p) => basics?.includes(p.label)).forEach((p) => putNamed(p.names, "basic", p.label));
+    return { have, sources };
+  }, [items, added, pantry, basics, byName]);
+
+  // Where an ingredient is, directly or through a generic item ("Chicken"
+  // is behind any fresh cut, as in matchMeals). null: they don't have it.
+  const sourceOf: SourceOf = useMemo(() => {
+    const groups = new Map<string, { source: Source; label: string }>();
+    for (const p of have) {
+      for (const g of pantryProteinGroups([{ name: p.name, category: byId.get(p.id)?.category }])) if (!groups.has(g)) groups.set(g, sources.get(p.id)!);
+    }
+    return (id) => {
+      const row = byId.get(id);
+      const group = proteinGroupOf(row?.canonical_name, row?.category);
+      return sources.get(id) ?? (group ? groups.get(group) : undefined) ?? null;
+    };
+  }, [have, sources, byId]);
 
   const matches = usePantryMatches(have);
 
-  // The scanned (or just added) items each meal uses, by label. A generic
-  // "Chicken" is behind any fresh cut, as in matchMeals.
+  // The scanned (or just added) items each meal uses, by label.
   const usesByMeal = useMemo(() => {
-    const catalogById = new Map((catalog ?? []).map((row) => [row.id, row]));
-    const groupLabels = new Map<string, string>();
-    for (const p of have) {
-      const source = sources.get(p.id);
-      if (source === "pantry") continue;
-      for (const g of pantryProteinGroups([{ name: p.name, category: catalogById.get(p.id)?.category }])) groupLabels.set(g, labels.get(p.id) ?? pantryName(p.name));
-    }
     const map = new Map<string, string[]>();
     for (const meal of index ?? []) {
-      const used = new Set<string>();
-      for (const mi of meal.meal_ingredients) {
-        const source = sources.get(mi.ingredient_id);
-        const group = proteinGroupOf(mi.ingredient?.canonical_name, mi.ingredient?.category);
-        const label = source && source !== "pantry" ? labels.get(mi.ingredient_id) : !source && group ? groupLabels.get(group) : undefined;
-        if (label) used.add(label);
-      }
-      map.set(meal.id, [...used]);
+      const from = meal.meal_ingredients.map((mi) => sourceOf(mi.ingredient_id));
+      map.set(meal.id, [...new Set(from.flatMap((f) => (f && (f.source === "ref" || f.source === "added") ? [f.label] : [])))]);
     }
     return map;
-  }, [index, catalog, have, sources, labels]);
+  }, [index, sourceOf]);
 
   const plan = useMemo(
     () => buildScanPlan({ matches: matches.results, pool, scannedUses: (id) => usesByMeal.get(id)?.length ?? 0, servings: PLAN_SERVINGS }),
@@ -90,29 +97,40 @@ export function useScanRef() {
     [byName, sources],
   );
 
+  const add = useCallback(
+    (item: PantryIngredient) => {
+      const now = useScanSessionStore.getState();
+      // Something removed by mistake: put the found item back.
+      const found = SAMPLE_DETECTIONS.find((d) => d.names.includes(item.name));
+      if (found) return change({ removed: now.removed.filter((k) => k !== found.key) });
+      if (!now.added.some((p) => p.id === item.id)) change({ added: [...now.added, item] });
+    },
+    [change],
+  );
+
   return {
+    begin,
     items,
     added,
     pantry,
-    /** Items on the list, pantry included. */
-    count: items.length + added.length + pantry.length,
-    removedCount: removed.size,
-    remove: (key: string) => setRemoved((prev) => new Set(prev).add(key)),
-    restore: () => setRemoved(new Set()),
-    add: (item: PantryIngredient) => {
-      // Something removed by mistake: put the found item back.
-      const found = SAMPLE_DETECTIONS.find((d) => d.names.includes(item.name));
-      if (found) return setRemoved((prev) => new Set([...prev].filter((k) => k !== found.key)));
-      setAdded((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
-    },
-    removeAdded: (id: string) => setAdded((prev) => prev.filter((p) => p.id !== id)),
+    pantryReady,
+    basics: basics ?? [],
+    /** Items on the list, pantry and basics included. */
+    count: items.length + added.length + pantry.length + (basics?.length ?? 0),
+    removedCount: removed.length,
+    remove: (key: string) => change({ removed: [...removed, key] }),
+    restore: () => change({ removed: [] }),
+    add,
+    removeAdded: (id: string) => change({ added: added.filter((p) => p.id !== id) }),
+    removeBasic: (label: string) => change({ basics: (basics ?? []).filter((b) => b !== label) }),
     catalog,
     loadingCatalog,
     suggestions,
     sources,
+    sourceOf,
     matches,
     meals: meals ?? [],
-    isLoading: matches.isLoading || loadingMeals,
+    isLoading: matches.isLoading || loadingMeals || basics === null,
     usesByMeal,
     plan,
   };

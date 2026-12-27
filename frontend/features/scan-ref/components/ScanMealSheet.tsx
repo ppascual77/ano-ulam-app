@@ -1,35 +1,55 @@
-import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { useQuery } from "@tanstack/react-query";
-import Animated, { FadeIn } from "react-native-reanimated";
-import { Check, CookingPot } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import Animated from "react-native-reanimated";
+import { Check, CookingPot, ShoppingCart } from "lucide-react-native";
 import { AppText, BottomSheet, Breathing, Button } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
-import { groceryName } from "@/frontend/core/grocery/utils/groceryLabels";
+import { buildGroceryList, type GroceryItem } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { mealDetailQuery, toFullMeal } from "@/frontend/core/meals/mealDetailQuery";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { resolveMealImage } from "@/frontend/core/meals/resolveMealImage";
 import { resumeCookStep } from "@/frontend/core/meals/store/useCookResume";
 import type { PantryMealMatch } from "@/frontend/core/pantry/matching";
-import type { ScanRef, Source } from "../hooks/useScanRef";
+import type { ScanCommit } from "../hooks/useScanCommit";
+import type { ScanRef } from "../hooks/useScanRef";
+import { isWater, type Source } from "../utils/scanPantryChange";
 import { useRowEntrance } from "./StageParts";
 
-const SOURCE_LABEL: Record<Source, string> = { ref: "In your ref", added: "You added", pantry: "Pantry" };
-const WATER = /^water$/i;
+const SOURCE_LABEL: Record<Source, string> = { ref: "In your ref", added: "You added", basic: "At home", pantry: "At home" };
 const PHOTO_HEIGHT = 200;
+const NONE: ReadonlySet<string> = new Set();
 
 export type OpenedMeal = { meal: MealType; match: PantryMealMatch };
 
-// A quick look before cooking: which ingredients are in the ref, in the
-// pantry, or still needed. Its buttons lead to the real cook mode and meal
-// details, once it has slid away (two Modals can't stack).
-export function ScanMealSheet({ opened, scan, onClose, onRecipe }: { opened: OpenedMeal | null; scan: ScanRef; onClose: () => void; onRecipe: (meal: MealType) => void }) {
+// A quick look before cooking: what each ingredient needs, and whether it's
+// at home. A photo can't tell how much is left, so a tap switches a row
+// between home and "Need". Its buttons act once it has slid away (two Modals
+// can't stack).
+export function ScanMealSheet({
+  opened,
+  scan,
+  commit,
+  onClose,
+  onRecipe,
+}: {
+  opened: OpenedMeal | null;
+  scan: ScanRef;
+  commit: ScanCommit;
+  onClose: () => void;
+  onRecipe: (meal: MealType) => void;
+}) {
   // Kept through the close slide, so the content doesn't vanish early.
   const [shown, setShown] = useState(opened);
+  // Marked "Need" by hand, for this meal.
+  const [need, setNeed] = useState(NONE);
   useEffect(() => {
-    if (opened) setShown(opened);
+    if (!opened) return;
+    setShown(opened);
+    setNeed(NONE);
   }, [opened]);
   const after = useRef<(() => void) | null>(null);
   const enter = useRowEntrance();
@@ -40,12 +60,24 @@ export function ScanMealSheet({ opened, scan, onClose, onRecipe }: { opened: Ope
     onClose();
   };
 
-  const missing = new Set(shown?.match.missing.map((m) => m.id));
-  // One row per ingredient, what's missing last.
-  const rows = [...new Map((full?.ingredients ?? []).filter((i) => i.ingredientId && !WATER.test(i.name)).map((i) => [i.ingredientId as string, i])).values()].sort(
-    (a, b) => Number(missing.has(a.ingredientId!)) - Number(missing.has(b.ingredientId!)),
-  );
-  const total = shown ? shown.match.have + shown.match.need : 0;
+  // The grocery list's own items, so this says what the list will.
+  const items = useMemo(() => (full ? buildGroceryList([full]).filter((i) => !isWater(i)) : []), [full]);
+  const change = commit.changeFor(items, need);
+  const buying = new Set(change.toBuy.map((i) => i.id));
+  // What's missing last, in the order it opened with: a tap doesn't move it.
+  const startsMissing = new Set(shown?.match.missing.map((m) => m.id));
+  const rows = [...items].sort((a, b) => Number(startsMissing.has(a.ingredientId ?? "")) - Number(startsMissing.has(b.ingredientId ?? "")));
+  const home = items.length - buying.size;
+  const saved = !!shown && !!commit.savedFor(shown.meal);
+
+  const toggle = (item: GroceryItem) => {
+    const id = item.ingredientId;
+    if (!id) return;
+    void Haptics.selectionAsync();
+    if (!buying.has(item.id)) return setNeed((prev) => new Set(prev).add(id));
+    if (need.has(id)) return setNeed((prev) => new Set([...prev].filter((n) => n !== id)));
+    scan.add({ id, name: item.canonicalName });
+  };
 
   return (
     <BottomSheet
@@ -66,49 +98,68 @@ export function ScanMealSheet({ opened, scan, onClose, onRecipe }: { opened: Ope
             <AppText variant="sectionTitle" dot>
               {shown.meal.name}
             </AppText>
-            <Text className="mt-0.5 font-inter-regular text-body text-ink-subtle">
-              <Text className="font-inter-bold text-primary">
-                {shown.match.have} of {total}
-              </Text>{" "}
-              ingredients at home{shown.match.need === 0 ? ". Ready to cook." : ""}
-            </Text>
-            <View className="mt-3">
-              {rows.length === 0 ? (
-                <Breathing className="gap-3 py-2">
-                  {Array.from({ length: Math.min(total, 6) }, (_, i) => (
-                    <View key={i} className="h-7 rounded-lg bg-ink-emphasis/5" />
-                  ))}
-                </Breathing>
-              ) : (
-                rows.map((ing, i) => {
-                  const need = missing.has(ing.ingredientId!);
-                  // Had through a generic item ("Chicken" for a whole one).
-                  const source = scan.sources.get(ing.ingredientId!) ?? "ref";
-                  return (
-                    <Animated.View key={ing.ingredientId} entering={enter(i)}>
-                      <View className={`min-h-11 flex-row items-center gap-3 py-2 ${i > 0 ? "border-t border-ink-emphasis/5" : ""}`}>
-                        {need ? (
-                          <View className="h-6 w-6 rounded-full border-2 border-accent/50" />
-                        ) : (
-                          <Animated.View entering={FadeIn.delay(180 + i * 45).duration(200)}>
+            {items.length === 0 ? (
+              <Breathing className="gap-3 py-4">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <View key={i} className="h-7 rounded-lg bg-ink-emphasis/5" />
+                ))}
+              </Breathing>
+            ) : (
+              <>
+                <Text className="mt-0.5 font-inter-regular text-body text-ink-subtle">
+                  <Text className="font-inter-bold text-primary">
+                    {home} of {items.length}
+                  </Text>{" "}
+                  at home. Amounts are for {full?.serving_size ?? 1}. Not enough of something? Tap it.
+                </Text>
+                <View className="mt-3">
+                  {rows.map((item, i) => {
+                    const buy = buying.has(item.id);
+                    const source = (item.ingredientId ? scan.sourceOf(item.ingredientId)?.source : undefined) ?? "pantry";
+                    return (
+                      <Animated.View key={item.id} entering={enter(i)}>
+                        <Pressable
+                          onPress={() => toggle(item)}
+                          accessibilityRole="switch"
+                          accessibilityState={{ checked: !buy }}
+                          accessibilityLabel={`${item.name}, ${item.qty}. ${buy ? "Need" : SOURCE_LABEL[source]}`}
+                          className={`min-h-11 flex-row items-center gap-3 py-2 active:opacity-60 ${i > 0 ? "border-t border-ink-emphasis/5" : ""}`}
+                        >
+                          {buy ? (
+                            <View className="h-6 w-6 rounded-full border-2 border-accent/50" />
+                          ) : (
                             <View className="h-6 w-6 items-center justify-center rounded-full bg-tinted-bg">
                               <Check color={colors.primary} size={13} strokeWidth={3} />
                             </View>
-                          </Animated.View>
-                        )}
-                        <Text className="flex-1 font-inter-semibold text-body text-ink-emphasis">{groceryName(ing.name, ing.displayName)}</Text>
-                        <Text className={`text-small ${need ? "font-inter-bold text-accent" : source === "pantry" ? "font-inter-regular text-ink-subtle" : "font-inter-semibold text-primary"}`}>
-                          {need ? "Need" : SOURCE_LABEL[source]}
-                        </Text>
-                      </View>
-                    </Animated.View>
-                  );
-                })
-              )}
-            </View>
+                          )}
+                          <View className="flex-1">
+                            <Text className="font-inter-semibold text-body text-ink-emphasis">{item.name}</Text>
+                            <Text numberOfLines={1} className="font-inter-regular text-small text-ink-subtle">
+                              {item.qty}
+                            </Text>
+                          </View>
+                          <Text className={`text-small ${buy ? "font-inter-bold text-accent" : source === "ref" || source === "added" ? "font-inter-semibold text-primary" : "font-inter-regular text-ink-subtle"}`}>
+                            {buy ? "Need" : SOURCE_LABEL[source]}
+                          </Text>
+                        </Pressable>
+                      </Animated.View>
+                    );
+                  })}
+                </View>
+              </>
+            )}
             <View className="mt-4 gap-2.5">
               <Button label="Start cooking" icon={<CookingPot color={colors.white} size={20} />} onPress={() => leave(() => shown.meal.id && resumeCookStep(shown.meal.id, 0))} />
-              <Button label="See full recipe" variant="muted" onPress={() => leave(() => onRecipe(shown.meal))} />
+              <Button
+                label={`${saved ? "Update my list" : "Save"}${buying.size > 0 ? `, ${buying.size} to buy` : ""}`}
+                variant="outline"
+                icon={<ShoppingCart color={colors.primary} size={18} />}
+                disabled={items.length === 0}
+                onPress={() => leave(() => void commit.saveMeal(shown.meal, need))}
+              />
+              <Pressable onPress={() => leave(() => onRecipe(shown.meal))} accessibilityRole="button" hitSlop={8} className="items-center py-2 active:opacity-60">
+                <Text className="font-inter-semibold text-body text-ink-subtle">See full recipe</Text>
+              </Pressable>
             </View>
           </View>
         </View>

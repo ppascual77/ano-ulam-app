@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, View } from "react-native";
 import { router } from "expo-router";
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
-import { Screen } from "@/frontend/components/ui";
+import { CalendarCheck } from "lucide-react-native";
+import { Button, ConfirmSheet, Screen } from "@/frontend/components/ui";
 import { showGlobalToast } from "@/frontend/components/ui/GlobalToast";
+import { colors } from "@/frontend/constants/theme";
 import { usePlanGroceryList } from "@/frontend/core/grocery/hooks/usePlanGroceryList";
 import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDetailSheet";
 import { useMealDetail } from "@/frontend/core/meals/hooks/useMealDetail";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import type { PantryMealMatch } from "@/frontend/core/pantry/matching";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
+import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { GeneratingView } from "@/frontend/features/meal-planner/components/GeneratingView";
 import { CameraStage } from "../components/CameraStage";
 import { CookStage } from "../components/CookStage";
@@ -18,12 +21,19 @@ import { PlanStage } from "../components/PlanStage";
 import { ReviewStage } from "../components/ReviewStage";
 import { ScanMealSheet, type OpenedMeal } from "../components/ScanMealSheet";
 import { StageHeader } from "../components/StageParts";
+import { useScanCommit } from "../hooks/useScanCommit";
+import { useScanLimit } from "../hooks/useScanLimit";
 import { useScanRef } from "../hooks/useScanRef";
+import { useScanSessionStore } from "../store/useScanSessionStore";
+import type { ScanPlan } from "../utils/buildScanPlan";
+import { isWater } from "../utils/scanPantryChange";
 
-type Stage = "camera" | "review" | "cook" | "building" | "plan" | "grocery";
-// Where Back goes from each stage (camera leaves the screen).
-const BACK: Record<Exclude<Stage, "camera">, Stage> = { review: "camera", cook: "review", building: "review", plan: "review", grocery: "plan" };
+type Stage = "opening" | "camera" | "review" | "cook" | "building" | "plan" | "grocery";
+// Where Back goes from each stage; the others leave the screen (a scan
+// stays for the day, so leaving loses nothing).
+const BACK: Partial<Record<Stage, Stage>> = { cook: "review", building: "review", plan: "review", grocery: "plan" };
 const SLIDE_MS = 260;
+const NONE: ReadonlySet<string> = new Set();
 
 const BUILD_STEPS = (count: number) => [
   { title: "Reading your list", detail: `Going through ${count} items`, doneDetail: `${count} items, pantry included` },
@@ -32,17 +42,40 @@ const BUILD_STEPS = (count: number) => [
   { title: "Writing your grocery list", detail: "Only what's missing", doneDetail: "Left off what you have" },
 ];
 
-// MOCK (see mock/sampleScan): "Scan my ref". Camera, check the list, then
-// Cook now (By Pantry's matches) or Plan my week (5 days and what to buy).
+// "Scan my ref": camera, check the list, then Cook now (By Pantry's matches)
+// or Plan my week (5 days and what to buy). Only the photo and what it finds
+// are MOCK (see mock/sampleScan); saving a meal or keeping the plan is real.
+// Today's scan reopens on its list instead of the camera.
 export default function ScanRefScreen() {
   const scan = useScanRef();
+  const commit = useScanCommit(scan);
+  const limit = useScanLimit(() => setAt({ stage: "review", forward: false }));
+  const isPro = useIsPro();
   const reduce = useReduceMotion();
-  const [{ stage, forward }, setAt] = useState<{ stage: Stage; forward: boolean }>({ stage: "camera", forward: true });
+  const [{ stage, forward }, setAt] = useState<{ stage: Stage; forward: boolean }>({ stage: "opening", forward: true });
   const [opened, setOpened] = useState<OpenedMeal | null>(null);
   const detail = useMealDetail();
+  // The plan as it was built: adding or saving things doesn't reshuffle it.
+  const [built, setBuilt] = useState<ScanPlan | null>(null);
+  // "+ To buy" on the plan's list: at home, but not enough of it.
+  const [need, setNeed] = useState(NONE);
+  const [confirming, setConfirming] = useState(false);
+  const [keeping, setKeeping] = useState(false);
+  const confirmed = useRef(false);
+
+  useEffect(() => {
+    const { load } = useScanSessionStore.getState();
+    void load().then(() => setAt({ stage: useScanSessionStore.getState().day ? "review" : "camera", forward: true }));
+  }, []);
 
   const go = (next: Stage) => setAt({ stage: next, forward: true });
-  const back = () => (stage === "camera" ? router.back() : setAt({ stage: BACK[stage], forward: false }));
+  // Opened from a link, there's nothing behind it.
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/home"));
+  const back = () => {
+    const to = BACK[stage];
+    if (to) setAt({ stage: to, forward: false });
+    else leave();
+  };
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       back();
@@ -53,25 +86,58 @@ export default function ScanRefScreen() {
 
   // Fetched as soon as the plan is being built, so the count and list are in.
   const planning = stage === "building" || stage === "plan" || stage === "grocery";
-  const plan = scan.plan?.plan ?? null;
+  const scanPlan = stage === "building" ? scan.plan : built;
+  const plan = scanPlan?.plan ?? null;
   const allDays = useMemo(() => plan?.days.map((_, i) => i) ?? [], [plan]);
   const grocery = usePlanGroceryList(plan, allDays, planning);
-  // Exactly what the plan's meals are missing, by the same match that chose
-  // them, so the list and each meal's "Buy" line always agree.
-  const toBuy = useMemo(() => {
-    const missing = new Set([...(scan.plan?.byMeal.values() ?? [])].flatMap((m) => m.missing.map((ing) => ing.id)));
-    return { count: missing.size, items: grocery.items.filter((i) => i.ingredientId && missing.has(i.ingredientId)) };
-  }, [scan.plan, grocery.items]);
+  const change = commit.changeFor(grocery.items, need);
+  const buying = new Set(change.toBuy.map((i) => i.id));
+  const atHome = grocery.items.filter((i) => !buying.has(i.id) && !isWater(i));
+
+  const keepPlan = async () => {
+    if (!plan) return;
+    setKeeping(true);
+    const kept = await commit.keepPlan(plan, grocery.items, need);
+    setKeeping(false);
+    // Home, with the toast: the plan and its list are in their own places now.
+    if (kept) leave();
+  };
+  // A whole planned week is Pro, as in the Meal Planner.
+  const onKeep = () => {
+    if (!isPro) return router.push({ pathname: "/pro", params: { source: "scan_plan" } });
+    if (commit.currentPlan) return setConfirming(true);
+    void keepPlan();
+  };
+  const keep = (
+    <Button
+      label={isPro ? "Keep this plan" : "Keep this plan with Pro"}
+      icon={<CalendarCheck color={colors.white} size={18} />}
+      loading={keeping}
+      disabled={keeping || grocery.loading || !commit.planReady}
+      onPress={onKeep}
+    />
+  );
 
   const open = (meal: MealType, match: PantryMealMatch) => setOpened({ meal, match });
-  const entering = reduce || stage === "camera" || stage === "building" ? FadeIn.duration(220) : (forward ? FadeInRight : FadeInLeft).duration(SLIDE_MS);
+  const entering = reduce || stage === "opening" || stage === "camera" || stage === "building" ? FadeIn.duration(220) : (forward ? FadeInRight : FadeInLeft).duration(SLIDE_MS);
 
   return (
     <Screen padded={false} edges={stage === "camera" ? [] : ["top"]} dismissKeyboardOnTap={false}>
       <Animated.View key={stage} entering={entering} style={{ flex: 1 }}>
-        {stage === "camera" && <CameraStage onClose={back} onDone={() => go("review")} />}
-        {stage === "review" && <ReviewStage scan={scan} onBack={back} onCook={() => go("cook")} onPlan={() => go("building")} />}
-        {stage === "cook" && <CookStage scan={scan} onBack={back} onPlan={() => go("building")} onOpen={open} />}
+        {stage === "camera" && (
+          <CameraStage
+            note={limit.note}
+            onShoot={async () => {
+              const ok = await limit.take();
+              if (ok) scan.begin();
+              return ok;
+            }}
+            onClose={back}
+            onDone={() => go("review")}
+          />
+        )}
+        {stage === "review" && <ReviewStage scan={scan} onBack={back} onRescan={() => go("camera")} onCook={() => go("cook")} onPlan={() => go("building")} />}
+        {stage === "cook" && <CookStage scan={scan} commit={commit} onBack={back} onPlan={() => go("building")} onOpen={open} />}
         {stage === "building" && (
           <View className="flex-1">
             <StageHeader title="Plan my week" subtitle="From your ref first, then the rest of the catalog" onBack={back} />
@@ -83,18 +149,58 @@ export default function ScanRefScreen() {
               subtitle="Building five days around what's in your ref."
               failed={!plan}
               onDone={() => {
-                if (plan) return go("plan");
+                if (scan.plan) {
+                  setBuilt(scan.plan);
+                  setNeed(NONE);
+                  return go("plan");
+                }
                 showGlobalToast({ message: "Not enough meals use these. Add a few more items.", tone: "error" });
                 back();
               }}
             />
           </View>
         )}
-        {stage === "plan" && <PlanStage scan={scan} buyCount={toBuy.count} onBack={back} onGrocery={() => go("grocery")} onOpen={open} />}
-        {stage === "grocery" && <GroceryStage items={toBuy.items} loading={grocery.loading} onBack={back} onDone={() => router.back()} />}
+        {stage === "plan" && built && <PlanStage scan={scan} scanPlan={built} buyCount={change.toBuy.length} keep={keep} onBack={back} onGrocery={() => go("grocery")} onOpen={open} />}
+        {stage === "grocery" && (
+          <GroceryStage
+            toBuy={change.toBuy}
+            atHome={atHome}
+            loading={grocery.loading}
+            keep={keep}
+            onOutOf={(item) => item.ingredientId && setNeed((prev) => new Set(prev).add(item.ingredientId!))}
+            onBack={back}
+          />
+        )}
       </Animated.View>
-      <ScanMealSheet opened={opened} scan={scan} onClose={() => setOpened(null)} onRecipe={detail.open} />
+      <ScanMealSheet
+        opened={opened}
+        scan={scan}
+        commit={commit}
+        onClose={() => setOpened(null)}
+        onRecipe={(meal) => {
+          commit.watch(meal);
+          detail.open(meal);
+        }}
+      />
       <MealDetailSheet meal={detail.meal} loading={detail.loading} onClose={detail.close} pantryIds={scan.matches.coveredIds} />
+      <ConfirmSheet
+        visible={confirming}
+        title="Replace your current plan?"
+        body="You can have one plan at a time. This one starts today."
+        confirmLabel="Replace"
+        cancelLabel="Keep mine"
+        tone="primary"
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          confirmed.current = true;
+          setConfirming(false);
+        }}
+        onClosed={() => {
+          if (confirmed.current) void keepPlan();
+          confirmed.current = false;
+        }}
+      />
+      {limit.sheet}
     </Screen>
   );
 }

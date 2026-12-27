@@ -526,22 +526,22 @@ can't open the app until it has `expo-updates`, so use Expo Go until the next de
       Pantry right away. The first tick in an app session says "X added to your pantry" (Undo
       unticks it and takes it out).
 - [ ] **Untick** (in the cart): "X is back on your list", out of the pantry. Undo re-ticks it.
-- [ ] **Close and reopen:** what you ticked is now under **In your pantry** ("N items you already have"), not
+- [ ] **Close and reopen:** what you ticked is now under **At home** ("N items you already have"), not
       in the total or the left/picked counts. Same on the other tab (saved and plan share the
       pantry).
 - [ ] **Removed from the pantry goes back to To buy:** remove an item in Profile → Pantry, open
       the list: it's under To buy. (The bug from 2026-11-17.)
-- [ ] **+ To buy** on an In your pantry row: to To buy and out of the pantry ("X moved to To buy"); Undo
+- [ ] **+ To buy** on an At home row: to To buy and out of the pantry ("X moved to To buy"); Undo
       puts it back.
 - [ ] **Different names:** with "Vinegar" in the pantry, a recipe's "Coconut vinegar" sits under
-      In your pantry with "Using your Vinegar" under it (Profile's preview too).
+      At home with "Using your Vinegar" under it (Profile's preview too).
 - [ ] **Free plan, day 2 or later:** Home's planner card says "Day 2 of your plan is Pro" and
       opens the plan with the later days locked. **A plan that ended** (overnight, or after
       moving the date) opens the setup screen, budget and people filled in.
 - [ ] **Fast ticking:** tick 6 to 8 items quickly, close the app within a second or two, reopen.
       The pantry has exactly those.
 - [ ] Meal Planner's day / whole plan switch: an item ticked in one shows in the cart in the other
-      during the visit, In your pantry after. A new plan starts with whatever is in the pantry.
+      during the visit, At home after. A new plan starts with whatever is in the pantry.
 - [ ] Water never shows. Home's cart badge matches the sheet's To buy. Ticking the last item still
       plays the all-done moment.
 
@@ -599,7 +599,7 @@ Make a plan, tick its items on the plan's grocery list, then move the phone's da
 - [ ] **Continue without an account:** the ticked basics are in Profile → Pantry.
 - [ ] **Sign in with Google:** the basics end up on the account's pantry (check the database).
       Cancel sign-in, then continue as guest: there, not doubled.
-- [ ] A grocery list for a meal with soy sauce or garlic puts them under In your pantry, not To buy.
+- [ ] A grocery list for a meal with soy sauce or garlic puts them under At home, not To buy.
 
 **Price Watch "went up" board**
 
@@ -611,7 +611,7 @@ Make a plan, tick its items on the plan's grocery list, then move the phone's da
 **Across all of it**
 
 - [ ] **Guest to account:** a guest's pantry (onboarding basics, anything ticked) moves to the
-      account on sign-in, and the grocery list shows those items under In your pantry.
+      account on sign-in, and the grocery list shows those items under At home.
 - [ ] **Bigger / Largest text:** both steps of the nudge sheet, the plan-day note and the basics
       slide don't clip; long meal names cut off on one line.
 - [ ] **Reduce motion:** row fade-ins and the nudge's sideways step become plain fades or none.

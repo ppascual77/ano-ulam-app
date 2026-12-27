@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ArrowRight, CookingPot, ShoppingCart, type LucideIcon } from "lucide-react-native";
@@ -6,12 +7,13 @@ import { RollingText } from "@/frontend/components/ui/RollingText";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
-import type { PantryMealMatch } from "@/frontend/core/pantry/matching";
+import type { MissingIngredient, PantryMealMatch } from "@/frontend/core/pantry/matching";
 import { pantryNameLower } from "@/frontend/core/pantry/pantryName";
 import { MealImage } from "@/frontend/features/meal-planner/components/ImagePlaceholder";
 import { CARD_SHADOW } from "@/frontend/features/meal-planner/components/PlannerInputs";
 import { SLOT_LABELS, dayLabel, monthDay } from "@/frontend/features/meal-planner/utils/generatePlan";
 import type { ScanRef } from "../hooks/useScanRef";
+import type { ScanPlan } from "../utils/buildScanPlan";
 import { StageFooter, StageHeader, useRowEntrance } from "./StageParts";
 
 const BUY_SHOWN = 3;
@@ -28,9 +30,9 @@ function Stat({ Icon, value, label }: { Icon: LucideIcon; value: number; label: 
   );
 }
 
-function buyLine(match: PantryMealMatch) {
-  const names = match.missing.slice(0, BUY_SHOWN).map((m) => pantryNameLower(m.name));
-  const more = match.missing.length - names.length;
+function buyLine(missing: MissingIngredient[]) {
+  const names = missing.slice(0, BUY_SHOWN).map((m) => pantryNameLower(m.name));
+  const more = missing.length - names.length;
   return `Buy ${names.join(", ")}${more > 0 ? ` +${more}` : ""}`;
 }
 
@@ -38,22 +40,28 @@ function buyLine(match: PantryMealMatch) {
 // it still needs.
 export function PlanStage({
   scan,
+  scanPlan,
   buyCount,
+  keep,
   onBack,
   onGrocery,
   onOpen,
 }: {
   scan: ScanRef;
+  scanPlan: ScanPlan;
   buyCount: number;
+  /** The "Keep this plan" button. */
+  keep: ReactNode;
   onBack: () => void;
   onGrocery: () => void;
   onOpen: (meal: MealType, match: PantryMealMatch) => void;
 }) {
   const enter = useRowEntrance();
-  if (!scan.plan) return null;
-  const { plan, byMeal } = scan.plan;
+  const { plan, byMeal } = scanPlan;
+  // As the list is now: something added from a meal's sheet counts at once.
+  const matchOf = (id: string) => scan.matches.results.find((r) => r.mealId === id) ?? byMeal.get(id)!;
   const cards = new Map(scan.meals.map((m) => [m.id, m]));
-  const ready = [...byMeal.values()].filter((m) => m.tier === "cookNow").length;
+  const ready = [...byMeal.keys()].filter((id) => matchOf(id).tier === "cookNow").length;
   return (
     <View className="flex-1">
       <StageHeader title="Your 5 days, from your ref" subtitle={`Lunch and dinner for ${plan.servings}`} onBack={onBack} />
@@ -70,7 +78,7 @@ export function PlanStage({
                 <Text className="font-inter-regular text-small text-ink-subtle">{monthDay(day.date)}</Text>
               </View>
               {day.meals.map(({ slot, meal }, i) => {
-                const match = byMeal.get(meal.id as string)!;
+                const match = matchOf(meal.id as string);
                 const uses = scan.usesByMeal.get(meal.id as string) ?? [];
                 const now = match.tier === "cookNow";
                 return (
@@ -98,7 +106,7 @@ export function PlanStage({
                       </Text>
                       {match.missing.length > 0 && (
                         <Text numberOfLines={1} className="font-inter-regular text-small text-ink-subtle">
-                          {buyLine(match)}
+                          {buyLine(match.missing)}
                         </Text>
                       )}
                     </View>
@@ -110,7 +118,10 @@ export function PlanStage({
         ))}
       </ScrollView>
       <StageFooter>
-        <Button label="See grocery list" icon={<ArrowRight color={colors.white} size={18} />} iconPosition="right" onPress={onGrocery} />
+        <View className="gap-2.5">
+          {keep}
+          <Button label="See grocery list" variant="muted" icon={<ArrowRight color={colors.primary} size={18} />} iconPosition="right" onPress={onGrocery} />
+        </View>
       </StageFooter>
     </View>
   );

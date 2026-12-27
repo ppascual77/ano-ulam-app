@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -17,7 +17,7 @@ import { PHOTO_SIZE, SAMPLE_DETECTIONS, SAMPLE_PHOTO, type Detection } from "../
 const FOUND_EVERY_MS = 380;
 const SIDE = 20;
 // Everything but the photo: top bar, the words and controls under it.
-const CHROME = 268;
+const CHROME = 288;
 const BEAM = 72;
 const BEAM_MS = 1500;
 const BEAM_COLORS = ["rgba(223,243,227,0)", "rgba(223,243,227,0.45)"] as const;
@@ -58,7 +58,7 @@ function FoundLabel({ item, scale }: { item: Detection; scale: number }) {
 
 // MOCK camera: the viewfinder is the sample photo. The shutter "takes" it,
 // then the found items pop in one by one and the list is ready to check.
-export function CameraStage({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function CameraStage({ note, onShoot, onClose, onDone }: { note: string; onShoot: () => Promise<boolean>; onClose: () => void; onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const reduce = useReduceMotion();
@@ -77,8 +77,14 @@ export function CameraStage({ onClose, onDone }: { onClose: () => void; onDone: 
   const beam = useSharedValue(0);
   const progress = useSharedValue(0);
 
-  const shoot = () => {
-    if (scanning) return;
+  // One tap, one scan: a second while the first is being counted is ignored.
+  const asking = useRef(false);
+  const shoot = async () => {
+    if (scanning || asking.current) return;
+    asking.current = true;
+    const allowed = await onShoot();
+    asking.current = false;
+    if (!allowed) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setFound(0);
     if (!reduce) {
@@ -160,11 +166,12 @@ export function CameraStage({ onClose, onDone }: { onClose: () => void; onDone: 
         {!scanning ? (
           <>
             <Text className="text-center font-inter-regular text-body text-white/75">Open the door wide so we can see everything.</Text>
+            <Text className="mt-1 text-center font-inter-semibold text-small text-white">{note}</Text>
             <View className="flex-1 flex-row items-center justify-between">
-              <Pressable onPress={shoot} accessibilityRole="button" accessibilityLabel="Choose from your photos" className="h-12 w-12 items-center justify-center rounded-full bg-white/15 active:bg-white/25">
+              <Pressable onPress={() => void shoot()} accessibilityRole="button" accessibilityLabel="Choose from your photos" className="h-12 w-12 items-center justify-center rounded-full bg-white/15 active:bg-white/25">
                 <Images color={colors.white} size={22} />
               </Pressable>
-              <Pressable onPress={shoot} accessibilityRole="button" accessibilityLabel="Take photo" className="h-20 w-20 rounded-full border-4 border-white p-1 active:opacity-70">
+              <Pressable onPress={() => void shoot()} accessibilityRole="button" accessibilityLabel="Take photo" className="h-20 w-20 rounded-full border-4 border-white p-1 active:opacity-70">
                 <View className="flex-1 rounded-full bg-white" />
               </Pressable>
               <View className="w-12" />

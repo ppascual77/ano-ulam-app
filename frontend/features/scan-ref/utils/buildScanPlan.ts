@@ -1,5 +1,5 @@
 import type { PantryMealMatch } from "@/frontend/core/pantry/matching";
-import { planDates, type MealPlan, type MealSlot, type PlannerMeal } from "@/frontend/features/meal-planner/utils/generatePlan";
+import { mealCost, planDates, type MealPlan, type MealSlot, type PlannerMeal } from "@/frontend/features/meal-planner/utils/generatePlan";
 
 // A week built around what was scanned: the meals that need the fewest new
 // groceries and use the most of the ref, no repeats, proteins mixed. Meals
@@ -12,6 +12,7 @@ const NEW_MAIN = 1;
 const NEW_BASIC = 0.5;
 const SAME_PROTEIN = 0.9;
 const USES_SCANNED = -0.7;
+const BUDGET_STEP = 50;
 
 export type ScanPlanMeal = { match: PantryMealMatch; meal: PlannerMeal };
 
@@ -24,7 +25,9 @@ type Input = {
   from?: Date;
 };
 
-export function buildScanPlan({ matches, pool, scannedUses, servings, from = new Date() }: Input): { plan: MealPlan; byMeal: Map<string, PantryMealMatch> } | null {
+export type ScanPlan = { plan: MealPlan; byMeal: Map<string, PantryMealMatch> };
+
+export function buildScanPlan({ matches, pool, scannedUses, servings, from = new Date() }: Input): ScanPlan | null {
   const poolById = new Map(pool.map((m) => [m.id, m]));
   const left: ScanPlanMeal[] = matches.flatMap((match) => {
     const meal = poolById.get(match.mealId);
@@ -69,10 +72,13 @@ export function buildScanPlan({ matches, pool, scannedUses, servings, from = new
     ordered.push(...queue.splice(Math.max(i, 0), 1));
   }
 
+  // The planner measures a plan against a budget; this one never had one, so
+  // it gets what its meals cost, rounded up.
+  const cost = ordered.reduce((sum, { meal }) => sum + mealCost("lunch", meal, servings), 0);
   return {
     byMeal: new Map(ordered.map(({ match }) => [match.mealId, match])),
     plan: {
-      budget: 0,
+      budget: Math.max(1, Math.ceil(cost / BUDGET_STEP)) * BUDGET_STEP,
       servings,
       targets: null,
       rice: null,
