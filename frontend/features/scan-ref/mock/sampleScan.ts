@@ -2,9 +2,9 @@
 // "finds", and a saved pantry for someone who has none yet. Everything after
 // this file (matching, plan, grocery list) runs on the real catalog.
 
-export const SAMPLE_PHOTO = require("@/assets/scan/sample-ref.jpg");
+export const SAMPLE_PHOTO = require("@/assets/scan/open-ref.jpg");
 /** The sample photo's size; boxes below are in its pixels. */
-export const PHOTO_SIZE = { width: 684, height: 940 };
+export const PHOTO_SIZE = { width: 905, height: 948 };
 
 export type Box = { x: number; y: number; w: number; h: number };
 
@@ -14,30 +14,31 @@ export type Detection = {
   box: Box;
   /** Low confidence: marked "Not sure" for the user to check. */
   unsure?: boolean;
-  /** Its label lines up with the box's right edge, clear of a neighbor's. */
-  labelRight?: boolean;
+  /** The middle of its label: on or by the item, clear of the others. */
+  tag: { x: number; y: number };
   /** Catalog names this counts as. The catalog has a few twins ("eggs" and
    *  "Chicken egg, raw") and recipes use either, so one found item covers all. */
   names: string[];
 };
 
 export const SAMPLE_DETECTIONS: Detection[] = [
-  { key: "eggs", label: "Eggs", box: { x: 38, y: 174, w: 248, h: 110 }, names: ["Chicken egg, raw", "eggs"] },
-  { key: "chicken", label: "Chicken", box: { x: 324, y: 194, w: 302, h: 100 }, names: ["Chicken"] },
-  { key: "tomatoes", label: "Tomatoes", box: { x: 42, y: 474, w: 200, h: 110 }, names: ["Tomato, raw", "tomato", "tomatoes"] },
-  { key: "onions", label: "Onions", box: { x: 246, y: 504, w: 130, h: 80 }, names: ["Onion, red, raw", "Onion, white, raw", "Onion"] },
-  { key: "eggplant", label: "Eggplant", box: { x: 402, y: 498, w: 236, h: 96 }, labelRight: true, names: ["Eggplant, raw"] },
-  { key: "kangkong", label: "Kangkong", box: { x: 10, y: 668, w: 408, h: 124 }, names: ["Water spinach, raw"] },
-  { key: "sayote", label: "Sayote", box: { x: 524, y: 674, w: 106, h: 114 }, unsure: true, labelRight: true, names: ["Chayote, raw"] },
-  { key: "tofu", label: "Tofu", box: { x: 152, y: 794, w: 164, h: 114 }, unsure: true, names: ["Tofu, firm"] },
-  { key: "ginger", label: "Ginger", box: { x: 422, y: 858, w: 124, h: 66 }, names: ["Ginger, raw"] },
+  { key: "strawberries", label: "Strawberries", box: { x: 108, y: 298, w: 200, h: 128 }, tag: { x: 215, y: 270 }, names: ["Strawberry, raw"] },
+  { key: "rice", label: "Cooked rice", box: { x: 318, y: 326, w: 272, h: 100 }, tag: { x: 454, y: 385 }, names: ["White rice, cooked"] },
+  { key: "tomato-sauce", label: "Tomato sauce", box: { x: 688, y: 238, w: 120, h: 188 }, tag: { x: 655, y: 190 }, unsure: true, names: ["Tomato sauce"] },
+  { key: "eggs", label: "Eggs", box: { x: 104, y: 554, w: 252, h: 106 }, tag: { x: 230, y: 600 }, names: ["Chicken egg, raw", "eggs"] },
+  { key: "lettuce", label: "Lettuce", box: { x: 318, y: 446, w: 280, h: 212 }, tag: { x: 458, y: 500 }, names: ["Lettuce, raw"] },
+  { key: "mango", label: "Mango", box: { x: 604, y: 538, w: 206, h: 122 }, tag: { x: 707, y: 600 }, unsure: true, names: ["Mango, ripe, raw", "Ripe mango"] },
+  { key: "tomatoes", label: "Tomatoes", box: { x: 102, y: 760, w: 168, h: 108 }, tag: { x: 185, y: 820 }, names: ["Tomato, raw", "tomato", "tomatoes"] },
+  { key: "sitaw", label: "Sitaw", box: { x: 212, y: 736, w: 220, h: 132 }, tag: { x: 300, y: 735 }, names: ["String beans, raw", "Green beans, raw"] },
+  { key: "garlic", label: "Garlic", box: { x: 328, y: 792, w: 118, h: 80 }, tag: { x: 400, y: 895 }, names: ["Garlic", "Garlic, raw"] },
+  { key: "onions", label: "Onions", box: { x: 422, y: 776, w: 102, h: 92 }, tag: { x: 490, y: 800 }, names: ["Onion, red, raw", "Onion, white, raw", "Onion"] },
+  { key: "chicken", label: "Chicken", box: { x: 518, y: 718, w: 288, h: 148 }, tag: { x: 690, y: 720 }, names: ["Chicken"] },
 ];
 
 /** With an empty pantry: the basics most kitchens have, taken as given and
  *  shown on the check screen to take out (a photo can't see the cooking oil). */
 export const SAMPLE_PANTRY: { label: string; names: string[] }[] = [
-  { label: "Rice", names: ["White rice, raw", "Rice, white, raw", "White rice, cooked"] },
-  { label: "Garlic", names: ["Garlic", "Garlic, raw"] },
+  { label: "Rice", names: ["White rice, raw", "Rice, white, raw"] },
   { label: "Soy sauce", names: ["Soy sauce"] },
   { label: "Vinegar", names: ["Vinegar, white"] },
   { label: "Fish sauce", names: ["Fish sauce"] },
@@ -62,7 +63,7 @@ export const MISSED_SUGGESTIONS = [
   "Milkfish, raw",
   "Shrimp, raw",
   "Hotdog",
-  "String beans, raw",
+  "Eggplant, raw",
   "Bitter gourd, raw",
   "Okra, raw",
   "Bok choy, raw",

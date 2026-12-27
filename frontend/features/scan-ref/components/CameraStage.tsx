@@ -13,21 +13,19 @@ import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { PHOTO_SIZE, SAMPLE_DETECTIONS, SAMPLE_PHOTO, type Detection } from "../mock/sampleScan";
+import { ViewfinderCorners } from "./ViewfinderCorners";
 
 const FOUND_EVERY_MS = 380;
 const SIDE = 20;
 // Everything but the photo: top bar, the words and controls under it.
 const CHROME = 288;
+// Room to center a label of any length on its spot.
+const LABEL_BOX = 200;
+const LABEL_HEIGHT = 22;
 const BEAM = 72;
 const BEAM_MS = 1500;
 const BEAM_COLORS = ["rgba(223,243,227,0)", "rgba(223,243,227,0.45)"] as const;
 const POP = { damping: 13, stiffness: 240, mass: 0.7 };
-const CORNERS = [
-  "left-4 top-4 rounded-tl-xl border-l-2 border-t-2",
-  "right-4 top-4 rounded-tr-xl border-r-2 border-t-2",
-  "bottom-4 left-4 rounded-bl-xl border-b-2 border-l-2",
-  "bottom-4 right-4 rounded-br-xl border-b-2 border-r-2",
-];
 
 // One found item: its box fades in and its label springs up over it.
 function FoundLabel({ item, scale }: { item: Detection; scale: number }) {
@@ -43,7 +41,9 @@ function FoundLabel({ item, scale }: { item: Detection; scale: number }) {
       <Animated.View entering={FadeIn.duration(220)} style={{ position: "absolute", left: x * scale, top: y * scale, width: w * scale, height: h * scale }}>
         <View className={`flex-1 rounded-xl border-2 ${item.unsure ? "border-brand-orange bg-brand-orange/10" : "border-white bg-white/10"}`} />
       </Animated.View>
-      <Animated.View style={[{ position: "absolute", top: y * scale - 28 }, item.labelRight ? { right: (PHOTO_SIZE.width - x - w) * scale, transformOrigin: "right bottom" } : { left: x * scale, transformOrigin: "left bottom" }, style]}>
+      <Animated.View
+        style={[{ position: "absolute", zIndex: 1, width: LABEL_BOX, left: item.tag.x * scale - LABEL_BOX / 2, top: item.tag.y * scale - LABEL_HEIGHT / 2, alignItems: "center" }, style]}
+      >
         <View className={`flex-row items-center gap-1.5 rounded-full px-2.5 shadow-sm ${item.unsure ? "bg-notice-bg" : "bg-white"}`}>
           <View className={`h-1.5 w-1.5 rounded-full ${item.unsure ? "bg-accent" : "bg-trend-down"}`} />
           <Text className={`font-inter-bold text-small ${item.unsure ? "text-notice-text" : "text-primary"}`}>
@@ -156,14 +156,7 @@ export function CameraStage({
         <Animated.View pointerEvents="none" style={[{ position: "absolute", inset: 0, backgroundColor: colors.black }, dimStyle]} />
         {!scanning && (
           <Animated.View exiting={FadeOut.duration(160)} pointerEvents="none" style={{ position: "absolute", inset: 0 }}>
-            {CORNERS.map((c) => (
-              <View key={c} className={`absolute h-9 w-9 border-white ${c}`} />
-            ))}
-            <Animated.View entering={reduce ? undefined : FadeInDown.delay(350).duration(300)} style={{ position: "absolute", top: 24, left: 0, right: 0, alignItems: "center" }}>
-              <View className="rounded-full bg-black/60 px-3.5 py-1.5">
-                <Text className="font-inter-semibold text-small text-white">Fit all the shelves in the photo</Text>
-              </View>
-            </Animated.View>
+            <ViewfinderCorners />
           </Animated.View>
         )}
         {scanning && !done && !reduce && (
@@ -181,7 +174,7 @@ export function CameraStage({
       <View className="flex-1 px-5 pt-4">
         {!scanning ? (
           <>
-            <Text className="text-center font-inter-regular text-body text-white/75">Open the door wide so we can see everything.</Text>
+            <Text className="text-center font-inter-regular text-body text-white/75">Get every shelf in the frame.</Text>
             <Text className="mt-1 text-center font-inter-semibold text-small text-white">{note}</Text>
             <View className="flex-1 flex-row items-center justify-between">
               <Pressable onPress={() => void shoot()} accessibilityRole="button" accessibilityLabel="Choose from your photos" className="h-12 w-12 items-center justify-center rounded-full bg-white/15 active:bg-white/25">

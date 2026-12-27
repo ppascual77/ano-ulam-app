@@ -730,8 +730,9 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 
 ## Scan your ref's intro (2026-12-27, JS only)
 
-- [ ] **First time the camera opens:** "One photo. Ulam ideas.", a ref gets its things named, then the dot
-      flies down and becomes the shutter, exactly in its ring (no jump or second circle).
+- [ ] **First time the camera opens:** "One photo. Ulam ideas.", the camera moves in until the ref fills the
+      frame, the corners turn green, its things get named, then the dot flies down and becomes the
+      shutter, exactly in its ring (no jump or second circle).
 - [ ] **Once only:** not on the next visit, nor when today's scan reopens on its list.
 - [ ] **Tap to skip** and Android's back button go straight to the camera. Settings → Replay page intros
       brings it back.
