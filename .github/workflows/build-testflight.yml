@@ -90,6 +90,15 @@ jobs:
               echo "$(date -u +%H:%M) $(jq -r "$pick" <<<"$json")"
               jq -e '(.status | IN("FINISHED","ERRORED","CANCELED")) and all(.submissions[]?; .status | IN("FINISHED","ERRORED","CANCELED"))' <<<"$json" >/dev/null || left=1
             done
-            [ "$left" = 0 ] && exit 0
+            [ "$left" = 0 ] && break
             sleep 60
+          done
+          # Why a failed one failed: the error lines of its log, without links.
+          for id in $BUILDS; do
+            json=$(eas build:view "$id" --json 2>/dev/null) || continue
+            [ "$(jq -r .status <<<"$json")" = ERRORED ] || continue
+            echo "== $id"
+            for url in $(jq -r '.logFiles[]?' <<<"$json"); do
+              curl -fsSL --compressed "$url" | jq -Rr 'fromjson? | .msg // empty' 
+            done | sed -E 's#https?://[^ ]+#(link)#g' | grep -n -E -A14 'went wrong|FAILED|^e: |error:|Could not|Execution failed' | cut -c1-300 | head -120
           done
