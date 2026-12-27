@@ -278,7 +278,7 @@ export function ProUnlockOverlay({ phase, onDone }: ProUnlockOverlayProps) {
                   each row rising in turn. */}
               <Animated.View entering={fadeUp(T.list - 100)}>
                 <View className="mt-8">
-                  <CompareTable title="Now included" proOnly rowEntering={(i) => fadeUp(T.list + i * T.rowStagger)} />
+                  <CompareTable title="Now included" proOnly trial={!!trialEnd} rowEntering={(i) => fadeUp(T.list + i * T.rowStagger)} />
                 </View>
               </Animated.View>
             </>

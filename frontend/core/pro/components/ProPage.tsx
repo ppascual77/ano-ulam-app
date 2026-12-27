@@ -153,7 +153,7 @@ export function ProPage({ onClose, onStarted, allowLinks = true, onManage, title
         )}
 
         <PressFeatures />
-        <CompareTable />
+        <CompareTable trial={subscription ? subscription.status === "trial" : hasTrial} />
         <PlanPicker plan={plan} onChange={setPlan} />
         <Quotes />
       </ScrollView>

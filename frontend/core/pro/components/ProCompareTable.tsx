@@ -29,8 +29,9 @@ type RowEntering = ComponentProps<typeof Animated.View>["entering"];
 // Free vs Pro, with the Pro column tinted orange top to bottom. `proOnly`
 // (the "You're Pro" screen after unlocking): just what Pro adds, with no
 // Free column (nothing left to compare), under its own title; rows can
-// rise in turn (`rowEntering`).
-export function CompareTable({ title = "Free vs Pro", proOnly = false, rowEntering }: { title?: string; proOnly?: boolean; rowEntering?: (index: number) => RowEntering }) {
+// rise in turn (`rowEntering`). `trial`: say what differs during the free
+// trial.
+export function CompareTable({ title = "Free vs Pro", proOnly = false, trial = false, rowEntering }: { title?: string; proOnly?: boolean; trial?: boolean; rowEntering?: (index: number) => RowEntering }) {
   // Pro only: just what Pro adds, no Free column, in a narrower centered
   // table, so each label sits near its value instead of across the screen.
   const rows = proOnly ? COMPARE_ROWS.filter((row) => row.free !== row.pro) : COMPARE_ROWS;
@@ -61,7 +62,10 @@ export function CompareTable({ title = "Free vs Pro", proOnly = false, rowEnteri
       {rows.map((row, i) => (
         <Animated.View key={row.label} entering={rowEntering?.(i)}>
           <View className="flex-row items-stretch">
-            <Text className={`flex-1 pr-2 font-inter-medium text-body text-ink-emphasis ${rowPad}`}>{row.label}</Text>
+            <View className={`flex-1 pr-2 ${rowPad}`}>
+              <Text className="font-inter-medium text-body text-ink-emphasis">{row.label}</Text>
+              {trial && row.trialNote && <Text className="mt-0.5 font-inter-regular text-small text-ink-subtle">{row.trialNote}</Text>}
+            </View>
             {!proOnly && (
               <View className="w-20 items-center justify-center py-3">
                 <Cell value={row.free} />

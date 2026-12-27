@@ -1,3 +1,4 @@
+import { PRO_MONTHLY_SCANS, TRYOUT_SCANS } from "./scanLimits";
 import { SAVED_MEALS_LIMIT } from "@/frontend/core/saved/types";
 
 // What the Pro page shows that isn't layout: the Free vs Pro rows, the
@@ -24,16 +25,6 @@ export const FREE_DAILY_SUGGESTIONS = 3;
 export const GUEST_DAILY_NARRATIONS = 1;
 export const FREE_DAILY_NARRATIONS = 1;
 
-// Scan my ref: each photo costs money to read, so this is the one limit Pro
-// has too. Guests sign in first. Counted and enforced by the
-// database (20261227000000_ref_scans.sql): change both together. A free
-// account gets one scan ever; earned Pro and the free trial get
-// TRYOUT_SCANS in all; Pro's month starts over on the 1st. Going back to
-// today's scan is free.
-export const TRYOUT_SCANS = 10;
-export const PRO_DAILY_SCANS = 10;
-export const PRO_MONTHLY_SCANS = 50;
-
 /** A free user's daily limit for this tier, null for Pro. */
 export const dailyLimitFor = (tier: { isPro: boolean; isGuest: boolean }, guest: number, free: number) =>
   tier.isPro ? null : tier.isGuest ? guest : free;
@@ -44,14 +35,14 @@ export const dailyLimitFor = (tier: { isPro: boolean; isGuest: boolean }, guest:
 // then the rest.
 // (Saturday's best buys push stays as it is, Pro getting the top 3 drops,
 // but isn't pitched: not worth a row.)
-export const COMPARE_ROWS: { label: string; free: CompareCell; pro: CompareCell }[] = [
+export const COMPARE_ROWS: { label: string; free: CompareCell; pro: CompareCell; /** Under the label, where the free trial is on offer or running. */ trialNote?: string }[] = [
   { label: "Meal ideas, prices, macros, allergens", free: true, pro: true },
   { label: "Meal plan", free: "1 day", pro: "Up to 7 days" },
   { label: "Grocery list", free: "1 day", pro: "Whole week" },
   { label: "Suggest by budget", free: `${FREE_DAILY_SUGGESTIONS} a day`, pro: "Unlimited" },
   { label: "Meal searches", free: `${FREE_DAILY_SEARCHES} a day`, pro: "Unlimited" },
   { label: "Suggest by pantry", free: `${FREE_DAILY_SUGGESTIONS} a day`, pro: "Unlimited" },
-  { label: "Scan my ref", free: "1 free scan", pro: `${PRO_MONTHLY_SCANS} a month` },
+  { label: "Scan my ref", free: "1 free scan", pro: `${PRO_MONTHLY_SCANS} a month`, trialNote: `${TRYOUT_SCANS} in your free trial, then ${PRO_MONTHLY_SCANS} a month` },
   { label: "Saved meals", free: String(SAVED_MEALS_LIMIT), pro: "Unlimited" },
   { label: "Price drop alerts", free: false, pro: true },
   { label: "Swap meals", free: false, pro: true },

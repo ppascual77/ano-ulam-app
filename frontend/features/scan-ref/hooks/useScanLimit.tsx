@@ -5,7 +5,7 @@ import { ConfirmSheet } from "@/frontend/components/ui";
 import { track } from "@/frontend/core/analytics/analytics";
 import { DailyLimitSheet } from "@/frontend/core/pro/components/DailyLimitSheet";
 import { useRefScans } from "@/frontend/core/pro/hooks/useRefScans";
-import { PRO_DAILY_SCANS, PRO_MONTHLY_SCANS, TRYOUT_SCANS } from "@/frontend/core/pro/proContent";
+import { PRO_DAILY_SCANS, PRO_MONTHLY_SCANS, TRYOUT_SCANS } from "@/frontend/core/pro/scanLimits";
 import { useIsPro, useProStore } from "@/frontend/core/pro/store/useProStore";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useLoginGateStore } from "@/frontend/features/auth/store/useLoginGateStore";
@@ -27,7 +27,10 @@ export function useScanLimit(onBackToList: () => void) {
   // Out of scans, there may be no list from today to go back to.
   const hasList = useScanSessionStore((s) => !!s.day);
   const isPro = useIsPro();
+  const trialGoesOn = useProStore((s) => s.subscription?.status === "trial");
   const onTrial = useProStore((s) => !!s.subscription?.trialEndsAt);
+  // Unknown counts as yes, as on the Pro page (monthly is picked there first).
+  const canTrial = useProStore((s) => s.trialEligible.monthly !== false);
   const { isSignedIn } = useAuth();
   const { data: allowance, refetch } = useRefScans();
   const [why, setWhy] = useState<RefScanDenied>("limit");
@@ -69,7 +72,7 @@ export function useScanLimit(onBackToList: () => void) {
     if (why === "day_limit") return { title: `That's ${PRO_DAILY_SCANS} scans today`, body: `You can scan again tomorrow. ${FROM_PANTRY}`, action: backToList };
     if (tier === "pro") return { title: "That's all your scans this month", body: `You'll get ${PRO_MONTHLY_SCANS} fresh ones on ${resetsOn()}. ${FROM_PANTRY}`, action: backToList };
     if (tier === "free") return { title: "Your Pro is almost ready", body: "It's still being set up for scans. Please try again in a minute.", action: backToList };
-    if (onTrial) return { title: `That's all ${TRYOUT_SCANS} trial scans`, body: `Once your free trial turns into Pro, you'll get ${PRO_MONTHLY_SCANS} a month. ${FROM_PANTRY}`, action: backToList };
+    if (onTrial) return { title: `That's all ${TRYOUT_SCANS} trial scans`, body: `Your free trial comes with ${TRYOUT_SCANS}. When it turns into Pro, you'll get ${PRO_MONTHLY_SCANS} a month. ${FROM_PANTRY}`, action: backToList };
     return { title: `That's all ${TRYOUT_SCANS} scans`, body: `The Pro you earned comes with ${TRYOUT_SCANS}. Subscribe and you'll get ${PRO_MONTHLY_SCANS} a month. ${FROM_PANTRY}`, action: seePlans };
   };
   const { title, body, action } = told();
@@ -95,12 +98,12 @@ export function useScanLimit(onBackToList: () => void) {
         what="scans"
         limit={1}
         title="You've used your free scan"
-        body={`Liked it? Pro gives you ${PRO_MONTHLY_SCANS} scans a month (${TRYOUT_SCANS} in the free trial). And we can still find you meals from your pantry, free.`}
+        body={`Liked it? ${canTrial ? `Get ${TRYOUT_SCANS} scans in your free trial, then ${PRO_MONTHLY_SCANS} a month with Pro.` : `Pro gives you ${PRO_MONTHLY_SCANS} scans a month.`} And we can still find you meals from your pantry, free.`}
         onClose={close}
         onOpenPro={seePlans.run}
       />
     </>
   );
 
-  return { check, deny, refresh: () => void refetch(), note: isSignedIn ? scanNote(allowance ?? null) : "Sign in to try it free", sheet };
+  return { check, deny, refresh: () => void refetch(), note: isSignedIn ? scanNote(allowance ?? null, trialGoesOn) : "Sign in to try it free", sheet };
 }

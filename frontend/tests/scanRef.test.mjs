@@ -59,6 +59,10 @@ test("the camera says how many scans are left", () => {
   assert.equal(note("free", 0), "You've used your free scan");
   assert.equal(note("tryout", 10), "10 scans left");
   assert.equal(note("tryout", 0), "No scans left");
+  const trial = (left) => scanNote({ tier: "tryout", max: 10, left, leftToday: null }, true);
+  assert.equal(trial(10), "10 trial scans left, then 50 a month");
+  assert.equal(trial(1), "1 trial scan left, then 50 a month");
+  assert.equal(trial(0), "No trial scans left, then 50 a month");
   assert.equal(note("pro", 50, 10), "50 scans left this month");
   assert.equal(note("pro", 1, 1), "1 scan left this month");
   assert.equal(note("pro", 40, 0), "No more scans today");

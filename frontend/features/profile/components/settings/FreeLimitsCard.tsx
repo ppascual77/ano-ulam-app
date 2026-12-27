@@ -12,8 +12,8 @@ import {
   FREE_DAILY_SUGGESTIONS,
   GUEST_DAILY_SEARCHES,
   GUEST_DAILY_SUGGESTIONS,
-  PRO_MONTHLY_SCANS,
 } from "@/frontend/core/pro/proContent";
+import { PRO_MONTHLY_SCANS } from "@/frontend/core/pro/scanLimits";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useSavedMeals } from "@/frontend/core/saved/hooks/useSavedMeals";
 import { SAVED_MEALS_LIMIT } from "@/frontend/core/saved/types";
