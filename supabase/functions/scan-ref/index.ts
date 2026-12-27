@@ -22,7 +22,7 @@ const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
 // OpenAI's smallest GPT-6, picked for the price (Patrick, 2026-12-27).
 const MODEL = Deno.env.get("OPENAI_SCAN_MODEL") ?? "gpt-6-luna";
 const OPENAI_TIMEOUT_MS = 40_000;
-const MAX_OUTPUT_TOKENS = 2000;
+const MAX_OUTPUT_TOKENS = 3000;
 const CATALOG_FOR_MS = 10 * 60 * 1000;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -47,8 +47,8 @@ async function readPhoto(image: string, names: string[], onBilled: (usage: Usage
     signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
     body: JSON.stringify({
       model: MODEL,
-      // Naming what's in view needs no thinking, and thinking is billed.
-      ...(MODEL.startsWith("gpt-6") ? { reasoning_effort: "none" } : {}),
+      // A little thinking (billed as output) made its lists steadier.
+      ...(MODEL.startsWith("gpt-6") ? { reasoning_effort: "low" } : {}),
       max_completion_tokens: MAX_OUTPUT_TOKENS,
       store: false,
       response_format: { type: "json_schema", json_schema: { name: "ref_items", strict: true, schema: RESPONSE_SCHEMA } },

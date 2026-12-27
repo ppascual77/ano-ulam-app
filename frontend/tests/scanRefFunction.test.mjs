@@ -17,7 +17,7 @@ test("a real photo's size is read from its header", () => {
 });
 
 test("only a JPEG of the size the app sends is read", () => {
-  assert.equal(photoProblem(jpeg(768, 1024)), null);
+  assert.equal(photoProblem(jpeg(1200, 1600)), null);
   assert.equal(photoProblem(jpeg(3024, 4032)), "Photo too big");
   assert.equal(photoProblem("A".repeat(MAX_BASE64 + 4)), "Photo too big");
   assert.equal(photoProblem(Buffer.from("<svg/>").toString("base64")), "Not a JPEG");
@@ -36,14 +36,19 @@ test("the same food twice is one item, sure if either was", () => {
 });
 
 test("odd answers: long names cut, junk dropped, no food is an empty list", () => {
-  const items = readItems(answer(item("Jam <b>\n" + "x".repeat(99)), item("123"), { sure: true }, null, item("Mango", "Mango, ripe, raw", false)), CATALOG);
+  const items = readItems(answer(item("Jam <b>\n" + "x".repeat(99)), item("123"), { sure: true }, null, item("Mango", "Mango, ripe, raw")), CATALOG);
   assert.equal(items.length, 2);
   assert.ok(items[0].name.length <= 40 && !/[<>\n]/.test(items[0].name));
-  assert.deepEqual(items[1], { name: "Mango", sure: false, catalog: [] });
+  assert.deepEqual(items[1], { name: "Mango", sure: true, catalog: [] });
   assert.deepEqual(readItems(answer(), CATALOG), []);
   assert.throws(() => readItems('{"food":[]}', CATALOG));
   assert.throws(() => readItems("sorry", CATALOG));
   assert.equal(readItems(answer(...Array.from({ length: 99 }, (_, i) => item(`Food ${i}`))), CATALOG).length, 40);
+});
+
+test("a guess the catalog doesn't have is dropped, a sure find or a known guess stays", () => {
+  const items = readItems(answer(item("Unknown food", [], false), item("Cake"), item("Mango", ["Mango, ripe, raw"], false)), CATALOG);
+  assert.deepEqual(items.map((i) => i.name), ["Cake", "Mango"]);
 });
 
 test("the prompt is the same whatever order the catalog comes in", () => {

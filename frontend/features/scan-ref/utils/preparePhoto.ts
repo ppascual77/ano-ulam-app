@@ -1,10 +1,10 @@
 import * as ImageManipulator from "expo-image-manipulator";
 
-// What gets sent to be read: 1024 px on the long side is enough to tell food
-// apart, and the photo's size is most of what a scan costs. Saving it again
+// What gets sent to be read: 1600 px on the long side is enough to read the
+// bigger labels, and a bigger photo costs more to read. Saving it again
 // as a JPEG also drops its location and other details. The scan-ref function
-// refuses anything over 1100 px.
-const LONG_SIDE = 1024;
+// refuses anything over 1700 px.
+const LONG_SIDE = 1600;
 const QUALITY = 0.7;
 
 export type Shot = { uri: string; width?: number; height?: number };
