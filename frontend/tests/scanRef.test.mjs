@@ -53,18 +53,18 @@ test("pieces, pcs and large add up as one count", () => {
 });
 
 test("the camera says how many scans are left", () => {
-  const note = (tier, left, leftToday = null) => scanNote({ tier, max: 50, left, leftToday });
+  const note = (tier, left, leftToday = null) => scanNote({ tier, max: 30, left, leftToday });
   assert.equal(scanNote(null), "");
   assert.equal(note("free", 1), "Your first scan is free");
   assert.equal(note("free", 0), "You've used your free scan");
-  assert.equal(note("tryout", 10), "10 scans left");
+  assert.equal(note("tryout", 5), "5 scans left");
   assert.equal(note("tryout", 0), "No scans left");
-  const trial = (left) => scanNote({ tier: "tryout", max: 10, left, leftToday: null }, true);
-  assert.equal(trial(10), "10 trial scans left, then 50 a month");
-  assert.equal(trial(1), "1 trial scan left, then 50 a month");
-  assert.equal(trial(0), "No trial scans left, then 50 a month");
-  assert.equal(note("pro", 50, 10), "50 scans left this month");
+  const trial = (left) => scanNote({ tier: "tryout", max: 5, left, leftToday: null }, true);
+  assert.equal(trial(5), "5 trial scans left, then 30 a month");
+  assert.equal(trial(1), "1 trial scan left, then 30 a month");
+  assert.equal(trial(0), "No trial scans left, then 30 a month");
+  assert.equal(note("pro", 30, 10), "30 scans left this month");
   assert.equal(note("pro", 1, 1), "1 scan left this month");
-  assert.equal(note("pro", 40, 0), "No more scans today");
+  assert.equal(note("pro", 20, 0), "No more scans today");
   assert.equal(note("pro", 0, 0), "No scans left this month");
 });

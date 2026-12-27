@@ -69,12 +69,12 @@ Needs a new build and review: `expo-camera` is a new native package and the came
 changed. Merging it makes `main` 1.3.0, so from then on updates from `main` only reach 1.3.0 builds.
 In this order, before the build goes out:
 
-1. Apply `20261227132844_ref_scans.sql`. **Done 2026-12-27.**
+1. Apply `20261227132844_ref_scans.sql` and `20261227142640_ref_scan_limits.sql`. **Done 2026-12-27.**
 2. Deploy `scan-ref` (it uses the `OPENAI_API_KEY` secret that's already there; **done 2026-12-27**) and redeploy
    `revenuecat-webhook --no-verify-jwt`, which now records free trials. A trial that started before
    the redeploy counts as paid Pro until RevenueCat's next event for it.
 3. **Before releasing (the owner asked to be reminded):** check the OpenAI account's limits, then set
-   a monthly budget and an alert there (a scan measured about ₱0.06, so the 2,000 a day cap is about ₱120): the database's daily cap is the first
+   a monthly budget and an alert there. **The credits ran out on 2026-12-27: top up first.** (A scan measured about ₱0.06 on GPT-6 Luna, so the 2,000 a day cap is about ₱120; on GPT-6.1 Terra about ₱0.50 and ₱1,000): the database's daily cap is the first
    stop, this is the second.
 4. Say on anoulam.app/privacy that ref photos go to OpenAI to be read and aren't kept by AnoUlam,
    and check the App Store privacy answers and Play's Data safety form for photos.

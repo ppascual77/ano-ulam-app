@@ -757,5 +757,5 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
       a tap opens the sheet with the ref photo turning into meals. On the same day Home says "Go back
       to today's scan" and opens the list.
 - [ ] **Free trial wording:** the sheet and the Pro page say 10 in the trial, then 50 a month; on a
-      trial the camera says "10 trial scans left, then 50 a month".
+      trial the camera says "5 trial scans left, then 30 a month".
 - [ ] **Pro ad:** Scan your ref comes up in the rotation, and never over the camera.

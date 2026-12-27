@@ -77,7 +77,7 @@ For each item, fill the fields in this order:
 - seen: what is really in the photo and where, in under 12 words: the words on its label, or its shape and color. Example: "blue can, label says Condensada, middle shelf".
 - name: short, as a Filipino home cook would say it in English, or its usual market name (Sitaw, Kangkong, Sayote, Pechay). Start with a capital letter. No amounts and no brands.
 - sure: true only when you can read the label or plainly recognize the food itself. Otherwise false.
-- catalog: the names from the CATALOG below that are this same food, in the same state (raw or cooked), copied exactly. Up to ${MAX_CATALOG}, the closest first. Empty if none is.
+- catalog: the names from the CATALOG below that are this same food, in the same state (raw or cooked), copied exactly. Up to ${MAX_CATALOG}, the closest first. Empty if none is. How it's packed doesn't matter: gata in a pouch is still Coconut milk, canned, and frozen vegetables are the raw ones.
 
 Rules:
 - Read every label you can, even small, tilted or upside down, and name the food the brand sells: a pack of gata is Coconut milk, a tub of margarine is Margarine, a loaf in its wrapper is Bread.
