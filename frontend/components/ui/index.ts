@@ -15,6 +15,7 @@ export { BottomSheet, isModalSheetOpen, isPopupOpen, useCountsAsPopup, useModalS
 export { ConfirmSheet } from "./ConfirmSheet";
 export { Toggle } from "./Toggle";
 export { SegmentedSwitch } from "./SegmentedSwitch";
+export { TileButton } from "./TileButton";
 export { ActivePill } from "./ActivePill";
 export { NoticeBanner } from "./NoticeBanner";
 export { DotLabel } from "./DotLabel";
