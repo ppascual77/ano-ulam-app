@@ -45,8 +45,8 @@ const STATUS_BAR_FLIP_ABOVE_CARD = 110;
 // Before the card's first layout (HomeBackdrop's guess for its bottom).
 const STATUS_BAR_FLIP_FALLBACK = 350;
 
-// Narrower phones than this get the smallest switch, so the scan pill still
-// fits beside it.
+// Narrower phones than this get the scan pill's short label, so it fits
+// beside the switch.
 const ROOMY_WIDTH = 385;
 
 const MODE_OPTIONS: { value: Mode; label: string }[] = [
@@ -189,10 +189,10 @@ export default function HomeScreen() {
               would clip it on iOS. */}
           <View ref={switchRef} collapsable={false} className="self-start rounded-full bg-white shadow-sm">
             <ModeSwitchLanding landingRef={intro.targetRef} highlightId={switchHighlight}>
-              <SegmentedSwitch size={narrow ? "sm" : "md"} options={MODE_OPTIONS} value={mode} onChange={setMode} />
+              <SegmentedSwitch size="md" options={MODE_OPTIONS} value={mode} onChange={setMode} />
             </ModeSwitchLanding>
           </View>
-          <ScanRefPill compact={narrow} />
+          <ScanRefPill short={narrow} />
         </View>
         {mode === "budget" ? (
           <BudgetSection />

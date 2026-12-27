@@ -120,7 +120,9 @@ function PlanWeekCardInner({ title = "Plan your week", subtitle, cta = "Start pl
             </Text>
             <Text className="font-inter-regular text-small text-ink-subtle">{line}</Text>
             <View className="mt-1 flex-row items-center gap-1.5 self-start rounded-full bg-primary px-4 py-2">
-              <Text className="font-inter-semibold text-small text-white">{cta}</Text>
+              {/* No extra tracking: "Start planning" stays on one line on a
+                  360-wide phone. */}
+              <Text className="font-inter-semibold text-small tracking-normal text-white">{cta}</Text>
               <ArrowRight color={colors.white} size={14} />
             </View>
           </View>
