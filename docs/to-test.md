@@ -32,14 +32,7 @@ Needs the `20261225123249_admin_push` migration applied.
 
 ## Session replay (PostHog)
 
-Needs a build made after 2026-11-20, "Record user sessions" on in PostHog, and
-`EXPO_PUBLIC_POSTHOG_IN_DEV=1` in `.env` to test in the dev build.
-
-- [ ] **A session shows up.** Use the app for a minute on iOS, then on Android. Each appears in
-      PostHog → Replay under your user id, with taps.
-- [ ] **Nothing readable.** In the recording, every piece of text (meal names, your profile name,
-      posts, the search box while typing) and every image is a blocked-out box.
-- [ ] **No slowdown.** Scrolling Browse and opening a meal feel the same as before.
+- [ ] **Off.** After using a 1.3.0 build for a minute, nothing new appears in PostHog → Replay.
 
 ## Pro in the database (webhook)
 

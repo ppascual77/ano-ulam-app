@@ -5,8 +5,7 @@ What to measure once real users are on the app, and the events that needs. Start
 **PostHog is in the app** (added 2026-11-14, `posthog-react-native` 4.85.1, the same tool as the
 web app): `frontend/core/analytics/analytics.ts` logs exactly the events below, nothing
 automatic (no screen views, autocaptured taps or GeoIP); the Pro funnel events and, since
-2026-12-02, the core usage events, plus session replay (added 2026-11-20,
-see below). It's off until
+2026-12-02, the core usage events. It's off until
 `EXPO_PUBLIC_POSTHOG_KEY` is set (`.env` and EAS), and off in development unless
 `EXPO_PUBLIC_POSTHOG_IN_DEV=1`. `EXPO_PUBLIC_POSTHOG_HOST` defaults to the US cloud
 (`https://us.i.posthog.com`; EU projects use `https://eu.i.posthog.com`). Guests keep one
@@ -17,16 +16,11 @@ report themselves in RevenueCat's dashboard (trials, conversions, renewals, chur
 for money, and the tool below for behaviour. Never log personal data (names, emails, what someone
 typed in a search); the Supabase user id is enough to tie events to an account.
 
-**Session replay** (added 2026-11-20) records how people move through the app, on iOS and
-Android. It needs the native `@posthog/react-native-plugin` (2.13.1; the older
-`posthog-react-native-session-replay` package is deprecated), so only builds made after it was
-added record. It also needs "Record user sessions" on in the PostHog project settings, which is
-where sampling and the minimum length are set. Recordings show layout and taps only: all text
-(inputs and plain text, so names, posts, searches and recipes) and all images are masked, and
-console logs and network requests aren't captured. Because nothing personal is visible, App
-Privacy stays at Usage Data → Product Interaction (Play: App activity → App interactions). If
-text is ever unmasked, names and user content would have to be declared too. The masking and
-on/off switch are JS config, so they can change by OTA update; the plugin itself can't.
+**Session replay** is off (added 2026-11-20, turned off 2026-12-27 for 1.3.0): anoulam.app/privacy
+says no screen recordings go to PostHog. The native `@posthog/react-native-plugin` is still in the
+build, so it can come back by OTA update, but change the privacy page first, and mask all text and
+images again (see this file's history). Versions before 1.3.0 still have it on in code, so keep
+"Record user sessions" off in the PostHog project too.
 
 ## Pro: the results wall and limits
 
