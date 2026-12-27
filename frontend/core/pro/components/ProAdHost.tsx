@@ -8,11 +8,12 @@ import { AD_DELAY_MS, useProAdStore } from "../store/useProAdStore";
 import { ProFeatureSheet } from "./ProFeatureSheet";
 
 // Screens the ad never interrupts: onboarding, the Pro page itself, and
-// anything mid-task (adding a recipe, the admin tools).
+// anything mid-task (adding a recipe, scanning the ref, the admin tools).
 const QUIET_ROUTES = [
   "/onboarding",
   "/pro",
   "/add-recipe",
+  "/scan-ref",
   "/seed-meal",
   "/edit-meal",
   "/manage-",

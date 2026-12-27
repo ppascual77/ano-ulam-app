@@ -24,7 +24,7 @@ const QUIET_AFTER_PRO_SHEET_MS = 60 * 60 * 1000;
 // after each, so it never lands on top of what that tap opened.
 export const AD_DELAY_MS = 1200;
 
-const ROTATION: ProFeatureKey[] = ["planLength", "avoid", "goals", "alerts", "narration", "saves", "micronutrients", "limits"];
+const ROTATION: ProFeatureKey[] = ["planLength", "avoid", "goals", "alerts", "narration", "saves", "scan", "micronutrients", "limits"];
 const STORAGE_KEY = "anoulam.proAd";
 
 type Saved = {

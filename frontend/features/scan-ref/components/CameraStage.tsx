@@ -6,7 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import * as Haptics from "expo-haptics";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { Images, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/frontend/components/ui";
@@ -17,6 +17,7 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { liveCamera } from "../liveCamera";
 import type { FoundItem } from "../store/useScanSessionStore";
 import type { Shot } from "../utils/preparePhoto";
+import { FoundChip } from "./FoundChip";
 import { LiveCamera, type CameraState } from "./LiveCamera";
 import { ViewfinderCorners } from "./ViewfinderCorners";
 
@@ -36,34 +37,12 @@ const BEAM = 72;
 const BEAM_MS = 1500;
 const BEAM_COLORS = ["rgba(223,243,227,0)", "rgba(223,243,227,0.45)"] as const;
 const SHADE_COLORS = ["rgba(0,0,0,0)", "rgba(0,0,0,0.55)"] as const;
-const POP = { damping: 13, stiffness: 240, mass: 0.7 };
 // Reading takes a few seconds and can't say how far it is: the bar slows
 // down toward this, and the finds fill the rest.
 const READING_SHARE = 0.7;
 const READING_MS = 9000;
 
 const cameraIsOff = () => Alert.alert("Camera is off for AnoUlam", "Turn on camera access in Settings, or choose a photo of your ref from your photos.");
-
-// One found name. Its place is kept from the start, so nothing jumps.
-function FoundChip({ label, unsure, shown }: { label: string; unsure?: boolean; shown: boolean }) {
-  const reduce = useReduceMotion();
-  const pop = useSharedValue(0);
-  useEffect(() => {
-    if (shown) pop.value = reduce ? 1 : withSpring(1, POP);
-  }, [shown, pop, reduce]);
-  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, pop.value * 1.6), transform: [{ scale: 0.6 + 0.4 * pop.value }] }));
-  return (
-    <Animated.View style={style}>
-      <View className={`flex-row items-center gap-1.5 rounded-full px-2.5 shadow-sm ${unsure ? "bg-notice-bg" : "bg-white"}`}>
-        <View className={`h-1.5 w-1.5 rounded-full ${unsure ? "bg-accent" : "bg-trend-down"}`} />
-        <Text className={`font-inter-bold text-small ${unsure ? "text-notice-text" : "text-primary"}`}>
-          {label}
-          {unsure ? "?" : ""}
-        </Text>
-      </View>
-    </Animated.View>
-  );
-}
 
 // The camera, then the photo being read: a light passes over it, what was
 // found pops in, and the list is ready to check.

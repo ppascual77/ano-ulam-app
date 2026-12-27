@@ -55,7 +55,7 @@ matters), and, if built, whether a blurred preview of the locked meals lifts tap
 | --- | --- | --- |
 | `pro_wall_shown` | The "See every match with Pro" card appears (once per wall) | `screen` (browse, mood, budget, pantry, see_all), `hidden_count` |
 | `limit_sheet_shown` | A daily limit sheet or the saved-meals limit sheet opens | `kind` (search, budget, pantry, saved_meals, narration, scan: Pro runs out of scans too) |
-| `pro_ad_shown` | The Pro ad comes up (20th and 50th tap of the day, see `useProAdStore`) | `feature` (planLength, avoid, goals, alerts, narration, saves, micronutrients, limits) |
+| `pro_ad_shown` | The Pro ad comes up (20th and 50th tap of the day, see `useProAdStore`) | `feature` (planLength, avoid, goals, alerts, narration, saves, scan, micronutrients, limits) |
 | `pro_page_opened` | The Pro page opens | `source` (results_wall, limit_sheet, saved_limit, settings, locked_day, feature, ad, micros, other) |
 | `earn_pro_shown` | A way to earn Pro free is on screen (added 2026-12-25; not the "or earn it free" pill, which goes with `pro_wall_shown`) | `place` (pro_page, limit_sheet, feature_sheet, ad, splash, home_card, recipe_review) |
 | `earn_pro_picked` | One is tapped | `place` (the above, plus celebration, discover, settings), `choice` (post, recipe) |

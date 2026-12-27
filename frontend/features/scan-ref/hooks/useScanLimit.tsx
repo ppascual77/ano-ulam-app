@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import type { RefScanDenied } from "@/api/refScans";
 import { ConfirmSheet } from "@/frontend/components/ui";
 import { track } from "@/frontend/core/analytics/analytics";
-import { DailyLimitSheet } from "@/frontend/core/pro/components/DailyLimitSheet";
+import { ProFeatureSheet } from "@/frontend/core/pro/components/ProFeatureSheet";
 import { useRefScans } from "@/frontend/core/pro/hooks/useRefScans";
 import { PRO_DAILY_SCANS, PRO_MONTHLY_SCANS, TRYOUT_SCANS } from "@/frontend/core/pro/scanLimits";
 import { useIsPro, useProStore } from "@/frontend/core/pro/store/useProStore";
@@ -29,8 +29,6 @@ export function useScanLimit(onBackToList: () => void) {
   const isPro = useIsPro();
   const trialGoesOn = useProStore((s) => s.subscription?.status === "trial");
   const onTrial = useProStore((s) => !!s.subscription?.trialEndsAt);
-  // Unknown counts as yes, as on the Pro page (monthly is picked there first).
-  const canTrial = useProStore((s) => s.trialEligible.monthly !== false);
   const { isSignedIn } = useAuth();
   const { data: allowance, refetch } = useRefScans();
   const [why, setWhy] = useState<RefScanDenied>("limit");
@@ -40,8 +38,7 @@ export function useScanLimit(onBackToList: () => void) {
   const sellsPro = why === "limit" && tier === "free" && !isPro;
 
   const deny = (reason: RefScanDenied) => {
-    // The free sheet logs itself.
-    if (!(reason === "limit" && tier === "free" && !isPro)) track("limit_sheet_shown", { kind: "scan" });
+    track("limit_sheet_shown", { kind: "scan" });
     setWhy(reason);
     setOpen(true);
   };
@@ -92,15 +89,12 @@ export function useScanLimit(onBackToList: () => void) {
           action.run();
         }}
       />
-      <DailyLimitSheet
-        kind="scan"
-        visible={open && sellsPro}
-        what="scans"
-        limit={1}
-        title="You've used your free scan"
-        body={`Liked it? ${canTrial ? `Get ${TRYOUT_SCANS} scans in your free trial, then ${PRO_MONTHLY_SCANS} a month with Pro.` : `Pro gives you ${PRO_MONTHLY_SCANS} scans a month.`} And we can still find you meals from your pantry, free.`}
+      {/* A free account's one scan is used: Pro's wall for it. */}
+      <ProFeatureSheet
+        feature={open && sellsPro ? "scan" : null}
         onClose={close}
-        onOpenPro={seePlans.run}
+        secondary={hasList ? { label: "Back to my list", onPress: onBackToList } : undefined}
+        onOpenPro={(copy) => router.push({ pathname: "/pro", params: { ...copy, source: "limit_sheet" } })}
       />
     </>
   );
