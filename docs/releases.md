@@ -70,7 +70,7 @@ changed. Merging it makes `main` 1.3.0, so from then on updates from `main` only
 In this order, before the build goes out:
 
 1. Apply `20261227132844_ref_scans.sql`. **Done 2026-12-27.**
-2. Deploy `scan-ref` (it uses the `OPENAI_API_KEY` secret that's already there; first version live since 2026-12-27, **the better instructions, 1600 px version, not yet**) and redeploy
+2. Deploy `scan-ref` (it uses the `OPENAI_API_KEY` secret that's already there; **done 2026-12-27**) and redeploy
    `revenuecat-webhook --no-verify-jwt`, which now records free trials. A trial that started before
    the redeploy counts as paid Pro until RevenueCat's next event for it.
 3. **Before releasing (the owner asked to be reminded):** check the OpenAI account's limits, then set
