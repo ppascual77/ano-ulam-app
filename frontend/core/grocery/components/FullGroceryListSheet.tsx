@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "@/frontend/components/ui/Text";
 import Animated, {
   Easing,
@@ -21,6 +22,7 @@ import { usePantryActions } from "@/frontend/core/pantry/hooks/usePantry";
 import type { PantryIngredient } from "@/frontend/core/pantry/types";
 import type { GroceryItem } from "../utils/buildGroceryList";
 import { GROCERY_SECTIONS, GROCERY_SECTION_LABELS, type GrocerySectionKey } from "../utils/groceryLabels";
+import { GroceryListTiles } from "./GroceryListTiles";
 import { GroceryRow, formatPeso } from "./GroceryRow";
 import { coveringName, groupGroceryItems } from "../utils/groupGroceryItems";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
@@ -55,6 +57,7 @@ export type GroceryListTab = {
   label: string;
   items: GroceryItem[];
   total: number;
+  loading?: boolean;
   /** Shown when the list has no items. */
   emptyText: string;
   /** A second choice inside this tab (the meal plan: one day or the whole
@@ -69,9 +72,11 @@ type FullGroceryListSheetProps = {
   onClose: () => void;
   /** After the close animation ends (see BottomSheet's onClosed). */
   onClosed?: () => void;
-  /** With more than one, a tab switcher shows under the title. */
+  /** With more than one, large buttons to pick one show under the title, above the
+   *  total (which follows the pick), each with how many items it has to buy. */
   tabs: GroceryListTab[];
-  /** Which tab it opens on (defaults to the first). */
+  /** Which tab it opens on (defaults to the first). May arrive after
+   *  opening, once the lists load: it applies until a tab is set. */
   initialTab?: string;
   pantry: PantryIngredient[];
 };
@@ -81,6 +86,9 @@ type FullGroceryListSheetProps = {
 let tickHintShown = false;
 
 const COUNT_UP_MS = 600;
+// The sheet stops this far under the status bar: nearly full height, since
+// it's a long list used while shopping.
+const TOP_GAP = 8;
 
 // The total ticks up from 0 each time the sheet opens (or the tab changes),
 // like the teaser's grocery list. Other changes (a meal switched on, a
@@ -259,7 +267,7 @@ function FoldLabel({ children }: { children: ReactNode }) {
 // ---- the sheet ----------------------------------------------------------------
 
 export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initialTab, pantry }: FullGroceryListSheetProps) {
-  const [activeKey, setActiveKey] = useState(initialTab ?? tabs[0]?.key);
+  const [activeKey, setActiveKey] = useState(initialTab);
   // Item ids ticked on this visit: shown under Got it until the list closes,
   // then (being in the pantry) under At home. Shared by the tabs, since
   // they share the pantry.
@@ -267,9 +275,14 @@ export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initial
   useEffect(() => {
     if (!visible) return;
     // Each open: the caller's tab, and a fresh trip.
-    setActiveKey(initialTab ?? tabs[0]?.key);
+    setActiveKey(initialTab);
     setTickedNow(new Set());
   }, [visible]);
+  // Never moves off a tab already set, so a list emptying mid-visit doesn't
+  // switch it.
+  useEffect(() => {
+    if (visible) setActiveKey((current) => current ?? initialTab);
+  }, [visible, initialTab]);
   const setTicked = (id: string, on: boolean) =>
     setTickedNow((prev) => {
       const next = new Set(prev);
@@ -277,6 +290,8 @@ export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initial
       else next.delete(id);
       return next;
     });
+  const { height: screenHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const pantryActions = usePantryActions();
   const reduceMotion = useReduceMotion();
   const firstRun = useFirstRun();
@@ -417,9 +432,15 @@ export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initial
     ));
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} onClosed={onClosed}>
+    <BottomSheet visible={visible} onClose={onClose} onClosed={onClosed} heightPercent={(screenHeight - insets.top - TOP_GAP) / screenHeight}>
       <ScrollView contentContainerClassName="px-6 pb-10 pt-10" showsVerticalScrollIndicator={false}>
         <AppText variant="sectionTitle" dot>Grocery list</AppText>
+
+        {tabs.length > 1 && (
+          <View className="mt-4">
+            <GroceryListTiles tabs={tabs} value={tab.key} onChange={setActiveKey} pantry={pantry} tickedNow={tickedNow} />
+          </View>
+        )}
 
         {count > 0 && <SummaryCard total={shownTotal} left={left} picked={picked} count={count} leftover={leftover} />}
 
@@ -430,17 +451,6 @@ export function FullGroceryListSheet({ visible, onClose, onClosed, tabs, initial
             <Text className="flex-1 font-inter-regular text-small text-ink">
               Tick items as you shop. They move to your pantry, and we&apos;ll ask once you&apos;ve cooked.
             </Text>
-          </View>
-        )}
-
-        {tabs.length > 1 && (
-          <View className="mt-4 items-start">
-            <SegmentedSwitch
-              size="md"
-              options={tabs.map((t) => ({ value: t.key, label: t.label }))}
-              value={tab.key}
-              onChange={setActiveKey}
-            />
           </View>
         )}
 

@@ -6,8 +6,8 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import { RollingText } from "@/frontend/components/ui/RollingText";
 import Svg, { Circle } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowLeftRight, ChevronRight, Cookie, CookingPot, Info, ShoppingCart, CloudSun, Moon, Sun, Droplets, Dumbbell, Flame, Lock, RefreshCw, Wheat, type LucideIcon } from "lucide-react-native";
-import { NoticeBanner, SegmentedSwitch } from "@/frontend/components/ui";
+import { ArrowLeftRight, CalendarDays, ChevronRight, Cookie, CookingPot, Info, ShoppingCart, CloudSun, Moon, Sun, Droplets, Dumbbell, Flame, Lock, RefreshCw, Wheat, type LucideIcon } from "lucide-react-native";
+import { NoticeBanner, SegmentedSwitch, TileButton } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
 import { ProBadge } from "@/frontend/core/pro/components/ProBadge";
 import type { MacroTargets } from "@/frontend/core/nutrition/macros";
@@ -575,47 +575,55 @@ export function useMeasuredWidth() {
 
 // ---- Grocery -----------------------------------------------------------------------
 
+/** What a list still has to buy (not in the pantry) and its cost; null while
+ *  it loads. */
+export type GrocerySummary = { toBuy: number; total: number } | null;
+
 type GroceryCardProps = {
   /** The day being viewed: "today", or e.g. "Wed, Nov 12". */
   dayName: string;
-  /** The day's list, for the "11 items · about ₱276" line. */
-  dayItems: number;
-  dayTotal: number;
-  /** The whole plan's list (Pro only; 0 while it's not fetched). */
-  weekItems: number;
-  /** Free: the week's row shows a lock and opens the Pro page. */
+  day: GrocerySummary;
+  /** The whole plan's list (Pro only; null when locked). */
+  week: GrocerySummary;
+  /** Free: the week's button shows a lock and opens the Pro page. */
   weekLocked: boolean;
   onDay: () => void;
   onWeek: () => void;
 };
 
-// Both grocery lists as one card: the day being viewed (dark green, the main
-// action) over the whole plan's (both the same sheet as Profile's Grocery
-// tab).
-export function GroceryCard({ dayName, dayItems, dayTotal, weekItems, weekLocked, onDay, onWeek }: GroceryCardProps) {
+// While loading, blank lines keep the buttons' height.
+const groceryLines = (list: GrocerySummary) =>
+  !list
+    ? { detail: "\u00A0", value: "\u00A0" }
+    : list.toBuy === 0
+      ? { detail: "All at home" }
+      : { detail: `${list.toBuy} to buy`, value: `~${formatPeso(list.total)}` };
+
+// Both grocery lists as large buttons side by side: the day being viewed (dark
+// green, the main action) and the whole plan's. Both open the same sheet as
+// Profile's Grocery tab, and count the same way it does.
+export function GroceryCard({ dayName, day, week, weekLocked, onDay, onWeek }: GroceryCardProps) {
   return (
-    <View className="overflow-hidden rounded-2xl border border-primary/10">
-      <Pressable onPress={onDay} accessibilityRole="button" className="flex-row items-center gap-3 bg-brand-green-dark px-4 py-3.5 active:opacity-90">
-        <ShoppingCart color={colors.white} size={18} />
-        <View className="flex-1">
-          <Text className="font-inter-semibold text-body text-white">{dayName === "today" ? "Today's grocery list" : `Grocery list for ${dayName}`}</Text>
-          {dayItems > 0 && (
-            <Text className="mt-0.5 font-inter-regular text-small text-white/70">
-              {dayItems} {dayItems === 1 ? "item" : "items"} · about {formatPeso(dayTotal)}
-            </Text>
-          )}
-        </View>
-        <ChevronRight color={colors.white} size={18} />
-      </Pressable>
-      <Pressable onPress={onWeek} accessibilityRole="button" className="flex-row items-center gap-3 bg-white px-4 py-3 active:bg-primary/5">
-        {weekLocked ? <Lock color={colors.accent} size={16} strokeWidth={2.5} /> : <ShoppingCart color={colors.brandGreen.dark} size={17} />}
-        <View className="flex-1 flex-row flex-wrap items-center gap-x-1.5">
-          <Text className="font-inter-semibold text-body text-ink-emphasis">Shop the whole week in one trip</Text>
-          {weekLocked && <ProBadge />}
-        </View>
-        {!weekLocked && weekItems > 0 && <Text className="font-inter-regular text-small text-ink-subtle">{weekItems} items</Text>}
-        <ChevronRight color={colors.ink.subtle} size={18} />
-      </Pressable>
+    <View className="gap-2.5">
+      <Text className="font-inter-semibold text-body text-ink-emphasis">Grocery list</Text>
+      <View className="flex-row gap-3">
+        <TileButton
+          Icon={ShoppingCart}
+          title={dayName === "today" ? "Today" : dayName}
+          {...groceryLines(day)}
+          filled
+          corner={<ChevronRight color={colors.white} size={18} />}
+          onPress={onDay}
+        />
+        <TileButton
+          Icon={weekLocked ? Lock : CalendarDays}
+          title="Whole week"
+          {...(weekLocked ? { detail: "Shop in one trip" } : groceryLines(week))}
+          filled={false}
+          corner={weekLocked ? <ProBadge /> : <ChevronRight color={colors.ink.subtle} size={18} />}
+          onPress={onWeek}
+        />
+      </View>
     </View>
   );
 }
