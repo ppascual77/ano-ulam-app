@@ -759,5 +759,5 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Free trial wording:** the sheet and the Pro page say 5 in the trial, then 30 a month; on a
       trial the camera says "5 trial scans left, then 30 a month".
 - [ ] **While a photo is read:** the wave turns into circles, an apple, the wave, a banana, a mango and
-      over, each in its own color and smooth on an older Android. With Reduce Motion: just the bar.
+      over, as one white line, smooth on an older Android. With Reduce Motion: just the bar.
 - [ ] **Pro ad:** Scan your ref comes up in the rotation, and never over the camera.

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import Animated, { Easing, type SharedValue, useAnimatedProps, useDerivedValue, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, type SharedValue, useAnimatedProps, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { colors } from "@/frontend/constants/theme";
 import { LEAVES, SHAPES, SHAPE_POINTS } from "../utils/fruitShapes";
@@ -10,14 +10,6 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 // to go: circles, an apple, the wave again, a banana, a mango, and over.
 // null: the wave.
 const STEPS = [null, SHAPES.circles, SHAPES.apple, null, SHAPES.banana, SHAPES.mango];
-// A fill each, by step: a color can't be animated on an SVG line everywhere,
-// but how much of it shows can.
-const FILLS = [
-  { step: 1, color: colors.primary },
-  { step: 2, color: colors.like },
-  { step: 4, color: colors.festive.gold },
-  { step: 5, color: colors.brandOrange },
-];
 const GROWN = [
   { step: 2, leaf: LEAVES.apple },
   { step: 5, leaf: LEAVES.mango },
@@ -55,25 +47,6 @@ function where(clock: number) {
   return { step, next: (step + 1) % STEPS.length, t, turned };
 }
 
-/** 0 to 1: how much of this step's color shows. Gone before the line opens
- *  up into a wave, back once it has closed. */
-function shown(clock: number, step: number) {
-  "worklet";
-  const w = where(clock);
-  // Fruit to fruit, the next color comes in over this one.
-  if (w.step === step) return STEPS[w.next] ? (w.t < 1 ? 1 : 0) : Math.max(0, 1 - w.t * 4);
-  if (w.next !== step) return 0;
-  return STEPS[w.step] ? Math.min(1, w.t * 2.5) : Math.max(0, w.t * 2.5 - 1.5);
-}
-
-function Fill({ clock, path, step, color }: { clock: SharedValue<number>; path: SharedValue<string>; step: number; color: string }) {
-  const props = useAnimatedProps(() => {
-    const fillOpacity = shown(clock.value, step);
-    return { fillOpacity, d: fillOpacity > 0 ? path.value : "M0 0" };
-  });
-  return <AnimatedPath animatedProps={props} fill={color} />;
-}
-
 function Leaf({ clock, step, leaf }: { clock: SharedValue<number>; step: number; leaf: number[] }) {
   const props = useAnimatedProps(() => {
     const w = where(clock.value);
@@ -83,7 +56,7 @@ function Leaf({ clock, step, leaf }: { clock: SharedValue<number>; step: number;
     const p = leaf.map((v, i) => (leaf[i % 2] + (v - leaf[i % 2]) * s).toFixed(1));
     return { d: `M${p[0]} ${p[1]} C${p.slice(2, 8).join(" ")} C${p.slice(8).join(" ")} Z`, opacity: 1 };
   });
-  return <AnimatedPath animatedProps={props} fill={colors.trend.down} stroke={colors.white} strokeWidth={STROKE - 1} strokeLinejoin="round" />;
+  return <AnimatedPath animatedProps={props} fill="none" stroke={colors.white} strokeWidth={STROKE} strokeLinejoin="round" />;
 }
 
 // The scan's loading character: one line that keeps turning into things
@@ -94,7 +67,7 @@ export function FruitWave() {
     clock.value = withDelay(START_MS, withRepeat(withTiming(1, { duration: LOOP_MS, easing: Easing.linear }), -1, false));
   }, [clock]);
 
-  const path = useDerivedValue(() => {
+  const line = useAnimatedProps(() => {
     const { step, next, turned } = where(clock.value);
     const a = STEPS[step];
     const b = STEPS[next];
@@ -109,17 +82,13 @@ export function FruitWave() {
       const by = b ? b[i * 2 + 1] + WOBBLE * Math.cos(i * 0.7 + take) : wy;
       d += `${i ? "L" : "M"}${(ax + (bx - ax) * turned).toFixed(1)} ${(ay + (by - ay) * turned).toFixed(1)}`;
     }
-    return d;
+    return { d };
   });
-  const line = useAnimatedProps(() => ({ d: path.value }));
 
   return (
     <Svg width={WIDTH} height={HEIGHT} viewBox={`${-WIDTH / 2} ${-HEIGHT / 2} ${WIDTH} ${HEIGHT}`}>
       {GROWN.map(({ step, leaf }) => (
         <Leaf key={step} clock={clock} step={step} leaf={leaf} />
-      ))}
-      {FILLS.map(({ step, color }) => (
-        <Fill key={step} clock={clock} path={path} step={step} color={color} />
       ))}
       <AnimatedPath animatedProps={line} fill="none" stroke={colors.white} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
