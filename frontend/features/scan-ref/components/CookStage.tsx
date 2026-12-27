@@ -12,6 +12,7 @@ import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMoti
 import type { ScanCommit } from "../hooks/useScanCommit";
 import type { ScanRef } from "../hooks/useScanRef";
 import { ScanMealRow } from "./ScanMealRow";
+import { ScanPantryLine } from "./ScanPantryLine";
 import { StageFooter, StageHeader, useRowEntrance } from "./StageParts";
 
 const TRIPS_SHOWN = 4;
@@ -67,6 +68,7 @@ export function CookStage({
         <LoadingState label="Peeking in your ref…" />
       ) : (
         <ScrollView className="flex-1" contentContainerClassName="px-5 pb-8" showsVerticalScrollIndicator={false}>
+          {scan.pantryReady && <ScanPantryLine offer={scan.toPantry} />}
           {TIERS.map(({ tier, label }) => {
             const all = rowsOf(tier);
             const rows = tier === "trip" ? [...all].sort((a, b) => a.missing.length - b.missing.length).slice(0, TRIPS_SHOWN) : all;

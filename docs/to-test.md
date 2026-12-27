@@ -748,6 +748,8 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
       unticked. Tapping a photo opens it.
 - [ ] **Another photo:** after the fridge, "Another photo" and the freezer. One list, nothing twice, and
       each photo used one scan. "Start over" makes a new list instead.
+- [ ] **The pantry line above the meals:** Save turns it into "✓ N items in your pantry" with Undo, and Home
+      doesn't ask. Undo takes them back out, and Home still doesn't ask. Ignored: Home asks.
 - [ ] **Leaving the scan** (the back button, a swipe from the edge, Android's back): Home asks "Save these to
       your pantry?" once. Save: Profile → Pantry has them; Undo takes them back out, and so does unticking
       one on the list. "Not now": not asked again for that list, but a new photo asks again. Nothing new:

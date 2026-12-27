@@ -93,7 +93,7 @@ export function useScanCommit(scan: ScanRef) {
     });
   };
 
-  /** Off the list, so out of the pantry too, if leaving a scan put it there (ScanPantryPrompt). */
+  /** Off the list, so out of the pantry too, if saving the scan put it there (useSaveScanItems). */
   const takeOut = (ids: string[]) => {
     const { pantried, change } = useScanSessionStore.getState();
     const out = ids.filter((id) => pantried.includes(id));

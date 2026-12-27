@@ -42,7 +42,7 @@ type Session = {
   basics: string[] | null;
   /** Ids "Save to your pantry?" put in: taken off the list, they come back out. */
   pantried: string[];
-  /** They've been asked that, about this list. */
+  /** Home has asked that about this list, or they took it back (Undo). */
   askedPantry: boolean;
 };
 

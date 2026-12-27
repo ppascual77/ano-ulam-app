@@ -5,8 +5,8 @@ import { BottomSheet, Button, isPopupOpen } from "@/frontend/components/ui";
 import { showGlobalToast } from "@/frontend/components/ui/GlobalToast";
 import { Text } from "@/frontend/components/ui/Text";
 import { track } from "@/frontend/core/analytics/analytics";
-import { usePantryActions } from "@/frontend/core/pantry/hooks/usePantry";
 import { pantryName } from "@/frontend/core/pantry/pantryName";
+import { useSaveScanItems } from "../hooks/useSaveScanItems";
 import { useScanSessionStore, type PantryOffer } from "../store/useScanSessionStore";
 import { namesLine } from "../utils/scanList";
 import { QuestionTitle } from "./QuestionTitle";
@@ -17,10 +17,11 @@ const OPEN_DELAY_MS = 500;
 const NAMES_SHOWN = 14;
 
 // Home, just back from a scan: keep what it found in the pantry? Asked here
-// and not on the scan's list, where they're still checking what's right.
+// and not on the scan's list, where they're still checking what's right. Not if
+// they saved on the meals screen (ScanPantryLine): there's nothing left to ask.
 export function ScanPantryPrompt() {
   const leftWith = useScanSessionStore((s) => s.leftWith);
-  const pantry = usePantryActions();
+  const items = useSaveScanItems();
   // What it opened with: held while it shows and slides away.
   const [shown, setShown] = useState<PantryOffer | null>(null);
   const [open, setOpen] = useState(false);
@@ -55,24 +56,12 @@ export function ScanPantryPrompt() {
   const count = `${picks.length} ${picks.length === 1 ? "item" : "items"}`;
 
   const save = () => {
-    const ids = picks.map((p) => p.id);
-    const session = useScanSessionStore.getState();
-    pantry.addMany(picks);
-    session.change({ pantried: [...session.pantried, ...ids] });
-    track("scan_pantry_added", { items: picks.length, not_in_catalog: unknown });
+    items.save(shown, "home");
     setOpen(false);
     showGlobalToast({
       tone: "success",
       message: `Added ${count} to your pantry.${unknown ? ` ${unknown} ${unknown === 1 ? "isn't" : "aren't"} in our ingredients yet.` : ""}`,
-      action: {
-        label: "Undo",
-        inSheet: true,
-        onPress: () => {
-          const { pantried, change } = useScanSessionStore.getState();
-          pantry.removeMany(ids);
-          change({ pantried: pantried.filter((id) => !ids.includes(id)) });
-        },
-      },
+      action: { label: "Undo", inSheet: true, onPress: () => items.undo(shown) },
     });
   };
 
