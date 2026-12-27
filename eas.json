@@ -16,6 +16,7 @@
         "buildType": "apk"
       },
       "channel": "preview",
+      "environment": "production",
       "node": "24.22.1"
     },
     "production": {

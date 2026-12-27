@@ -1,4 +1,5 @@
-# Build the iPhone app on Expo and send it to TestFlight.
+# Build a test app on Expo: iPhone goes to TestFlight, Android is an .apk to
+# install from its page on expo.dev (uninstall the Google Play one first).
 #
 # Run it by hand: Actions → Build for TestFlight → Run workflow, and pick the
 # branch to build. Only testers get it: releasing it is a separate step in App
@@ -15,6 +16,15 @@ name: Build for TestFlight
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Which phone
+        required: true
+        type: choice
+        default: ios
+        options:
+          - ios
+          - android
 
 permissions:
   contents: read
@@ -41,11 +51,17 @@ jobs:
       - name: Start the build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
           set -euo pipefail
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::The EXPO_TOKEN repo secret is missing or empty"
             exit 1
           fi
-          npx --yes eas-cli@28.5.0 build --platform ios --profile production \
-            --auto-submit --no-wait --non-interactive
+          if [ "$PLATFORM" = android ]; then
+            npx --yes eas-cli@28.5.0 build --platform android --profile preview \
+              --no-wait --non-interactive
+          else
+            npx --yes eas-cli@28.5.0 build --platform ios --profile production \
+              --auto-submit --no-wait --non-interactive
+          fi
