@@ -98,7 +98,7 @@ jobs:
             json=$(eas build:view "$id" --json 2>/dev/null) || continue
             [ "$(jq -r .status <<<"$json")" = ERRORED ] || continue
             echo "== $id"
-            for url in $(jq -r '.logFiles[]?' <<<"$json"); do
+            for url in $(jq -r '.logFileUrls[]?' <<<"$json"); do
               curl -fsSL --compressed "$url" | jq -Rr 'fromjson? | .msg // empty' 
             done | sed -E 's#https?://[^ ]+#(link)#g' | grep -n -E -A14 'went wrong|FAILED|^e: |error:|Could not|Execution failed' | cut -c1-300 | head -120
           done
