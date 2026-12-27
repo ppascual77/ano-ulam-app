@@ -24,6 +24,9 @@ const THINK_MS = 1200;
 // the confetti fly.
 const CELEBRATE_MS = 1100;
 
+// How much of a title's line, from the bottom, holds the "?"'s dot.
+const QUESTION_DOT = "37%";
+
 // Not out yet, but a tap still tells us who wants it.
 function PlanSoonRow() {
   return (
@@ -40,6 +43,27 @@ function PlanSoonRow() {
         <Text className="font-inter-bold text-sub text-notice-text">Coming soon</Text>
       </View>
     </Pressable>
+  );
+}
+
+// The titles' orange dot, for a question: the question mark's own dot. An
+// orange "?" over the dark one, cut to its bottom part, so the two line up at
+// any text size.
+function QuestionTitle({ text }: { text: string }) {
+  return (
+    <View accessible accessibilityRole="header" accessibilityLabel={`${text}?`} className="mt-4 flex-row items-end">
+      <AppText variant="sectionTitle" className="shrink">
+        {text}
+      </AppText>
+      <View>
+        <AppText variant="sectionTitle">?</AppText>
+        <View className="absolute bottom-0 left-0 right-0 justify-end overflow-hidden" style={{ height: QUESTION_DOT }}>
+          <AppText variant="sectionTitle">
+            <Text className="text-accent">?</Text>
+          </AppText>
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -117,9 +141,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
             <Text className="font-inter-semibold text-body text-ink-emphasis">Scan again</Text>
           </Pressable>
         </View>
-        <AppText variant="sectionTitle" className="mt-4 text-primary">
-          Did we get it right?
-        </AppText>
+        <QuestionTitle text="Did we get it right" />
         <Text className="mt-1 font-inter-regular text-body text-ink-subtle">Tap ✕ on anything wrong, and add what we missed.</Text>
       </View>
       <ScrollView
