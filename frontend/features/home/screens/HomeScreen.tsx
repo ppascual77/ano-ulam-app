@@ -21,7 +21,7 @@ import { HomeBackdrop, homeDarkEdgeTop } from "@/frontend/features/home/componen
 import { useSurpriseMeStore } from "@/frontend/core/preferences/store/useSurpriseMeStore";
 import { BudgetSection } from "@/frontend/core/budget/components/BudgetSection";
 import { PantrySection } from "@/frontend/core/pantry/components/PantrySection";
-import { ScanRefCard } from "@/frontend/features/scan-ref/components/ScanRefCard";
+import { ScanRefPill } from "@/frontend/features/scan-ref/components/ScanRefPill";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { HomeIntro } from "@/frontend/features/home/components/HomeIntro";
 import { useDisplayName } from "@/frontend/features/auth/hooks/useDisplayName";
@@ -44,6 +44,10 @@ const PRICE_LINE_SPACE = 84;
 const STATUS_BAR_FLIP_ABOVE_CARD = 110;
 // Before the card's first layout (HomeBackdrop's guess for its bottom).
 const STATUS_BAR_FLIP_FALLBACK = 350;
+
+// Narrower phones than this get the smallest switch, so the scan pill still
+// fits beside it.
+const ROOMY_WIDTH = 385;
 
 const MODE_OPTIONS: { value: Mode; label: string }[] = [
   { value: "budget", label: "By Budget" },
@@ -107,7 +111,8 @@ export default function HomeScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const switchRef = useRef<ViewInstance>(null);
   const switchY = useRef(0);
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
+  const narrow = screenWidth < ROOMY_WIDTH;
   const [spotlight, setSpotlight] = useState<SpotlightRect | null>(null);
   const spotlightAsked = useRef(false);
   const spotlightDue = !introPending && !intro.showing && firstRun.loaded && firstRun.onboarded && !firstRun.modeTourShown;
@@ -179,14 +184,15 @@ export default function HomeScreen() {
         </View>
         <EarnProHomeCard />
 
-        <View className="mt-6 mb-4" onLayout={(e) => (switchY.current = e.nativeEvent.layout.y)}>
+        <View className="mt-6 mb-4 flex-row flex-wrap items-stretch justify-between gap-1.5" onLayout={(e) => (switchY.current = e.nativeEvent.layout.y)}>
           {/* The shadow sits on a wrapper: the switch's own overflow-hidden
               would clip it on iOS. */}
           <View ref={switchRef} collapsable={false} className="self-start rounded-full bg-white shadow-sm">
             <ModeSwitchLanding landingRef={intro.targetRef} highlightId={switchHighlight}>
-              <SegmentedSwitch size="lg" options={MODE_OPTIONS} value={mode} onChange={setMode} />
+              <SegmentedSwitch size={narrow ? "sm" : "md"} options={MODE_OPTIONS} value={mode} onChange={setMode} />
             </ModeSwitchLanding>
           </View>
+          <ScanRefPill compact={narrow} />
         </View>
         {mode === "budget" ? (
           <BudgetSection />
@@ -194,7 +200,6 @@ export default function HomeScreen() {
           // Room above the bottom nav so the last ingredients aren't tucked
           // against it (Home only; Profile's Pantry tab has its own).
           <View className="pb-12">
-            <ScanRefCard />
             <PantrySection />
           </View>
         )}
