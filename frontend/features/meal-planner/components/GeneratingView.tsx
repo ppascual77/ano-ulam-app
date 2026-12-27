@@ -29,7 +29,7 @@ const TITLE_SWAP_MS = 300;
 const BUTTON_DELAY_MS = TITLE_SWAP_MS * 2 + 150;
 
 // Each step reads as work in progress, then as done (past tense).
-type Step = { title: string; detail: string; doneDetail: string };
+export type Step = { title: string; detail: string; doneDetail: string };
 
 function steps(budgetLabel: string, hasMacros: boolean, days: number): Step[] {
   return [
@@ -113,13 +113,16 @@ type GeneratingViewProps = {
   /** No plan could be built: skip the success state and call onDone
    *  right away (the screen then shows the error). */
   failed?: boolean;
+  /** Another flow's own steps and line under the title (Scan my ref). */
+  stepList?: Step[];
+  subtitle?: string;
 };
 
 // "Planning your week...": the steps tick off one by one; then the title
 // changes to "Your week is planned!" and a "See my meal plan" button fades
 // in (which calls onDone).
-export function GeneratingView({ budgetLabel, meals, hasMacros, days = 5, onDone, failed = false }: GeneratingViewProps) {
-  const list = steps(budgetLabel, hasMacros, days);
+export function GeneratingView({ budgetLabel, meals, hasMacros, days = 5, onDone, failed = false, stepList, subtitle }: GeneratingViewProps) {
+  const list = stepList ?? steps(budgetLabel, hasMacros, days);
   // Index of the step in progress; list.length = all done.
   const [active, setActive] = useState(0);
   const progress = useSharedValue(0);
@@ -164,7 +167,7 @@ export function GeneratingView({ budgetLabel, meals, hasMacros, days = 5, onDone
           )}
         </View>
         <Text className="mt-2 px-6 text-center font-inter-regular text-subheading text-web-ink-muted">
-          Finding the best meals for your budget, preferences, and nutrition goals.
+          {subtitle ?? "Finding the best meals for your budget, preferences, and nutrition goals."}
         </Text>
       </View>
 

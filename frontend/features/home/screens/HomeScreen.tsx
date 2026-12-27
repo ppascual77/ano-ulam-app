@@ -21,6 +21,7 @@ import { HomeBackdrop, homeDarkEdgeTop } from "@/frontend/features/home/componen
 import { useSurpriseMeStore } from "@/frontend/core/preferences/store/useSurpriseMeStore";
 import { BudgetSection } from "@/frontend/core/budget/components/BudgetSection";
 import { PantrySection } from "@/frontend/core/pantry/components/PantrySection";
+import { ScanRefCard } from "@/frontend/features/scan-ref/components/ScanRefCard";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { HomeIntro } from "@/frontend/features/home/components/HomeIntro";
 import { useDisplayName } from "@/frontend/features/auth/hooks/useDisplayName";
@@ -193,6 +194,7 @@ export default function HomeScreen() {
           // Room above the bottom nav so the last ingredients aren't tucked
           // against it (Home only; Profile's Pantry tab has its own).
           <View className="pb-12">
+            <ScanRefCard />
             <PantrySection />
           </View>
         )}
