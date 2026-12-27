@@ -20,6 +20,7 @@ import { usePlannerRice } from "../hooks/usePlannerRice";
 import { useSavedMealPlan } from "../hooks/useSavedMealPlan";
 import { usePlanGroceryList } from "@/frontend/core/grocery/hooks/usePlanGroceryList";
 import { useSavedGroceryList } from "@/frontend/core/grocery/hooks/useSavedGroceryList";
+import { groupGroceryItems } from "@/frontend/core/grocery/utils/groupGroceryItems";
 import { FullGroceryListSheet } from "@/frontend/core/grocery/components/FullGroceryListSheet";
 import { GroceryMealPicker } from "@/frontend/core/grocery/components/GroceryMealPicker";
 import { usePantry } from "@/frontend/core/pantry/hooks/usePantry";
@@ -222,6 +223,12 @@ export default function MealPlannerScreen() {
   // The sheet's other tab: the saved-meals list (same as Profile's).
   const savedGrocery = useSavedGroceryList();
   const { data: pantry = [] } = usePantry();
+  // The same count and total the sheet opens with: what's at home is left out.
+  const grocerySummary = (list: typeof grocery) => {
+    if (list.loading || list.items.length === 0) return null;
+    const { toBuy, total } = groupGroceryItems(list.items, pantry);
+    return { toBuy: toBuy.length, total };
+  };
 
   // Saves the plan as it now is in the store (after any change). If that
   // fails it stays on screen for this visit.
@@ -745,9 +752,8 @@ export default function MealPlannerScreen() {
             <RegenerateDayButton dayName={groceryDayName} locked={!isPro} onPress={() => (isPro ? regenerate() : openPro())} />
             <GroceryCard
               dayName={groceryDayName}
-              dayItems={dayGrocery.items.length}
-              dayTotal={dayGrocery.total}
-              weekItems={isPro ? grocery.items.length : 0}
+              day={grocerySummary(dayGrocery)}
+              week={isPro ? grocerySummary(grocery) : null}
               weekLocked={!isPro}
               onDay={() => openGrocery("day")}
               onWeek={() => openGrocery("all")}
@@ -827,7 +833,9 @@ export default function MealPlannerScreen() {
         tabs={[
           {
             key: "plan",
-            label: "Meal plan",
+            // Named like the button that opened it.
+            label: !showDayList ? "Whole week" : groceryDayName === "today" ? "Today" : groceryDayName,
+            loading: showDayList ? dayGrocery.loading : grocery.loading,
             items: showDayList ? dayGrocery.items : grocery.items,
             total: showDayList ? dayGrocery.total : grocery.total,
             emptyText: "Your meal plan's ingredients will show up here.",

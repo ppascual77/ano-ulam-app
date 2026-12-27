@@ -1,0 +1,51 @@
+# Build the iPhone app on Expo and send it to TestFlight.
+#
+# Run it by hand: Actions → Build for TestFlight → Run workflow, and pick the
+# branch to build. Only testers get it: releasing it is a separate step in App
+# Store Connect. The version comes from that branch's app.json.
+#
+# Repo secret (Settings → Secrets and variables → Actions):
+#   EXPO_TOKEN  an Expo access token that can build this project
+#
+# Signing and the App Store Connect API key are the ones saved on Expo. If the
+# key is missing, the build still runs but isn't sent to Apple: add the key
+# once with `eas credentials` (iOS → production → App Store Connect API Key).
+
+name: Build for TestFlight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One build at a time, never cut off halfway.
+concurrency:
+  group: build-testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.1
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm run test:unit
+      # Doesn't wait: Expo carries on by itself. Follow it on expo.dev.
+      - name: Start the build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN repo secret is missing or empty"
+            exit 1
+          fi
+          npx --yes eas-cli@28.5.0 build --platform ios --profile production \
+            --auto-submit --no-wait --non-interactive

@@ -1,23 +1,16 @@
-import { useIsPro } from "@/frontend/core/pro/store/useProStore";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text } from "@/frontend/components/ui/Text";
 import { router } from "expo-router";
 import { ChevronRight, Lightbulb, ShoppingCart, Utensils } from "lucide-react-native";
 import { AppText, Spinner } from "@/frontend/components/ui";
 import { colors } from "@/frontend/constants/theme";
-import { usePantry } from "@/frontend/core/pantry/hooks/usePantry";
-import { useSavedGroceryList } from "@/frontend/core/grocery/hooks/useSavedGroceryList";
-import { usePlanGroceryList } from "@/frontend/core/grocery/hooks/usePlanGroceryList";
-// The one link into the Meal Planner: the grocery sheet's "Meal plan" tab
-// shows here only when the user has built a plan.
-import { usePlannerStore } from "@/frontend/features/meal-planner/store/usePlannerStore";
-import { useSavedMealPlan } from "@/frontend/features/meal-planner/hooks/useSavedMealPlan";
+import { useGroceryTabs, type GroceryTabKey } from "@/frontend/core/grocery/hooks/useGroceryTabs";
 import { useCountUp } from "../../hooks/useCountUp";
 import { EmptyState } from "../EmptyState";
 import { GroceryRow, formatPeso } from "@/frontend/core/grocery/components/GroceryRow";
 import { FullGroceryListSheet } from "@/frontend/core/grocery/components/FullGroceryListSheet";
-import { GroceryMealPicker } from "@/frontend/core/grocery/components/GroceryMealPicker";
+import { GroceryListTiles } from "@/frontend/core/grocery/components/GroceryListTiles";
 import { GrocerySectionHeader } from "@/frontend/core/grocery/components/GrocerySection";
 import { coveringName, groupGroceryItems } from "@/frontend/core/grocery/utils/groupGroceryItems";
 
@@ -35,22 +28,18 @@ function SummaryRow({ dotClassName, label, count }: { dotClassName: string; labe
   );
 }
 
-// Owner-only: one shopping list built from every saved home-cooked meal,
-// a preview of up to 7 items (rest in a sheet), and a summary.
+// Owner-only: the shopping list for the saved home-cooked meals, or for the
+// meal plan (two large buttons, once there's a plan): a preview of up to 7 items (rest
+// in a sheet), and a summary.
 export function GroceryTab() {
-  const grocery = useSavedGroceryList();
-  // Loads the account's saved plan, so its tab shows here without opening
-  // the planner first.
-  useSavedMealPlan();
-  const plan = usePlannerStore((s) => s.plan);
-  const isPremium = useIsPro();
-  const length = plan?.days.length ?? 0;
-  const planDays = useMemo(() => (isPremium ? Array.from({ length }, (_, i) => i) : [0]), [isPremium, length]);
-  const planGrocery = usePlanGroceryList(plan, planDays, !!plan);
-  const { data: pantry = [] } = usePantry();
+  const { tabs, defaultTab, pantry, planLoading } = useGroceryTabs();
+  // The list picked here; until then, the default one.
+  const [picked, setPicked] = useState<GroceryTabKey | null>(null);
   const [fullOpen, setFullOpen] = useState(false);
-
-  const { items } = grocery;
+  const tab = tabs.find((t) => t.key === (picked ?? defaultTab)) ?? tabs[0];
+  const { items } = tab;
+  // An empty saved list waits for the plan, which may be the one to show.
+  const loading = items.length === 0 && (tab.loading || planLoading);
   // To buy, and what's already at home: the same split as the full list.
   // The preview shows the first few of each; the headers count the whole
   // list.
@@ -84,7 +73,13 @@ export function GroceryTab() {
           )}
         </View>
 
-        {grocery.loading ? (
+        {tabs.length > 1 && (
+          <View className="mt-3">
+            <GroceryListTiles tabs={tabs} value={tab.key} onChange={setPicked} pantry={pantry} />
+          </View>
+        )}
+
+        {loading ? (
           <View className="items-center py-10">
             <Spinner size={20} color={colors.primary} trackColor={colors.webDivider} />
           </View>
@@ -94,7 +89,7 @@ export function GroceryTab() {
             Icon={ShoppingCart}
             iconColor={colors.accent}
             title="Your list is empty"
-            body="Save home-cooked meals and their ingredients will show up here automatically."
+            body={tab.emptyText}
             action={{ label: "Explore Meals", Icon: Utensils, onPress: () => router.navigate("/browse") }}
           />
         ) : (
@@ -164,28 +159,8 @@ export function GroceryTab() {
       <FullGroceryListSheet
         visible={fullOpen}
         onClose={() => setFullOpen(false)}
-        initialTab="saved"
-        tabs={[
-          {
-            key: "saved",
-            label: "Saved meals",
-            items,
-            total,
-            emptyText: "Save home-cooked meals and their ingredients will show up here.",
-            header: <GroceryMealPicker picker={grocery.picker} />,
-          },
-          ...(plan
-            ? [
-                {
-                  key: "plan",
-                  label: "Meal plan",
-                  items: planGrocery.items,
-                  total: planGrocery.total,
-                  emptyText: "Your meal plan's ingredients will show up here.",
-                },
-              ]
-            : []),
-        ]}
+        initialTab={tab.key}
+        tabs={tabs}
         pantry={pantry}
       />
     </View>
