@@ -3,7 +3,7 @@ import { BackHandler, View } from "react-native";
 import { router } from "expo-router";
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from "react-native-reanimated";
 import { CalendarCheck } from "lucide-react-native";
-import { Button, ConfirmSheet, Screen } from "@/frontend/components/ui";
+import { Button, ConfirmSheet, Screen, usePageIntro } from "@/frontend/components/ui";
 import { showGlobalToast } from "@/frontend/components/ui/GlobalToast";
 import { colors } from "@/frontend/constants/theme";
 import { track } from "@/frontend/core/analytics/analytics";
@@ -13,6 +13,7 @@ import { useMealDetail } from "@/frontend/core/meals/hooks/useMealDetail";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import type { PantryMealMatch } from "@/frontend/core/pantry/matching";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
+import { useIntroOnce } from "@/frontend/core/preferences/store/useSeenIntrosStore";
 import { useIsPro } from "@/frontend/core/pro/store/useProStore";
 import { GeneratingView } from "@/frontend/features/meal-planner/components/GeneratingView";
 import { CameraStage } from "../components/CameraStage";
@@ -21,6 +22,7 @@ import { GroceryStage } from "../components/GroceryStage";
 import { PlanStage } from "../components/PlanStage";
 import { ReviewStage } from "../components/ReviewStage";
 import { ScanMealSheet, type OpenedMeal } from "../components/ScanMealSheet";
+import { ScanRefIntro } from "../components/ScanRefIntro";
 import { StageHeader } from "../components/StageParts";
 import { useScanCommit } from "../hooks/useScanCommit";
 import { useScanLimit } from "../hooks/useScanLimit";
@@ -58,6 +60,10 @@ export default function ScanRefScreen() {
   const isPro = useIsPro();
   const reduce = useReduceMotion();
   const [{ stage, forward }, setAt] = useState<{ stage: Stage; forward: boolean }>({ stage: "opening", forward: true });
+  // Once, the first time the camera opens (never with Reduce motion): what a
+  // scan does, its dot landing as the shutter.
+  const introOnce = useIntroOnce("ref-scan");
+  const intro = usePageIntro({ enabled: !reduce && stage === "camera" && introOnce.due, onFinish: introOnce.markSeen });
   const [opened, setOpened] = useState<OpenedMeal | null>(null);
   const detail = useMealDetail();
   // The plan as it was built: adding or saving things doesn't reshuffle it.
@@ -149,6 +155,8 @@ export default function ScanRefScreen() {
         {stage === "camera" && (
           <CameraStage
             note={limit.note}
+            shutterRef={intro.targetRef}
+            shutterShown={intro.landed}
             onShoot={async () => {
               const ok = await limit.take();
               if (ok) {
@@ -197,6 +205,7 @@ export default function ScanRefScreen() {
           />
         )}
       </Animated.View>
+      {intro.showing && <ScanRefIntro key={intro.run} active={intro.active} targetRef={intro.targetRef} onDone={intro.finish} />}
       <ScanMealSheet
         opened={opened}
         scan={scan}

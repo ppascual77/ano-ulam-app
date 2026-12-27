@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { type RefObject, useEffect, useRef, useState } from "react";
+import { Pressable, View, useWindowDimensions, type ViewInstance } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
@@ -58,7 +58,23 @@ function FoundLabel({ item, scale }: { item: Detection; scale: number }) {
 
 // MOCK camera: the viewfinder is the sample photo. The shutter "takes" it,
 // then the found items pop in one by one and the list is ready to check.
-export function CameraStage({ note, onShoot, onClose, onDone }: { note: string; onShoot: () => Promise<boolean>; onClose: () => void; onDone: () => void }) {
+export function CameraStage({
+  note,
+  shutterRef,
+  shutterShown = true,
+  onShoot,
+  onClose,
+  onDone,
+}: {
+  note: string;
+  /** The shutter's button: the page intro's dot lands here and becomes it. */
+  shutterRef?: RefObject<ViewInstance | null>;
+  /** false until the intro's dot has landed. */
+  shutterShown?: boolean;
+  onShoot: () => Promise<boolean>;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const reduce = useReduceMotion();
@@ -172,7 +188,7 @@ export function CameraStage({ note, onShoot, onClose, onDone }: { note: string; 
                 <Images color={colors.white} size={22} />
               </Pressable>
               <Pressable onPress={() => void shoot()} accessibilityRole="button" accessibilityLabel="Take photo" className="h-20 w-20 rounded-full border-4 border-white p-1 active:opacity-70">
-                <View className="flex-1 rounded-full bg-white" />
+                <View ref={shutterRef} collapsable={false} className="flex-1 rounded-full bg-white" style={{ opacity: shutterShown ? 1 : 0 }} />
               </Pressable>
               <View className="w-12" />
             </View>

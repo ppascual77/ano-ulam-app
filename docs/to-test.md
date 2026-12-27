@@ -727,3 +727,12 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Community pick** (when something is trending) and AnoUlam's posts at the end are edge to edge too.
 - [ ] **Loading:** nothing shifts sideways when the posts arrive.
 - [ ] **Profile > Created** and the AnoUlam profile still show rounded cards.
+
+## Scan your ref's intro (2026-12-27, JS only)
+
+- [ ] **First time the camera opens:** "One photo. Ulam ideas.", a ref gets its things named, then the dot
+      flies down and becomes the shutter, exactly in its ring (no jump or second circle).
+- [ ] **Once only:** not on the next visit, nor when today's scan reopens on its list.
+- [ ] **Tap to skip** and Android's back button go straight to the camera. Settings → Replay page intros
+      brings it back.
+- [ ] **Reduce motion** on: no intro, the shutter is there from the start.
