@@ -261,7 +261,8 @@ export default function MealPlannerScreen() {
   // Also on the summary: a budget that's low per person, per day. When it's
   // too tight and there's no plan, its note says so in the advice's place.
   const low = step === SETUP_STEPS ? lowBudget(budget, store.servings, planLength) : null;
-  const shownAdvice = low?.level === "tight" && advice?.onGoal === null ? null : advice;
+  const tooTight = low?.level === "tight"; // Building waits for a bigger budget.
+  const shownAdvice = tooTight && advice?.onGoal === null ? null : advice;
 
   // seed: a fresh one from "Regenerate", for a different plan.
   const build = (seed = 0) => {
@@ -586,9 +587,9 @@ export default function MealPlannerScreen() {
               icon={editing ? undefined : <ArrowRight color={colors.white} size={18} />}
               iconPosition="right"
               onPress={() => (editing ? toSummary() : step < SETUP_STEPS ? goToStep(step + 1) : build())}
-              disabled={budget <= 0 || (step === SETUP_STEPS && poolLoading)}
+              disabled={budget <= 0 || tooTight || (step === SETUP_STEPS && poolLoading)}
             />
-            {low && (
+            {low && !tooTight && (
               <AppText variant="caption" className="mt-2 text-center">
                 Or keep {formatPeso(budget)} and build anyway.
               </AppText>
