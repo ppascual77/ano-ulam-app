@@ -7,7 +7,7 @@ import type { LowBudget } from "../utils/lowBudget";
 
 // Before building on a low budget: what to expect from it, and a one-tap
 // better one. Amber when meals will repeat, red when there may be no plan.
-// It never blocks building.
+// The screen turns building off while it's red.
 export function LowBudgetNote({ low, onUseBudget }: { low: LowBudget; onUseBudget: (budget: number) => void }) {
   const tight = low.level === "tight";
   const perDay = `${formatPeso(low.perDay)} a day per person`;
