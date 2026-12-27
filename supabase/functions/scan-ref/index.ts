@@ -1,7 +1,7 @@
 // Scan your ref: reads a photo of an open refrigerator with OpenAI and
 // returns the food in it, matched to the catalog. Signed-in users only, and
 // only while they have scans left: the database counts them
-// (20261227000000_ref_scans.sql) and one is claimed before the photo is
+// (20261227132844_ref_scans.sql) and one is claimed before the photo is
 // sent, so calling this directly gets nobody more than the app does.
 //
 // The photo is passed on to OpenAI and never saved or logged here; the

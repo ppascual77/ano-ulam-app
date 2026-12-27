@@ -19,7 +19,7 @@ const resetsOn = () => {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 };
 
-// How many photos can be read (counted by the database, 20261227000000):
+// How many photos can be read (counted by the database, 20261227132844):
 // one ever on a free account, 10 in all on earned Pro or the free trial, 50
 // a month and 10 a day on Pro. Someone paying is told when they can scan
 // again, not sold Pro.

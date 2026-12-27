@@ -2,7 +2,7 @@ import { invokeEdgeFunction, supabase } from "@/lib/supabase";
 
 // Scan your ref: the photo is read by the scan-ref edge function (it holds
 // the OpenAI key), and scans are counted by the database
-// (20261227000000_ref_scans.sql).
+// (20261227132844_ref_scans.sql).
 
 export type RefScanTier = "free" | "tryout" | "pro";
 

@@ -69,7 +69,7 @@ Needs a new build and review: `expo-camera` is a new native package and the came
 changed. Merging it makes `main` 1.3.0, so from then on updates from `main` only reach 1.3.0 builds.
 In this order, before the build goes out:
 
-1. Apply `20261227000000_ref_scans.sql`.
+1. Apply `20261227132844_ref_scans.sql`. **Done 2026-12-27.**
 2. Deploy `scan-ref` (it uses the `OPENAI_API_KEY` secret that's already there) and redeploy
    `revenuecat-webhook --no-verify-jwt`, which now records free trials. A trial that started before
    the redeploy counts as paid Pro until RevenueCat's next event for it.
