@@ -24,6 +24,7 @@ import { FullGroceryListSheet } from "@/frontend/core/grocery/components/FullGro
 import { GroceryMealPicker } from "@/frontend/core/grocery/components/GroceryMealPicker";
 import { usePantry } from "@/frontend/core/pantry/hooks/usePantry";
 import { PLAN_DAYS, dayGoalGap, dayLabel, dayTotals, formatPeso, generatePlan, monthDay, mealCost, othersCups, planAdvice, planDates, regenerateDay, riceCupsFor, slotsOf, swapOptions, targetsForMeals, wantedSlots, type MealPlan, type MealSlot, type PlanAdvice, type PlannerMeal, type RiceCups } from "../utils/generatePlan";
+import { lowBudget } from "../utils/lowBudget";
 import { goalsFromTargets, targetsFromGoals, type MacroTargets } from "@/frontend/core/nutrition/macros";
 import { useNutritionGoals } from "@/frontend/core/preferences/hooks/useNutritionGoals";
 import { usePreferences } from "@/frontend/core/preferences/hooks/usePreferences";
@@ -31,6 +32,7 @@ import { BudgetField, DaysChoice, PeopleCard, RiceChoice, StepBars, StepTitle, p
 import { MacroGoalCard, MealsChoice } from "../components/PlannerMealsPage";
 import { PlanAdviceCard, PlannerSummary } from "../components/PlannerSummary";
 import { MacroGoalSheet } from "@/frontend/core/nutrition/components/MacroGoalSheet";
+import { LowBudgetNote } from "../components/LowBudgetNote";
 import { GeneratingView } from "../components/GeneratingView";
 import { MealPlannerIntro } from "../components/MealPlannerIntro";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
@@ -255,6 +257,11 @@ export default function MealPlannerScreen() {
     const timer = setTimeout(() => setAdvice(planAdvice(planInput(), riceCup)), ADVICE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [onSummary, adviceKey, pool, riceCup]);
+
+  // Also on the summary: a budget that's low per person, per day. When it's
+  // too tight and there's no plan, its note says so in the advice's place.
+  const low = step === SETUP_STEPS ? lowBudget(budget, store.servings, planLength) : null;
+  const shownAdvice = low?.level === "tight" && advice?.onGoal === null ? null : advice;
 
   // seed: a fresh one from "Regenerate", for a different plan.
   const build = (seed = 0) => {
@@ -536,15 +543,16 @@ export default function MealPlannerScreen() {
               {step === SETUP_STEPS && (
                 <>
                   <StepTitle title="Looking good!" detail="One last look before we start planning." />
-                  {advice && (
+                  {low && <LowBudgetNote low={low} onUseBudget={(amount) => store.setBudget(amount.toLocaleString("en-PH"))} />}
+                  {shownAdvice && (
                     <Animated.View entering={FadeIn.duration(220)}>
                       <PlanAdviceCard
-                        advice={advice}
+                        advice={shownAdvice}
                         budget={budget}
                         servings={store.servings}
                         onUseBudget={(amount) => {
                           store.setBudget(amount.toLocaleString("en-PH"));
-                          showToast(advice.onGoal === null ? `Nice! That covers all ${planLength} days` : `Nice! All ${planLength} days on goal`);
+                          showToast(shownAdvice.onGoal === null ? `Nice! That covers all ${planLength} days` : `Nice! All ${planLength} days on goal`);
                         }}
                         onMoreRice={() => {
                           store.setRiceCups(Math.min(2, store.riceCups + 1) as RiceCups);
@@ -580,6 +588,11 @@ export default function MealPlannerScreen() {
               onPress={() => (editing ? toSummary() : step < SETUP_STEPS ? goToStep(step + 1) : build())}
               disabled={budget <= 0 || (step === SETUP_STEPS && poolLoading)}
             />
+            {low && (
+              <AppText variant="caption" className="mt-2 text-center">
+                Or keep {formatPeso(budget)} and build anyway.
+              </AppText>
+            )}
           </View>
         </Animated.View>
       )}
