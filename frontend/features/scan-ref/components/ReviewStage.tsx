@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
-import { ArrowRight, CalendarDays, ChevronLeft, ChevronUp, CookingPot, ScanLine, Undo2 } from "lucide-react-native";
+import { ArrowRight, CalendarDays, Camera, Check, ChevronLeft, ChevronUp, CookingPot, Refrigerator, RotateCcw, Undo2 } from "lucide-react-native";
 import { AppText, Button, SearchBar } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
@@ -12,6 +12,7 @@ import { PantrySearchResults, QuickChip, type OnPick } from "@/frontend/core/pan
 import { usePantryGroups } from "@/frontend/core/pantry/hooks/usePantryMatches";
 import { pantryName } from "@/frontend/core/pantry/pantryName";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
+import type { ScanCommit } from "../hooks/useScanCommit";
 import type { ScanRef } from "../hooks/useScanRef";
 import { StageFooter } from "./StageParts";
 import { UnsureRow } from "./UnsureRow";
@@ -25,8 +26,11 @@ const THINK_MS = 1200;
 // the confetti fly.
 const CELEBRATE_MS = 1100;
 
-// How much of a title's line, from the bottom, holds the "?"'s dot.
+// How much of a title's line, from the bottom, holds the "?"'s dot; and the
+// whole line again, measured from that part. Without its full height the
+// phone cuts the orange "?" short from the top, not down to its dot.
 const QUESTION_DOT = "37%";
+const WHOLE_LINE = `${100 / 0.37}%` as const;
 
 // Not out yet, but a tap still tells us who wants it.
 function PlanSoonRow() {
@@ -58,13 +62,24 @@ function QuestionTitle({ text }: { text: string }) {
       </AppText>
       <View>
         <AppText variant="sectionTitle">?</AppText>
-        <View className="absolute bottom-0 left-0 right-0 justify-end overflow-hidden" style={{ height: QUESTION_DOT }}>
-          <AppText variant="sectionTitle">
-            <Text className="text-accent">?</Text>
-          </AppText>
+        <View className="absolute bottom-0 left-0 right-0 overflow-hidden" style={{ height: QUESTION_DOT }}>
+          <View className="absolute bottom-0 left-0 right-0" style={{ height: WHOLE_LINE }}>
+            <AppText variant="sectionTitle">
+              <Text className="text-accent">?</Text>
+            </AppText>
+          </View>
         </View>
       </View>
     </View>
+  );
+}
+
+function PillButton({ icon, label, tint = "text-ink-emphasis", disabled = false, onPress }: { icon: ReactNode; label: string; tint?: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={4} accessibilityRole="button" accessibilityState={{ disabled }} className="h-10 flex-row items-center gap-2 rounded-full border border-ink-emphasis/10 bg-white px-4 active:bg-ink-emphasis/5">
+      {icon}
+      <Text className={`font-inter-semibold text-body ${tint}`}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -86,7 +101,7 @@ const Divider = () => <View className="my-5 h-px bg-ink-emphasis/10" />;
 
 // "Did we get it right?": what the scan found, to
 // remove or add to before picking a path.
-export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: ScanRef; onBack: () => void; onRescan: () => void; onCook: () => void; /** Absent: "Coming soon" (see PLAN_FROM_SCAN). */ onPlan?: () => void }) {
+export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook, onPlan }: { scan: ScanRef; commit: ScanCommit; onBack: () => void; /** A new list. */ onRescan: () => void; /** Another photo, onto this list. */ onAnother: () => void; onCook: () => void; /** Absent: "Coming soon" (see PLAN_FROM_SCAN). */ onPlan?: () => void }) {
   const [query, setQuery] = useState("");
   const reduce = useReduceMotion();
   const [allQuick, setAllQuick] = useState(false);
@@ -132,6 +147,8 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
   const remove = (key: string) => {
     void Haptics.selectionAsync();
     scan.remove(key);
+    const names = scan.items.find((d) => d.key === key)?.names ?? [];
+    commit.takeOut((scan.catalog ?? []).filter((row) => names.includes(row.canonical_name)).map((row) => row.id));
   };
 
   const quick = scan.suggestions.map((row) => <QuickChip key={row.id} ingredient={row} onPick={pick} tinted />);
@@ -143,10 +160,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
           <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" className="h-10 w-10 items-center justify-center rounded-full border border-ink-emphasis/10 bg-white active:bg-ink-emphasis/5">
             <ChevronLeft color={colors.ink.emphasis} size={20} />
           </Pressable>
-          <Pressable onPress={onRescan} hitSlop={8} accessibilityRole="button" className="h-10 flex-row items-center gap-2 rounded-full border border-ink-emphasis/10 bg-white px-4 active:bg-ink-emphasis/5">
-            <ScanLine color={colors.ink.emphasis} size={16} />
-            <Text className="font-inter-semibold text-body text-ink-emphasis">Scan again</Text>
-          </Pressable>
+          <PillButton icon={<RotateCcw color={colors.ink.emphasis} size={16} />} label="Start over" onPress={onRescan} />
         </View>
         <QuestionTitle text="Did we get it right" />
         <Text className="mt-1 font-inter-regular text-body text-ink-subtle">Tap ✕ on anything wrong, and add what we missed.</Text>
@@ -174,6 +188,20 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
           {scan.items.map((d) => (
             <PantryChip key={d.key} item={{ id: d.key, name: d.label }} onRemove={() => remove(d.key)} />
           ))}
+        </View>
+        <View className="mt-4 flex-row flex-wrap gap-2">
+          <PillButton icon={<Camera color={colors.primary} size={16} />} label="Another photo" tint="text-primary" onPress={onAnother} />
+          {scan.toPantry.picks.length > 0 ? (
+            <PillButton icon={<Refrigerator color={colors.primary} size={16} />} label="Add to pantry" tint="text-primary" disabled={!scan.pantryReady} onPress={commit.addToPantry} />
+          ) : (
+            // Nothing left to add (or nothing the pantry knows: no button).
+            scan.items.length + scan.added.length > scan.toPantry.unknown && (
+              <View className="h-10 flex-row items-center gap-2 px-3">
+                <Check color={colors.primary} size={16} />
+                <Text className="font-inter-semibold text-body text-ink-subtle">In your pantry</Text>
+              </View>
+            )
+          )}
         </View>
 
         {scan.unsure.length > 0 && (
@@ -218,7 +246,10 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
           {scan.added.length > 0 && (
             <View className="mb-3 flex-row flex-wrap gap-2">
               {scan.added.map((item) => (
-                <PantryChip key={item.id} item={item} group={groups.get(item.id)} onRemove={() => scan.removeAdded(item.id)} />
+                <PantryChip key={item.id} item={item} group={groups.get(item.id)} onRemove={() => {
+                    scan.removeAdded(item.id);
+                    commit.takeOut([item.id]);
+                  }} />
               ))}
             </View>
           )}
@@ -274,11 +305,11 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
               </View>
             </>
           )}
-          {scan.pantry.length > 0 && (
+          {scan.alsoInPantry.length > 0 && (
             <>
               <Divider />
-              <SectionTitle title="Also in your pantry" count={scan.pantry.length} />
-              <Text className="mt-2 font-inter-regular text-body text-ink">{scan.pantry.map((p) => pantryName(p.name)).join(", ")}</Text>
+              <SectionTitle title="Also in your pantry" count={scan.alsoInPantry.length} />
+              <Text className="mt-2 font-inter-regular text-body text-ink">{scan.alsoInPantry.map((p) => pantryName(p.name)).join(", ")}</Text>
             </>
           )}
         </Animated.View>

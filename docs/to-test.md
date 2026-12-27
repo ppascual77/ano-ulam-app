@@ -741,6 +741,10 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
       button leads to Settings, and it works on coming back. The gallery button works either way.
 - [ ] **A photo held sideways,** and a landscape one from the gallery, are read the right way up.
 - [ ] **First scan** asks about sending the photo to OpenAI, once. "Not now" sends nothing.
+- [ ] **Another photo:** after the fridge, "Another photo" and the freezer. One list, nothing twice, and
+      each photo used one scan. "Start over" makes a new list instead.
+- [ ] **Add to pantry:** Profile → Pantry has the list. Undo takes it back out, and so does ✕ on the list.
+- [ ] **The "?" in "Did we get it right?"** has only its dot in orange, on iPhone and Android, at large text too.
 - [ ] **A photo with no food:** "We couldn't spot any food", and the scan isn't used up.
 - [ ] **Airplane mode:** "We couldn't read that one", and Try again works once back online.
 - [ ] **Limits:** a free account gets 1; a sandbox trial shows 5; paid Pro shows 30 a month.

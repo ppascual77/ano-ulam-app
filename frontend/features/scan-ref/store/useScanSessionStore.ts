@@ -4,6 +4,7 @@ import { dayKey } from "@/frontend/core/pantry/store/useNudgeStore";
 import type { PantryIngredient } from "@/frontend/core/pantry/types";
 import type { RefPhotoItem } from "@/api/refScans";
 import { HOME_BASICS } from "../constants/homeItems";
+import { mergeFound } from "../utils/scanList";
 
 // Today's scan and the changes made to its list, kept on the phone until
 // midnight: scans are limited, so closing the screen mustn't cost one.
@@ -28,7 +29,7 @@ export const toFoundItems = (items: RefPhotoItem[]): FoundItem[] =>
 type Session = {
   /** The day it was taken; null: no scan yet. */
   day: string | null;
-  /** What the photo showed. */
+  /** What the photos showed. */
   found: FoundItem[];
   /** Keys of the found items taken off the list. */
   removed: string[];
@@ -39,23 +40,27 @@ type Session = {
   /** With an empty pantry, the basics we take as given (labels), minus the
    *  ones they said they don't have. null: not decided yet. */
   basics: string[] | null;
+  /** Ids "Add to pantry" put in: taken off the list, they come back out. */
+  pantried: string[];
 };
 
 type ScanSessionStore = Session & {
   load: () => Promise<void>;
   /** A new photo: a fresh list. */
   begin: (found: FoundItem[]) => void;
+  /** Another photo, onto the same list. */
+  addPhoto: (found: FoundItem[]) => void;
   change: (patch: Partial<Omit<Session, "day" | "found">>) => void;
   decideBasics: (pantryEmpty: boolean) => void;
 };
 
-const EMPTY: Session = { day: null, found: [], removed: [], confirmed: [], added: [], basics: null };
+const EMPTY: Session = { day: null, found: [], removed: [], confirmed: [], added: [], basics: null, pantried: [] };
 
 export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
   const update = (patch: Partial<Session>) => {
     set(patch);
-    const { day, found, removed, confirmed, added, basics } = get();
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, found, removed, confirmed, added, basics })).catch(() => {});
+    const { day, found, removed, confirmed, added, basics, pantried } = get();
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify({ day, found, removed, confirmed, added, basics, pantried })).catch(() => {});
   };
   return {
     ...EMPTY,
@@ -69,6 +74,7 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
       }
     },
     begin: (found) => update({ ...EMPTY, found, day: dayKey(new Date()) }),
+    addPhoto: (found) => update({ ...mergeFound(get(), found), day: dayKey(new Date()) }),
     change: update,
     decideBasics: (pantryEmpty) => update({ basics: pantryEmpty ? HOME_BASICS.map((p) => p.label) : [] }),
   };

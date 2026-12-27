@@ -13,6 +13,7 @@ import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useSavedMealPlan } from "@/frontend/features/meal-planner/hooks/useSavedMealPlan";
 import { usePlannerStore } from "@/frontend/features/meal-planner/store/usePlannerStore";
 import type { MealPlan } from "@/frontend/features/meal-planner/utils/generatePlan";
+import { useScanSessionStore } from "../store/useScanSessionStore";
 import { changeMessage, scanPantryChange, type ScanPantryChange } from "../utils/scanPantryChange";
 import type { ScanRef } from "./useScanRef";
 
@@ -92,6 +93,31 @@ export function useScanCommit(scan: ScanRef) {
     });
   };
 
+  /** The whole list into the pantry, when they ask for it (saving a meal
+   *  only puts in what that meal uses). */
+  const addToPantry = () => {
+    const { picks, unknown } = scan.toPantry;
+    if (!picks.length) return;
+    const ids = picks.map((p) => p.id);
+    const session = useScanSessionStore.getState();
+    pantryActions.addMany(picks);
+    session.change({ pantried: [...session.pantried, ...ids] });
+    track("scan_pantry_added", { items: picks.length, not_in_catalog: unknown });
+    showGlobalToast({
+      tone: "success",
+      message: `Added ${picks.length} ${picks.length === 1 ? "item" : "items"} to your pantry.${unknown ? ` ${unknown} ${unknown === 1 ? "isn't" : "aren't"} in our ingredients yet.` : ""}`,
+      action: { label: "Undo", onPress: () => takeOut(ids) },
+    });
+  };
+  /** Off the list, so out of the pantry too, if "Add to pantry" put it there. */
+  const takeOut = (ids: string[]) => {
+    const { pantried, change } = useScanSessionStore.getState();
+    const out = ids.filter((id) => pantried.includes(id));
+    if (!out.length) return;
+    pantryActions.removeMany(out);
+    change({ pantried: pantried.filter((id) => !out.includes(id)) });
+  };
+
   /** Keeps the plan as the account's plan (one at a time). `items`: its
    *  whole grocery list. False when it couldn't be saved. */
   const keepPlan = async (plan: MealPlan, items: GroceryItem[], need: ReadonlySet<string>): Promise<boolean> => {
@@ -132,6 +158,8 @@ export function useScanCommit(scan: ScanRef) {
     unsave: saved.unsave,
     changeFor,
     saveMeal,
+    addToPantry,
+    takeOut,
     keepPlan,
     /** Its details are open: if it gets saved there, its ref items follow. */
     watch: (meal: MealType | null) => {

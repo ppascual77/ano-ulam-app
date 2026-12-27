@@ -66,6 +66,8 @@ export default function ScanRefScreen() {
   // scan does, its dot landing as the shutter.
   const introOnce = useIntroOnce("ref-scan");
   const intro = usePageIntro({ enabled: !reduce && stage === "camera" && introOnce.due, onFinish: introOnce.markSeen });
+  // The next photo joins the list (the freezer, after the fridge) or starts it.
+  const [another, setAnother] = useState(false);
   const [opened, setOpened] = useState<OpenedMeal | null>(null);
   const detail = useMealDetail();
   // The plan as it was built: adding or saving things doesn't reshuffle it.
@@ -89,7 +91,7 @@ export default function ScanRefScreen() {
   // Opened from a link, there's nothing behind it.
   const leave = () => (router.canGoBack() ? router.back() : router.replace("/home"));
   const back = () => {
-    const to = BACK[stage];
+    const to = stage === "camera" && scan.hasList ? "review" : BACK[stage];
     if (to) setAt({ stage: to, forward: false });
     else leave();
   };
@@ -150,8 +152,9 @@ export default function ScanRefScreen() {
         return { kind: "nothing" };
       }
       const items = toFoundItems(result.items);
-      scan.begin(items);
-      track("scan_taken", { from, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => d.label && !d.names.length).length, unnamed: items.filter((d) => !d.label).length, ...how() });
+      if (another) scan.addPhoto(items);
+      else scan.begin(items);
+      track("scan_taken", { from, another, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => d.label && !d.names.length).length, unnamed: items.filter((d) => !d.label).length, ...how() });
       return { kind: "found", items };
     } catch {
       track("scan_failed", { reason: "error", ...how() });
@@ -159,6 +162,13 @@ export default function ScanRefScreen() {
     } finally {
       limit.refresh();
     }
+  };
+
+  // Each photo is a scan: out of them, the limit says so before the camera.
+  const addPhoto = () => {
+    if (!limit.check()) return false;
+    setAnother(true);
+    return true;
   };
 
   const open = (meal: MealType, match: PantryMealMatch) => {
@@ -185,15 +195,30 @@ export default function ScanRefScreen() {
         {stage === "camera" && (
           <CameraStage
             note={limit.note}
+            another={another}
             shutterRef={intro.targetRef}
             shutterShown={intro.landed}
             onBeforeShot={(go) => limit.check() && consent.ask(go)}
             onRead={readPhoto}
+            onAnother={addPhoto}
             onClose={back}
             onDone={() => go("review")}
           />
         )}
-        {stage === "review" && <ReviewStage scan={scan} onBack={back} onRescan={() => go("camera")} onCook={cook} onPlan={planWeek} />}
+        {stage === "review" && (
+          <ReviewStage
+            scan={scan}
+            commit={commit}
+            onBack={back}
+            onRescan={() => {
+              setAnother(false);
+              go("camera");
+            }}
+            onAnother={() => addPhoto() && go("camera")}
+            onCook={cook}
+            onPlan={planWeek}
+          />
+        )}
         {stage === "cook" && <CookStage scan={scan} commit={commit} onBack={back} onPlan={planWeek} onOpen={open} />}
         {stage === "building" && (
           <View className="flex-1">

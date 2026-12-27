@@ -50,14 +50,18 @@ const cameraIsOff = () => Alert.alert("Camera is off for AnoUlam", "Turn on came
 // over it (FruitWave), what was found pops in, and the list is ready to check.
 export function CameraStage({
   note,
+  another,
   shutterRef,
   shutterShown = true,
   onBeforeShot,
   onRead,
+  onAnother,
   onClose,
   onDone,
 }: {
   note: string;
+  /** Another photo, for the list they already have. */
+  another: boolean;
   /** The shutter's button: the page intro's dot lands here and becomes it. */
   shutterRef?: RefObject<ViewInstance | null>;
   /** false until the intro's dot has landed. */
@@ -65,6 +69,8 @@ export function CameraStage({
   /** Runs `go` if they may scan (signed in, scans left, agreed to it). */
   onBeforeShot: (go: () => void) => void;
   onRead: (shot: Shot, from: "camera" | "library") => Promise<ReadResult>;
+  /** "Another photo", once one is read: false when they may not. */
+  onAnother: () => boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -83,7 +89,7 @@ export function CameraStage({
   const named = items.filter((d) => d.label);
   const total = named.length;
   const problem = result?.kind === "nothing" || result?.kind === "failed" ? result.kind : null;
-  const done = total > 0 && found === total;
+  const done = items.length > 0 && found === total;
 
   const frameWidth = width - SIDE * 2;
   const frame = { width: frameWidth, height: Math.min(frameWidth * ASPECT, height - insets.top - insets.bottom - CHROME) };
@@ -179,8 +185,8 @@ export function CameraStage({
   });
 
   useEffect(() => {
-    if (!total) return;
-    progress.value = withTiming(READING_SHARE + (1 - READING_SHARE) * (found / total), { duration: 300, easing: Easing.out(Easing.cubic) });
+    if (!items.length) return;
+    progress.value = withTiming(READING_SHARE + (1 - READING_SHARE) * (total ? found / total : 1), { duration: 300, easing: Easing.out(Easing.cubic) });
     if (found === total) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       return;
@@ -190,7 +196,7 @@ export function CameraStage({
       setFound(found + 1);
     }, Math.min(FOUND_EVERY_MS, FOUND_ALL_MS / total));
     return () => clearTimeout(timer);
-  }, [found, total, progress]);
+  }, [items.length, found, total, progress]);
 
   const photoStyle = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }));
   const dimStyle = useAnimatedStyle(() => ({ opacity: dim.value }));
@@ -206,7 +212,7 @@ export function CameraStage({
         <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close camera" className="w-10">
           <X color={colors.white} size={24} />
         </Pressable>
-        <Text className="font-inter-semibold text-subheading text-white">{shot ? "Your photo" : "Take a photo of your ref"}</Text>
+        <Text className="font-inter-semibold text-subheading text-white">{shot ? "Your photo" : another ? "Add another photo" : "Take a photo of your ref"}</Text>
         <View className="w-10" />
       </View>
 
@@ -248,7 +254,7 @@ export function CameraStage({
       <View className="flex-1 px-5 pt-4">
         {!shot ? (
           <>
-            <Text className="text-center font-inter-regular text-body text-white/75">Get every shelf in the frame.</Text>
+            <Text className="text-center font-inter-regular text-body text-white/75">{another ? "Try the freezer or the veggie drawer." : "Get every shelf in the frame."}</Text>
             <Text className="mt-1 text-center font-inter-semibold text-small text-white">{note}</Text>
             <View className="flex-1 flex-row items-center justify-between">
               <Pressable onPress={fromLibrary} accessibilityRole="button" accessibilityLabel="Choose from your photos" className="h-12 w-12 items-center justify-center rounded-full bg-white/15 active:bg-white/25">
@@ -288,7 +294,7 @@ export function CameraStage({
         ) : (
           <>
             <View className="flex-row items-center justify-between">
-              <Text className="font-inter-bold text-subheading text-white">{done ? `Found ${total} ${total === 1 ? "item" : "items"}` : "Looking inside your ref…"}</Text>
+              <Text className="font-inter-bold text-subheading text-white">{done ? (total ? `Found ${total} ${total === 1 ? "item" : "items"}` : "We found a few things") : "Looking inside your ref…"}</Text>
               {done
                 ? unsure > 0 && <Text className="font-inter-regular text-small text-white/75">{unsure} to check</Text>
                 : total > 0 && <RollingText value={found} rank={found} className="font-inter-bold text-subheading text-white" />}
@@ -300,7 +306,14 @@ export function CameraStage({
             </View>
             {done && (
               <Animated.View entering={reduce ? FadeIn.duration(150) : FadeInDown.delay(150).duration(320)} style={{ marginTop: "auto" }}>
-                <Button label="Check the list" variant="social" labelClassName="text-primary" onPress={onDone} />
+                <View className="flex-row gap-3">
+                  <Pressable onPress={() => onAnother() && retake()} accessibilityRole="button" className="flex-1 items-center justify-center rounded-xl border border-white/40 px-2 active:bg-white/15">
+                    <Text className="font-inter-semibold text-subheading text-white">Another photo</Text>
+                  </Pressable>
+                  <View className="flex-1">
+                    <Button label="See my list" variant="social" labelClassName="text-primary" onPress={onDone} />
+                  </View>
+                </View>
               </Animated.View>
             )}
           </>

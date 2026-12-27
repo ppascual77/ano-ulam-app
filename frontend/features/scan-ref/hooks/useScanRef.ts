@@ -11,6 +11,7 @@ import { usePlannerPool } from "@/frontend/features/meal-planner/hooks/usePlanne
 import { HOME_BASICS, QUICK_ADDS } from "../constants/homeItems";
 import { useScanSessionStore, type FoundItem } from "../store/useScanSessionStore";
 import { buildScanPlan } from "../utils/buildScanPlan";
+import { pantryPicks } from "../utils/scanList";
 import type { Source, SourceOf } from "../utils/scanPantryChange";
 
 const PLAN_SERVINGS = 2;
@@ -21,7 +22,7 @@ const NO_PANTRY: PantryIngredient[] = [];
 // pantry together) and the 5-day plan. Looking changes nothing; saving is
 // useScanCommit's.
 export function useScanRef() {
-  const { day, found, removed, confirmed, added, basics, begin, change, decideBasics } = useScanSessionStore();
+  const { day, found, removed, confirmed, added, basics, begin, addPhoto, change, decideBasics } = useScanSessionStore();
   const { data: pantry = NO_PANTRY, isSuccess: pantryReady } = usePantry();
   // Decided once per scan: saving a meal fills the pantry, and the rest of
   // the basics still count.
@@ -92,6 +93,14 @@ export function useScanRef() {
     return map;
   }, [index, sourceOf]);
 
+  // What "Add to pantry" would put in, the ones added by hand included.
+  const toPantry = useMemo(() => {
+    const uses = new Map<string, number>();
+    for (const meal of index ?? []) for (const { ingredient_id } of meal.meal_ingredients) uses.set(ingredient_id, (uses.get(ingredient_id) ?? 0) + 1);
+    const rowsOf = (names: string[]) => names.flatMap((n) => byName.get(n) ?? []).map((row) => ({ id: row.id, name: row.canonical_name }));
+    return pantryPicks([...items.map((d) => rowsOf(d.names)), ...added.map((a) => [a])], pantry, (id) => uses.get(id) ?? 0);
+  }, [items, added, pantry, index, byName]);
+
   const plan = useMemo(
     () => buildScanPlan({ matches: matches.results, pool, scannedUses: (id) => usesByMeal.get(id)?.length ?? 0, servings: PLAN_SERVINGS }),
     [matches.results, pool, usesByMeal],
@@ -115,8 +124,11 @@ export function useScanRef() {
   );
 
   return {
+    /** There's a list from today. */
+    hasList: !!day,
     begin,
-    /** Everything the photo showed, removed or not. */
+    addPhoto,
+    /** Everything the photos showed, removed or not. */
     foundCount: found.length,
     items,
     /** Not counted until they say yes (confirm). */
@@ -126,6 +138,9 @@ export function useScanRef() {
     added,
     pantry,
     pantryReady,
+    /** In the pantry already, and not from the photos: shown on its own. */
+    alsoInPantry: pantry.filter((p) => sources.get(p.id)?.source === "pantry"),
+    toPantry,
     basics: basics ?? [],
     /** Basics taken off (with an empty pantry they start as all of them). */
     basicsRemoved: basics?.length || pantry.length === 0 ? HOME_BASICS.length - (basics?.length ?? 0) : 0,

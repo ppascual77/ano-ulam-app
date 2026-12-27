@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { changeMessage, scanPantryChange } from "@/frontend/features/scan-ref/utils/scanPantryChange";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { pantryHas } from "@/frontend/core/pantry/hooks/usePantry";
+import { mergeFound, pantryPicks } from "@/frontend/features/scan-ref/utils/scanList";
 import { scanNote } from "@/frontend/features/scan-ref/utils/scanNote";
 import { askableAge } from "@/frontend/core/pantry/store/useNudgeStore";
 
@@ -67,4 +68,28 @@ test("the camera says how many scans are left", () => {
   assert.equal(note("pro", 1, 1), "1 scan left this month");
   assert.equal(note("pro", 20, 0), "No more scans today");
   assert.equal(note("pro", 0, 0), "No scans left this month");
+});
+
+const seen = (label, names, unsure = false) => ({ key: label.toLowerCase(), label, names, unsure });
+
+test("another photo joins the list: the same food once, sure if either was", () => {
+  const fridge = [seen("Eggs", ["eggs"]), seen("Mango", ["Ripe mango"], true), seen("Octopus", ["Octopus"]), seen("Tofu", ["Tofu"])];
+  const freezer = [seen("Pork belly", ["Pork belly, raw"]), seen("Egg", ["eggs"]), seen("Mango", ["Ripe mango"]), seen("Octopus", ["Octopus"]), seen("Tofu", ["Tofu"], true)];
+  const { found, removed } = mergeFound({ found: fridge, removed: ["octopus", "tofu"] }, freezer);
+  assert.deepEqual(found.map((d) => d.label), ["Eggs", "Mango", "Octopus", "Tofu", "Pork belly"]);
+  assert.equal(found[1].unsure, false);
+  // Clearly there: back on the list. Only maybe there: stays off.
+  assert.deepEqual(removed, ["tofu"]);
+});
+
+test("two foods no meal uses aren't taken for the same one", () => {
+  assert.equal(mergeFound({ found: [seen("Lasagna", [])], removed: [] }, [seen("Cheesecake", [])]).found.length, 2);
+});
+
+test("add to pantry: one per item, the twin more meals use, none already there", () => {
+  const ing = (id) => ({ id, name: id });
+  const uses = { eggs: 3, "Chicken egg, raw": 40 };
+  const { picks, unknown } = pantryPicks([[ing("eggs"), ing("Chicken egg, raw")], [ing("garlic"), ing("Garlic, raw")], [], [ing("Tofu")], [ing("Tofu")]], [ing("Garlic, raw")], (id) => uses[id] ?? 0);
+  assert.deepEqual(names(picks), ["Chicken egg, raw", "Tofu"]);
+  assert.equal(unknown, 1);
 });
