@@ -71,11 +71,19 @@ In this order, before the build goes out:
 
 1. Apply `20261227132844_ref_scans.sql` and `20261227142640_ref_scan_limits.sql`. **Done 2026-12-27.**
 2. Deploy `scan-ref` (it uses the `OPENAI_API_KEY` secret that's already there; **done 2026-12-27**) and redeploy
-   `revenuecat-webhook --no-verify-jwt`, which now records free trials. A trial that started before
-   the redeploy counts as paid Pro until RevenueCat's next event for it.
+   `revenuecat-webhook --no-verify-jwt`, which now records free trials (**done 2026-12-27**). A trial
+   that started before the redeploy counts as paid Pro until RevenueCat's next event for it.
 3. **Before releasing (the owner asked to be reminded):** check the OpenAI account's limits, then set
    a monthly budget and an alert there. (The credits ran out on 2026-12-27 and were topped up the same day.) (A scan measured about ₱0.50 on GPT-6.1 Terra, so the 2,000 a day cap is about ₱1,000): the database's daily cap is the first
    stop, this is the second.
-4. Say on anoulam.app/privacy that ref photos go to OpenAI to be read and aren't kept by AnoUlam,
-   and check the App Store privacy answers and Play's Data safety form for photos.
+4. Privacy, before the build goes to review:
+   - anoulam.app/privacy: written on `privacy-ref-scans` in the `ano-ulam` repo. Merge and deploy it.
+     It says OpenAI doesn't train on the photos: true unless data sharing is on in the OpenAI
+     account (Settings → Data controls → Sharing), so check it's off.
+   - App Store Connect → App Privacy → **Photos or Videos**: collected, for App Functionality,
+     linked to the user, not used for tracking. (OpenAI can keep a photo up to 30 days, so it counts
+     as collected even though we don't store it.)
+   - Play Console → Data safety → **Photos**: collected, not processed ephemerally (same reason),
+     optional, for App functionality. "Shared": No, as OpenAI only processes it for us; read
+     Google's service provider definition on the form before answering.
 5. Build, test on both phones (`docs/to-test.md`), submit.
