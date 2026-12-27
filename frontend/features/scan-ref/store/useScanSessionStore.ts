@@ -45,11 +45,13 @@ type Session = {
 };
 
 type ScanSessionStore = Session & {
+  /** The photos on this list, while the app stays open: never saved. */
+  photos: string[];
   load: () => Promise<void>;
   /** A new photo: a fresh list. */
-  begin: (found: FoundItem[]) => void;
+  begin: (found: FoundItem[], photo: string) => void;
   /** Another photo, onto the same list. */
-  addPhoto: (found: FoundItem[]) => void;
+  addPhoto: (found: FoundItem[], photo: string) => void;
   change: (patch: Partial<Omit<Session, "day" | "found">>) => void;
   decideBasics: (pantryEmpty: boolean) => void;
 };
@@ -64,17 +66,25 @@ export const useScanSessionStore = create<ScanSessionStore>((set, get) => {
   };
   return {
     ...EMPTY,
+    photos: [],
     load: async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         const saved = raw ? (JSON.parse(raw) as Session) : null;
-        set(saved?.day === dayKey(new Date()) ? { ...EMPTY, ...saved } : EMPTY);
+        if (saved?.day === dayKey(new Date())) set({ ...EMPTY, ...saved });
+        else set({ ...EMPTY, photos: [] });
       } catch {
         // Unreadable: no scan to reopen.
       }
     },
-    begin: (found) => update({ ...EMPTY, found, day: dayKey(new Date()) }),
-    addPhoto: (found) => update({ ...mergeFound(get(), found), day: dayKey(new Date()) }),
+    begin: (found, photo) => {
+      set({ photos: [photo] });
+      update({ ...EMPTY, found, day: dayKey(new Date()) });
+    },
+    addPhoto: (found, photo) => {
+      set({ photos: [...get().photos, photo] });
+      update({ ...mergeFound(get(), found), day: dayKey(new Date()) });
+    },
     change: update,
     decideBasics: (pantryEmpty) => update({ basics: pantryEmpty ? HOME_BASICS.map((p) => p.label) : [] }),
   };

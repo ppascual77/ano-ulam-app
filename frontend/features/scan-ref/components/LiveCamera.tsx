@@ -7,6 +7,10 @@ import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { liveCamera } from "../liveCamera";
 
+const ASK_AFTER_MS = 350;
+// The camera says when it's ready. If it forgot to, the shutter works anyway.
+const READY_BY_MS = 3000;
+
 /** ready: the shutter works. off: no permission, or no camera to open. */
 export type CameraState = "starting" | "ready" | "off";
 
@@ -33,8 +37,13 @@ function OpenCamera({ camera, cameraRef, ask, onState }: { camera: NonNullable<t
   const denied = !!permission && !granted && permission.status !== "undetermined";
   useEffect(() => {
     if (!ask || asked.current || permission?.status !== "undetermined") return;
-    asked.current = true;
-    void request();
+    // A beat after the intro's own window has gone: the two at once can
+    // leave it there, unseen, taking every tap.
+    const timer = setTimeout(() => {
+      asked.current = true;
+      void request();
+    }, ASK_AFTER_MS);
+    return () => clearTimeout(timer);
   }, [ask, permission?.status, request]);
   // Back from Settings, where it may have been turned on.
   useEffect(() => {
@@ -43,6 +52,9 @@ function OpenCamera({ camera, cameraRef, ask, onState }: { camera: NonNullable<t
   }, [recheck]);
   useEffect(() => {
     onState(denied || broken ? "off" : "starting");
+    if (!granted || broken) return;
+    const timer = setTimeout(() => onState("ready"), READY_BY_MS);
+    return () => clearTimeout(timer);
   }, [denied, broken, granted, onState]);
 
   if (denied) {

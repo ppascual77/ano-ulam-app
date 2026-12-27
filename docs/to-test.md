@@ -741,6 +741,11 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
       button leads to Settings, and it works on coming back. The gallery button works either way.
 - [ ] **A photo held sideways,** and a landscape one from the gallery, are read the right way up.
 - [ ] **First scan** asks about sending the photo to OpenAI, once. "Not now" sends nothing.
+- [ ] **First time, fresh install (both buttons once went dead on an iPhone):** open the scan, "Not now",
+      leave, come back, allow the camera. The shutter and the photos button both work. Again with "Don't
+      allow" for the camera, then turned on in Settings; and cancelling the photo picker.
+- [ ] **The checklist:** unticked items stay, crossed out, and don't count. "Is this right?" ones start
+      unticked. Tapping a photo opens it.
 - [ ] **Another photo:** after the fridge, "Another photo" and the freezer. One list, nothing twice, and
       each photo used one scan. "Start over" makes a new list instead.
 - [ ] **Add to pantry:** Profile → Pantry has the list. Undo takes it back out, and so does ✕ on the list.

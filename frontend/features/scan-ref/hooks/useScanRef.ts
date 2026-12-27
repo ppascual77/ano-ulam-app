@@ -6,6 +6,7 @@ import { usePantry } from "@/frontend/core/pantry/hooks/usePantry";
 import { usePantryMatches } from "@/frontend/core/pantry/hooks/usePantryMatches";
 import { pantryProteinGroups, proteinGroupOf } from "@/frontend/core/pantry/matching";
 import { pantryName } from "@/frontend/core/pantry/pantryName";
+import { grocerySection, type GrocerySectionKey } from "@/frontend/core/grocery/utils/groceryLabels";
 import type { PantryIngredient } from "@/frontend/core/pantry/types";
 import { usePlannerPool } from "@/frontend/features/meal-planner/hooks/usePlannerPool";
 import { HOME_BASICS, QUICK_ADDS } from "../constants/homeItems";
@@ -22,7 +23,7 @@ const NO_PANTRY: PantryIngredient[] = [];
 // pantry together) and the 5-day plan. Looking changes nothing; saving is
 // useScanCommit's.
 export function useScanRef() {
-  const { day, found, removed, confirmed, added, basics, begin, addPhoto, change, decideBasics } = useScanSessionStore();
+  const { day, found, removed, confirmed, added, basics, photos, begin, addPhoto, change, decideBasics } = useScanSessionStore();
   const { data: pantry = NO_PANTRY, isSuccess: pantryReady } = usePantry();
   // Decided once per scan: saving a meal fills the pantry, and the rest of
   // the basics still count.
@@ -44,6 +45,16 @@ export function useScanRef() {
     // One they named themselves is in `added`, under its real name.
     return { items: kept.filter((d) => d.label && !asking(d)), unsure: kept.filter(asking) };
   }, [found, removed, confirmed]);
+
+  // The check screen's rows. Unticked ones keep their place.
+  const isOn = (d: FoundItem) => !removed.includes(d.key) && (!d.unsure || confirmed.includes(d.key));
+  const sectionOf = (d: FoundItem): GrocerySectionKey | "other" => {
+    const row = d.names.map((n) => byName.get(n)).find(Boolean);
+    return row ? grocerySection(row.category) : "other";
+  };
+  const sureRows = found.filter((d) => !d.unsure).map((d) => ({ ...d, on: isOn(d), section: sectionOf(d) }));
+  // One they named is in `added` now.
+  const unsureRows = found.filter((d) => d.unsure && (d.label || !confirmed.includes(d.key))).map((d) => ({ ...d, on: isOn(d) }));
 
   const { have, sources } = useMemo(() => {
     const sources = new Map<string, { source: Source; label: string }>();
@@ -131,6 +142,9 @@ export function useScanRef() {
     /** Everything the photos showed, removed or not. */
     foundCount: found.length,
     items,
+    photos,
+    sureRows,
+    unsureRows,
     /** Not counted until they say yes (confirm). */
     unsure,
     confirm: (key: string) => change({ confirmed: [...useScanSessionStore.getState().confirmed, key] }),
@@ -142,16 +156,25 @@ export function useScanRef() {
     alsoInPantry: pantry.filter((p) => sources.get(p.id)?.source === "pantry"),
     toPantry,
     basics: basics ?? [],
+    /** Shown while any is ticked, or the pantry has nothing else. */
+    asksBasics: !!basics && (basics.length > 0 || pantry.length === 0),
     /** Basics taken off (with an empty pantry they start as all of them). */
     basicsRemoved: basics?.length || pantry.length === 0 ? HOME_BASICS.length - (basics?.length ?? 0) : 0,
     /** Items on the list, pantry and basics included. */
     count: items.length + added.length + pantry.length + (basics?.length ?? 0),
     removedCount: removed.length,
-    remove: (key: string) => change({ removed: [...removed, key] }),
-    restore: () => change({ removed: [] }),
+    /** Ticks or unticks a found item. */
+    toggle: (key: string) => {
+      const now = useScanSessionStore.getState();
+      const item = now.found.find((d) => d.key === key);
+      if (!item) return;
+      const without = (keys: string[]) => keys.filter((k) => k !== key);
+      if (isOn(item)) change(item.unsure ? { confirmed: without(now.confirmed) } : { removed: [...now.removed, key] });
+      else change({ removed: without(now.removed), ...(item.unsure && { confirmed: [...now.confirmed, key] }) });
+    },
     add,
     removeAdded: (id: string) => change({ added: added.filter((p) => p.id !== id) }),
-    removeBasic: (label: string) => change({ basics: (basics ?? []).filter((b) => b !== label) }),
+    toggleBasic: (label: string) => change({ basics: basics?.includes(label) ? basics.filter((b) => b !== label) : [...(basics ?? []), label] }),
     catalog,
     loadingCatalog,
     suggestions,

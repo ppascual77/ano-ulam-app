@@ -1,23 +1,21 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View, type ScrollViewInstance, type TextInputInstance } from "react-native";
 import * as Haptics from "expo-haptics";
-import Animated, { Easing, FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
-import { ArrowRight, CalendarDays, Camera, Check, ChevronLeft, ChevronUp, CookingPot, Refrigerator, RotateCcw, Undo2 } from "lucide-react-native";
+import { Check } from "lucide-react-native";
 import { AppText, Button, SearchBar } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
 import { track } from "@/frontend/core/analytics/analytics";
-import { PantryChip } from "@/frontend/core/pantry/components/PantryChip";
-import { PantrySearchResults, QuickChip, type OnPick } from "@/frontend/core/pantry/components/PantrySearch";
-import { usePantryGroups } from "@/frontend/core/pantry/hooks/usePantryMatches";
+import { GROCERY_SECTIONS, GROCERY_SECTION_LABELS } from "@/frontend/core/grocery/utils/groceryLabels";
+import { PantrySearchResults, type OnPick } from "@/frontend/core/pantry/components/PantrySearch";
 import { pantryName } from "@/frontend/core/pantry/pantryName";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
+import { HOME_BASICS } from "../constants/homeItems";
 import type { ScanCommit } from "../hooks/useScanCommit";
 import type { ScanRef } from "../hooks/useScanRef";
-import { StageFooter } from "./StageParts";
-import { UnsureRow } from "./UnsureRow";
-
-const SETTLE = LinearTransition.duration(240).easing(Easing.out(Easing.cubic));
+import { ScanPhotos } from "./ScanPhotos";
+import { StageFooter, StageNav } from "./StageParts";
+import { AddRow, RowGrid, TickRow, UnsureRow } from "./TickRow";
 
 // "See what I can cook" waits like Home's Suggest Meals: the wave rolls (at least this
 // long, and until the meals are in), then snaps into confetti.
@@ -33,20 +31,10 @@ const QUESTION_DOT = "37%";
 const WHOLE_LINE = `${100 / 0.37}%` as const;
 
 // Not out yet, but a tap still tells us who wants it.
-function PlanSoonRow() {
+function PlanSoon() {
   return (
-    <Pressable
-      onPress={() => track("scan_plan_soon_tapped", {})}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: true }}
-      accessibilityLabel="Plan my week. Coming soon"
-      className="flex-row items-center justify-center gap-2 rounded-xl border border-ink-emphasis/10 bg-ink-emphasis/5 px-5 py-3"
-    >
-      <CalendarDays color={colors.ink.placeholder} size={20} />
-      <Text className="font-inter-semibold text-body-lg text-ink-subtle">Plan my week</Text>
-      <View className="rounded-full bg-notice-bg px-2 py-1">
-        <Text className="font-inter-bold text-sub text-notice-text">Coming soon</Text>
-      </View>
+    <Pressable onPress={() => track("scan_plan_soon_tapped", {})} accessibilityRole="button" accessibilityState={{ disabled: true }} className="min-h-11 items-center justify-center">
+      <Text className="font-inter-regular text-small tracking-normal text-ink-subtle">Plan my week is coming soon</Text>
     </Pressable>
   );
 }
@@ -56,7 +44,7 @@ function PlanSoonRow() {
 // any text size.
 function QuestionTitle({ text }: { text: string }) {
   return (
-    <View accessible accessibilityRole="header" accessibilityLabel={`${text}?`} className="mt-4 flex-row items-end">
+    <View accessible accessibilityRole="header" accessibilityLabel={`${text}?`} className="mt-1 flex-row items-end">
       <AppText variant="sectionTitle" className="shrink">
         {text}
       </AppText>
@@ -74,38 +62,25 @@ function QuestionTitle({ text }: { text: string }) {
   );
 }
 
-function PillButton({ icon, label, tint = "text-ink-emphasis", disabled = false, onPress }: { icon: ReactNode; label: string; tint?: string; disabled?: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} disabled={disabled} hitSlop={4} accessibilityRole="button" accessibilityState={{ disabled }} className="h-10 flex-row items-center gap-2 rounded-full border border-ink-emphasis/10 bg-white px-4 active:bg-ink-emphasis/5">
-      {icon}
-      <Text className={`font-inter-semibold text-body ${tint}`}>{label}</Text>
-    </Pressable>
-  );
-}
+const Heading = ({ title, hint }: { title: string; hint?: string }) => (
+  <View className="mt-7">
+    <Text accessibilityRole="header" className="font-inter-bold text-subheading tracking-tight text-ink-emphasis">
+      {title}
+    </Text>
+    {!!hint && <Text className="mt-0.5 font-inter-regular text-body text-ink-subtle">{hint}</Text>}
+  </View>
+);
 
-function SectionTitle({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
-  return (
-    <View className="min-h-6 flex-row items-center gap-2">
-      <Text className="font-inter-bold text-body-lg text-ink-emphasis">{title}</Text>
-      {count != null && (
-        <View className="rounded-full bg-tinted-bg px-2 py-1">
-          <Text className="font-inter-bold text-sub text-primary">{count}</Text>
-        </View>
-      )}
-      <View className="flex-1 items-end">{action}</View>
-    </View>
-  );
-}
+const SECTIONS = [...GROCERY_SECTIONS.map((key) => ({ key, label: GROCERY_SECTION_LABELS[key] })), { key: "other" as const, label: "Other" }];
+// Quick adds before "See more".
+const QUICK_SHOWN = 4;
 
-const Divider = () => <View className="my-5 h-px bg-ink-emphasis/10" />;
-
-// "Did we get it right?": what the scan found, to
-// remove or add to before picking a path.
+// "Did we get it right?": the ref as a checklist, in the grocery list's own
+// sections. Everything on it is one kind of row: ticked is in, unticked is out.
 export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook, onPlan }: { scan: ScanRef; commit: ScanCommit; onBack: () => void; /** A new list. */ onRescan: () => void; /** Another photo, onto this list. */ onAnother: () => void; onCook: () => void; /** Absent: "Coming soon" (see PLAN_FROM_SCAN). */ onPlan?: () => void }) {
   const [query, setQuery] = useState("");
   const reduce = useReduceMotion();
   const [allQuick, setAllQuick] = useState(false);
-  const groups = usePantryGroups(scan.added);
   const haveIds = useMemo(() => new Set(scan.sources.keys()), [scan.sources]);
   const empty = scan.items.length + scan.added.length === 0;
   // Typing: the search moves to the top and the bottom bar steps aside, so
@@ -114,7 +89,6 @@ export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook,
   const addTop = useRef(0);
   const [typing, setTyping] = useState(false);
   const searching = typing || !!query.trim();
-  const layout = reduce ? undefined : SETTLE;
   // "Name it": the next ingredient picked is what that one is.
   const search = useRef<TextInputInstance>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -144,118 +118,95 @@ export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook,
     setNaming(null);
     setQuery("");
   };
-  const remove = (key: string) => {
-    void Haptics.selectionAsync();
-    scan.remove(key);
-    const names = scan.items.find((d) => d.key === key)?.names ?? [];
-    commit.takeOut((scan.catalog ?? []).filter((row) => names.includes(row.canonical_name)).map((row) => row.id));
+  // Off the list: out of the pantry too, if "Add" just put it there.
+  const toggle = (row: { key: string; names: string[]; on: boolean }) => {
+    scan.toggle(row.key);
+    if (row.on) commit.takeOut((scan.catalog ?? []).filter((c) => row.names.includes(c.canonical_name)).map((c) => c.id));
   };
-
-  const quick = scan.suggestions.map((row) => <QuickChip key={row.id} ingredient={row} onPick={pick} tinted />);
+  const toAdd = scan.toPantry.picks.length;
+  const quick = allQuick ? scan.suggestions : scan.suggestions.slice(0, QUICK_SHOWN);
 
   return (
     <View className="flex-1">
-      <View className="px-5 pb-3 pt-2">
-        <View className="flex-row items-center justify-between">
-          <Pressable onPress={onBack} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back" className="h-10 w-10 items-center justify-center rounded-full border border-ink-emphasis/10 bg-white active:bg-ink-emphasis/5">
-            <ChevronLeft color={colors.ink.emphasis} size={20} />
-          </Pressable>
-          <PillButton icon={<RotateCcw color={colors.ink.emphasis} size={16} />} label="Start over" onPress={onRescan} />
-        </View>
-        <QuestionTitle text="Did we get it right" />
-        <Text className="mt-1 font-inter-regular text-body text-ink-subtle">Tap ✕ on anything wrong, and add what we missed.</Text>
-      </View>
+      <StageNav onBack={onBack} action={{ label: "Start over", onPress: onRescan }} />
       <ScrollView
         ref={scroll}
         className="flex-1"
-        contentContainerClassName={`px-5 pt-1 ${searching ? "pb-96" : "pb-8"}`}
-        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-        <SectionTitle
-          title="We found these"
-          count={scan.items.length}
-          action={
-            scan.removedCount > 0 && (
-              <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)}>
-                <Pressable onPress={scan.restore} hitSlop={8} accessibilityRole="button" className="flex-row items-center gap-1.5 active:opacity-60">
-                  <Undo2 color={colors.primary} size={14} />
-                  <Text className="font-inter-semibold text-small text-primary">Put back {scan.removedCount}</Text>
-                </Pressable>
-              </Animated.View>
-            )
-          }
-        />
-        <View className="mt-3 flex-row flex-wrap gap-2">
-          {scan.items.map((d) => (
-            <PantryChip key={d.key} item={{ id: d.key, name: d.label }} onRemove={() => remove(d.key)} />
-          ))}
-        </View>
-        <View className="mt-4 flex-row flex-wrap gap-2">
-          <PillButton icon={<Camera color={colors.primary} size={16} />} label="Another photo" tint="text-primary" onPress={onAnother} />
-          {scan.toPantry.picks.length > 0 ? (
-            <PillButton icon={<Refrigerator color={colors.primary} size={16} />} label="Add to pantry" tint="text-primary" disabled={!scan.pantryReady} onPress={commit.addToPantry} />
-          ) : (
-            // Nothing left to add (or nothing the pantry knows: no button).
-            scan.items.length + scan.added.length > scan.toPantry.unknown && (
-              <View className="h-10 flex-row items-center gap-2 px-3">
-                <Check color={colors.primary} size={16} />
-                <Text className="font-inter-semibold text-body text-ink-subtle">In your pantry</Text>
-              </View>
-            )
-          )}
-        </View>
+        contentContainerClassName={`px-5 ${searching ? "pb-96" : "pb-8"}`}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+      >
+        <QuestionTitle text="Did we get it right" />
+        <Text className="mt-1 font-inter-regular text-body text-ink-subtle">Untick anything that's wrong.</Text>
+        <ScanPhotos photos={scan.photos} onAnother={onAnother} />
 
-        {scan.unsure.length > 0 && (
-          <Animated.View layout={layout} exiting={reduce ? undefined : FadeOut.duration(140)}>
-            <Divider />
-            <SectionTitle title="Not sure about these" count={scan.unsure.length} />
-            <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Are these right? We'll leave out any you skip.</Text>
-            <View className="gap-2">
-              {scan.unsure.map((d) => (
-                <UnsureRow
-                  key={d.key}
-                  item={d}
-                  onYes={() => {
-                    void Haptics.selectionAsync();
-                    scan.confirm(d.key);
-                  }}
-                  onName={() => {
-                    setNaming(d.key);
-                    search.current?.focus();
-                  }}
-                  onNo={() => remove(d.key)}
-                />
-              ))}
+        {SECTIONS.map(({ key, label }) => {
+          const rows = scan.sureRows.filter((d) => d.section === key);
+          if (!rows.length) return null;
+          return (
+            <View key={key} className="mt-5">
+              <Text accessibilityRole="header" className="font-inter-semibold text-small tracking-normal text-ink-subtle">
+                {label}
+              </Text>
+              <RowGrid>
+                {rows.map((d) => (
+                  <TickRow key={d.key} label={d.label} on={d.on} onToggle={() => toggle(d)} />
+                ))}
+              </RowGrid>
             </View>
-          </Animated.View>
+          );
+        })}
+
+        {/* Nothing left to add: it's in there. (Nothing the pantry knows: no line.) */}
+        {(toAdd > 0 || scan.items.length + scan.added.length > scan.toPantry.unknown) && (
+          <View className="mt-2 min-h-11 flex-row items-center justify-between">
+            <Text className="font-inter-regular text-body text-ink">{toAdd > 0 ? "Keep these in your pantry" : "These are in your pantry"}</Text>
+            {toAdd > 0 ? (
+              <Pressable onPress={commit.addToPantry} disabled={!scan.pantryReady} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Add ${toAdd} to your pantry`} className="h-11 justify-center active:opacity-60">
+                <Text className="font-inter-semibold text-body text-primary">Add {toAdd}</Text>
+              </Pressable>
+            ) : (
+              <Check color={colors.primary} size={18} strokeWidth={2.6} />
+            )}
+          </View>
         )}
 
-        <Animated.View layout={layout} onLayout={(e) => (addTop.current = e.nativeEvent.layout.y)}>
-          <Divider />
-          <SectionTitle
-            title={namingItem ? "What is it?" : "Did we miss anything?"}
-            action={
-              namingItem && (
-                <Pressable onPress={() => setNaming(null)} hitSlop={8} accessibilityRole="button" className="active:opacity-60">
-                  <Text className="font-inter-semibold text-small text-primary">Never mind</Text>
-                </Pressable>
-              )
-            }
-          />
-          {!!namingItem?.seen && <Text className="mt-1 font-inter-regular text-small text-ink-subtle">{namingItem.seen}</Text>}
-          <View className="h-3" />
-          {scan.added.length > 0 && (
-            <View className="mb-3 flex-row flex-wrap gap-2">
-              {scan.added.map((item) => (
-                <PantryChip key={item.id} item={item} group={groups.get(item.id)} onRemove={() => {
-                    scan.removeAdded(item.id);
-                    commit.takeOut([item.id]);
-                  }} />
-              ))}
-            </View>
+        {scan.unsureRows.length > 0 && (
+          <>
+            <Heading title="Is this right?" hint="We weren't sure. Tick what you really have." />
+            {scan.unsureRows.map((d) => (
+              <UnsureRow
+                key={d.key}
+                label={d.label}
+                seen={d.seen}
+                on={d.on}
+                onToggle={() => toggle(d)}
+                onName={
+                  d.label
+                    ? undefined
+                    : () => {
+                        setNaming(d.key);
+                        search.current?.focus();
+                      }
+                }
+              />
+            ))}
+          </>
+        )}
+
+        <View onLayout={(e) => (addTop.current = e.nativeEvent.layout.y)}>
+          <Heading title={namingItem ? "What is it?" : "Anything we missed?"} hint={namingItem?.seen} />
+          {namingItem && (
+            <Pressable onPress={() => setNaming(null)} hitSlop={8} accessibilityRole="button" className="mt-1 self-start active:opacity-60">
+              <Text className="font-inter-semibold text-body text-primary">Never mind</Text>
+            </Pressable>
           )}
           <SearchBar
             ref={search}
-            placeholder="Search ingredients to add..."
+            flat
+            className="mt-3"
+            placeholder="Search ingredients"
             value={query}
             onChangeText={setQuery}
             onClear={() => setQuery("")}
@@ -270,70 +221,66 @@ export function ReviewStage({ scan, commit, onBack, onRescan, onAnother, onCook,
               <PantrySearchResults query={query} catalog={scan.catalog} isLoading={scan.loadingCatalog} addedIds={haveIds} onPick={pick} />
             </View>
           ) : (
-            scan.suggestions.length > 0 && (
-              <View className="mt-5">
-                <View className="mb-3 flex-row items-center justify-between">
-                  <Text className="font-inter-bold text-body text-ink-emphasis">Quick add</Text>
-                  <Pressable onPress={() => setAllQuick((on) => !on)} hitSlop={10} accessibilityRole="button" className="flex-row items-center gap-1 active:opacity-60">
-                    <Text className="font-inter-semibold text-small text-primary">{allQuick ? "See less" : "See more"}</Text>
-                    {allQuick ? <ChevronUp color={colors.primary} size={14} /> : <ArrowRight color={colors.primary} size={14} />}
-                  </Pressable>
-                </View>
-                {allQuick ? (
-                  <View className="flex-row flex-wrap gap-2">{quick}</View>
-                ) : (
-                  // To the screen's edges, so it reads as a row that scrolls.
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" className="-mx-5" contentContainerClassName="gap-2 px-5">
-                    {quick}
-                  </ScrollView>
-                )}
-              </View>
-            )
+            <>
+              <RowGrid>
+                {scan.added.map((item) => (
+                  <TickRow
+                    key={item.id}
+                    label={pantryName(item.name)}
+                    on
+                    onToggle={() => {
+                      scan.removeAdded(item.id);
+                      commit.takeOut([item.id]);
+                    }}
+                  />
+                ))}
+                {quick.map((row) => (
+                  <AddRow key={row.id} label={pantryName(row.canonical_name)} onPress={() => pick(row, null)} />
+                ))}
+              </RowGrid>
+              {scan.suggestions.length > QUICK_SHOWN && (
+                <Pressable onPress={() => setAllQuick((on) => !on)} hitSlop={4} accessibilityRole="button" className="min-h-11 justify-center self-start active:opacity-60">
+                  <Text className="font-inter-semibold text-body text-primary">{allQuick ? "See less" : "See more"}</Text>
+                </Pressable>
+              )}
+            </>
           )}
 
           {/* An empty pantry would put salt and oil on every list, and a
               photo of the ref can't see them: ask, once per scan. */}
-          {scan.basics.length > 0 && (
+          {scan.asksBasics && (
             <>
-              <Divider />
-              <SectionTitle title="Ingredients at home" count={scan.basics.length} />
-              <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Most homes have these. Tap ✕ if you ran out.</Text>
-              <View className="flex-row flex-wrap gap-2">
-                {scan.basics.map((name) => (
-                  <PantryChip key={name} item={{ id: name, name }} onRemove={() => scan.removeBasic(name)} />
+              <Heading title="Always at home" hint="Most homes have these. Untick any you ran out of." />
+              <RowGrid>
+                {HOME_BASICS.map(({ label }) => (
+                  <TickRow key={label} label={label} on={scan.basics.includes(label)} onToggle={() => scan.toggleBasic(label)} />
                 ))}
-              </View>
+              </RowGrid>
             </>
           )}
-          {scan.alsoInPantry.length > 0 && (
-            <>
-              <Divider />
-              <SectionTitle title="Also in your pantry" count={scan.alsoInPantry.length} />
-              <Text className="mt-2 font-inter-regular text-body text-ink">{scan.alsoInPantry.map((p) => pantryName(p.name)).join(", ")}</Text>
-            </>
-          )}
-        </Animated.View>
+          {scan.alsoInPantry.length > 0 && <Heading title="Also in your pantry" hint={scan.alsoInPantry.map((p) => pantryName(p.name)).join(", ")} />}
+        </View>
       </ScrollView>
       {!searching && (
         <StageFooter>
-          <Text className="mb-3 font-inter-bold text-body text-ink-emphasis">{empty ? "Add at least one ingredient to start" : "All good? Let's find you a meal."}</Text>
-          <View className="gap-3">
-            <Button
-              label="See what I can cook"
-              accessibilityRole="button"
-              icon={<CookingPot color={colors.white} size={20} />}
-              loading={cooking === "thinking" || cooking === "ready"}
-              // Reduce motion: the twirling spiral, no wave snap or confetti.
-              loader={reduce ? "spiral" : "wave"}
-              disabled={empty}
-              onPress={() => cooking === "idle" && setCooking("thinking")}
-            />
-            {onPlan ? (
-              <Button label="Plan my week" variant="outline" icon={<CalendarDays color={colors.primary} size={20} />} disabled={empty || cooking !== "idle"} onPress={onPlan} />
-            ) : (
-              <PlanSoonRow />
-            )}
-          </View>
+          <Button
+            label="See what I can cook"
+            accessibilityRole="button"
+            loading={cooking === "thinking" || cooking === "ready"}
+            // Reduce motion: the twirling spiral, no wave snap or confetti.
+            loader={reduce ? "spiral" : "wave"}
+            disabled={empty}
+            onPress={() => cooking === "idle" && setCooking("thinking")}
+          />
+          {empty ? (
+            <Text className="py-3 text-center font-inter-regular text-small tracking-normal text-ink-subtle">Tick or add at least one ingredient first.</Text>
+          ) : onPlan ? (
+            <View className="mt-3">
+              <Button label="Plan my week" variant="outline" disabled={cooking !== "idle"} onPress={onPlan} />
+            </View>
+          ) : (
+            <PlanSoon />
+          )}
         </StageFooter>
       )}
     </View>

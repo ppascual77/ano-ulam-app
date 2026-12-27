@@ -172,12 +172,23 @@ export function BottomSheet({
         clearTimeout(waitingForShow.current);
         waitingForShow.current = null;
       }
+      // Once, however the slide ends. The timer is for one that's cut short:
+      // the Modal would stay, off screen, and take every tap.
+      let done = false;
+      const closed = () => {
+        if (done) return;
+        done = true;
+        setModalVisible(false);
+        onClosed?.();
+      };
       translateY.value = withTiming(sheetHeight, { duration: 220 }, (finished) => {
-        if (finished) {
-          scheduleOnRN(setModalVisible, false);
-          if (onClosed) scheduleOnRN(onClosed);
-        }
+        if (finished) scheduleOnRN(closed);
       });
+      const cutShort = setTimeout(closed, 1000);
+      return () => {
+        done = true;
+        clearTimeout(cutShort);
+      };
     }
     // sheetHeight only changes on rotation/resize, not worth re-triggering for.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ConfirmSheet } from "@/frontend/components/ui";
 
 const STORAGE_KEY = "anoulam.scanConsent";
+const AFTER_SHEET_MS = 300;
 
 // Before the first photo leaves the phone: who reads it, and a yes to that
 // (the App Store asks for one before sharing with another company's AI).
@@ -43,11 +44,12 @@ export function useScanConsent() {
         AsyncStorage.setItem(STORAGE_KEY, new Date().toISOString()).catch(() => {});
         setOpen(false);
       }}
-      // Once it's gone: the photo picker can't open over a closing sheet.
+      // Once it's really gone: a photo picker opened over a closing sheet goes
+      // down with it, and never answers.
       onClosed={() => {
         const run = said.current ? next.current : null;
         next.current = null;
-        run?.();
+        if (run) setTimeout(run, AFTER_SHEET_MS);
       }}
     />
   );

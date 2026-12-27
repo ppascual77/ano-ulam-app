@@ -304,13 +304,11 @@ function Dots({ have, need }: { have: number; need: number }) {
   );
 }
 
-// Also Scan my ref's rows (features/scan-ref).
-export function MatchRow({
+function MatchRow({
   meal,
   match,
   last,
   yourProtein,
-  uses,
   saved,
   justAdded,
   onToggleSave,
@@ -324,8 +322,6 @@ export function MatchRow({
   /** A protein of yours this dish uses, tagged "Your beef" (not while a
    *  chip already narrows the list to it). */
   yourProtein: ProteinKind | null;
-  /** What this dish uses from a scanned ref, as a line under the dots. */
-  uses?: string[];
   saved: boolean;
   justAdded: Set<string>;
   onToggleSave: () => void;
@@ -381,11 +377,6 @@ export function MatchRow({
             </View>
           )}
         </View>
-        {!!uses?.length && (
-          <Text numberOfLines={1} className="font-inter-regular text-small text-primary">
-            Uses your {uses.join(", ").toLowerCase()}
-          </Text>
-        )}
         {match.missing.length === 0 ? (
           <View className="flex-row items-center gap-1">
             <Check color={TIER_COLOR.cookNow} size={14} strokeWidth={3} />

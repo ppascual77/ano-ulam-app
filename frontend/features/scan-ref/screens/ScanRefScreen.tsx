@@ -152,8 +152,8 @@ export default function ScanRefScreen() {
         return { kind: "nothing" };
       }
       const items = toFoundItems(result.items);
-      if (another) scan.addPhoto(items);
-      else scan.begin(items);
+      if (another) scan.addPhoto(items, shot.uri);
+      else scan.begin(items, shot.uri);
       track("scan_taken", { from, another, found: items.length, not_sure: items.filter((d) => d.unsure).length, not_in_catalog: items.filter((d) => d.label && !d.names.length).length, unnamed: items.filter((d) => !d.label).length, ...how() });
       return { kind: "found", items };
     } catch {
@@ -198,6 +198,7 @@ export default function ScanRefScreen() {
             another={another}
             shutterRef={intro.targetRef}
             shutterShown={intro.landed}
+            askCamera={!intro.showing}
             onBeforeShot={(go) => limit.check() && consent.ask(go)}
             onRead={readPhoto}
             onAnother={addPhoto}

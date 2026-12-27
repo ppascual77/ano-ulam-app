@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { changeMessage, scanPantryChange } from "@/frontend/features/scan-ref/utils/scanPantryChange";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { pantryHas } from "@/frontend/core/pantry/hooks/usePantry";
+import { missingLine } from "@/frontend/features/scan-ref/utils/missingLine";
 import { mergeFound, pantryPicks } from "@/frontend/features/scan-ref/utils/scanList";
 import { scanNote } from "@/frontend/features/scan-ref/utils/scanNote";
 import { askableAge } from "@/frontend/core/pantry/store/useNudgeStore";
@@ -92,4 +93,12 @@ test("add to pantry: one per item, the twin more meals use, none already there",
   const { picks, unknown } = pantryPicks([[ing("eggs"), ing("Chicken egg, raw")], [ing("garlic"), ing("Garlic, raw")], [], [ing("Tofu")], [ing("Tofu")]], [ing("Garlic, raw")], (id) => uses[id] ?? 0);
   assert.deepEqual(names(picks), ["Chicken egg, raw", "Tofu"]);
   assert.equal(unknown, 1);
+});
+
+test("what a meal is missing, in words", () => {
+  const line = (tier, ...missing) => missingLine({ tier, missing: missing.map((name) => ({ id: name, name })) });
+  assert.equal(line("cookNow"), "You have everything");
+  assert.equal(line("cookNow", "Bay leaf"), "Without bay leaf");
+  assert.equal(line("almost", "Sesame oil", "Oyster sauce"), "Buy sesame oil and oyster sauce");
+  assert.equal(line("trip", "Sesame oil", "Oyster sauce", "Salt", "Garlic"), "Buy sesame oil, oyster sauce and 2 more");
 });
