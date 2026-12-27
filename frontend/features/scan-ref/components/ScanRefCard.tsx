@@ -40,7 +40,7 @@ export function ScanRefCard() {
       <Pressable
         onPress={() => router.push("/scan-ref")}
         accessibilityRole="button"
-        accessibilityLabel={again ? "Back to today's scan" : "Scan my ref. Snap your fridge and get meals to cook now, or a week planned around it"}
+        accessibilityLabel={again ? "Back to today's scan" : "Scan my ref. Take a photo of your ref and we'll show you what you can cook"}
         className="overflow-hidden rounded-3xl bg-primary p-5 active:opacity-90"
       >
         <View className="flex-row items-center gap-4">
@@ -51,7 +51,7 @@ export function ScanRefCard() {
             <Text className="font-inter-extrabold text-heading tracking-display text-white">
               Scan my ref<Text className="text-brand-orange">.</Text>
             </Text>
-            <Text className="font-inter-regular text-small text-white/85">Snap your fridge. Cook something now, or plan a week around it.</Text>
+            <Text className="font-inter-regular text-small text-white/85">Take a photo of your ref. We&apos;ll show you what you can cook.</Text>
           </View>
           <View style={[PHOTO, { transform: [{ rotate: "5deg" }] }]} className="overflow-hidden rounded-2xl border-2 border-white bg-white/20">
             <Image source={SAMPLE_PHOTO} style={{ width: "100%", height: "100%" }} contentFit="cover" />

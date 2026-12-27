@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { changeMessage, scanPantryChange } from "@/frontend/features/scan-ref/utils/scanPantryChange";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { pantryHas } from "@/frontend/core/pantry/hooks/usePantry";
+import { freeScanUsed, takeFreeScan } from "@/frontend/core/pro/freeScan";
 import { askableAge } from "@/frontend/core/pantry/store/useNudgeStore";
 
 const item = (name) => ({ id: name.toLowerCase(), name, canonicalName: name, ingredientId: name, price: 10, usedPrice: 10, category: "main", meals: 1, qty: "1", buy: "1", section: "produce" });
@@ -19,7 +20,7 @@ test("only what the meals use goes in, and only what's missing is to buy", () =>
   assert.deepEqual(names(change.added), ["Whole chicken", "Tomato", "Salt"]);
   assert.deepEqual(names(change.toBuy), ["Pechay"]);
   assert.deepEqual(change.removed, []);
-  assert.equal(changeMessage(change), "1 thing to buy. 2 from your ref and 1 basic added to your pantry.");
+  assert.equal(changeMessage(change), "We put 1 item on your grocery list and the rest in your pantry.");
 });
 
 test("already in the pantry: not added again, so Undo leaves it", () => {
@@ -49,4 +50,11 @@ test("pieces, pcs and large add up as one count", () => {
   const eggs = (qty, count) => ({ ingredients: [{ name: "Egg", qty, count, category: "Egg", type: "main", price: 10 }] });
   const [item] = buildGroceryList([eggs("2 pieces", { amount: 2, label: "piece" }), eggs("2 pcs"), eggs("1 large", { amount: 1, label: "large" })]);
   assert.equal(item.buy, "5 pieces");
+});
+
+test("a free account scans once, ever; another account has its own", async () => {
+  assert.equal(await takeFreeScan("a"), true);
+  assert.equal(await freeScanUsed("a"), true);
+  assert.equal(await takeFreeScan("a"), false);
+  assert.equal(await takeFreeScan("b"), true);
 });

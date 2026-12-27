@@ -129,7 +129,7 @@ export function CameraStage({ note, onShoot, onClose, onDone }: { note: string; 
         <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close camera" className="w-10">
           <X color={colors.white} size={24} />
         </Pressable>
-        <Text className="font-inter-semibold text-subheading text-white">{scanning ? "Your photo" : "Snap your ref"}</Text>
+        <Text className="font-inter-semibold text-subheading text-white">{scanning ? "Your photo" : "Take a photo of your ref"}</Text>
         <View className="w-10" />
       </View>
 
@@ -145,7 +145,7 @@ export function CameraStage({ note, onShoot, onClose, onDone }: { note: string; 
             ))}
             <Animated.View entering={reduce ? undefined : FadeInDown.delay(350).duration(300)} style={{ position: "absolute", top: 24, left: 0, right: 0, alignItems: "center" }}>
               <View className="rounded-full bg-black/60 px-3.5 py-1.5">
-                <Text className="font-inter-semibold text-small text-white">Get every shelf in the frame</Text>
+                <Text className="font-inter-semibold text-small text-white">Fit all the shelves in the photo</Text>
               </View>
             </Animated.View>
           </Animated.View>
@@ -180,9 +180,9 @@ export function CameraStage({ note, onShoot, onClose, onDone }: { note: string; 
         ) : (
           <>
             <View className="flex-row items-center justify-between">
-              <Text className="font-inter-bold text-subheading text-white">{done ? `Found ${total} items` : "Finding ingredients…"}</Text>
+              <Text className="font-inter-bold text-subheading text-white">{done ? `Found ${total} items` : "Looking inside your ref…"}</Text>
               {done ? (
-                <Text className="font-inter-regular text-small text-white/75">{unsure} we&apos;re not sure of</Text>
+                <Text className="font-inter-regular text-small text-white/75">Please check {unsure} of them</Text>
               ) : (
                 <RollingText value={found ?? 0} rank={found ?? 0} className="font-inter-bold text-subheading text-white" />
               )}

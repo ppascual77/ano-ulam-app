@@ -90,6 +90,16 @@ type Events = {
   // Core usage (IMP-17). Counts and on/off only: never what was typed or named.
   search: { has_query: boolean; filter_count: number; result_count: number };
   meal_saved: Record<string, never>;
+  // Scan my ref, in order. Counts only: never which ingredients or meals.
+  scan_opened: { resumed: boolean };
+  scan_sign_in_asked: Record<string, never>;
+  scan_taken: { found: number; not_sure: number };
+  scan_checked: { found: number; removed: number; added: number; basics_removed: number };
+  scan_plan_soon_tapped: Record<string, never>;
+  scan_meals_shown: { cook_now: number; almost: number; trip: number };
+  scan_meal_opened: { tier: "cookNow" | "almost" | "trip" };
+  scan_meal_saved: { to_buy: number; marked_need: number; from_ref: number };
+  scan_cook_started: { tier: "cookNow" | "almost" | "trip" };
   plan_built: { days: number; servings: number; goal: boolean; merienda: boolean; regenerate: boolean; found: boolean };
   recipe_submitted: { ingredient_count: number; step_count: number; has_photo: boolean };
   cook_mode_started: { narration: boolean; has_audio: boolean };

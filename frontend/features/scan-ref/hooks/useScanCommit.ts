@@ -75,10 +75,11 @@ export function useScanCommit(scan: ScanRef) {
     if (!already && (await saved.save(full, undefined, true))) return;
     if (!already) track("meal_saved", {});
     const change = changeFor(buildGroceryList([full]), need);
+    track("scan_meal_saved", { to_buy: change.toBuy.length, marked_need: need.size, from_ref: change.fromRef.length });
     const undoPantry = apply(change);
     showGlobalToast({
       tone: "success",
-      message: `${meal.name} ${already ? "updated" : "saved"}. ${changeMessage(change)}`,
+      message: `${already ? "Updated" : "Meal saved"}! ${changeMessage(change)}`,
       action: {
         label: "Undo",
         inSheet: true,
@@ -110,7 +111,7 @@ export function useScanCommit(scan: ScanRef) {
     const undoPantry = apply(change);
     showGlobalToast({
       tone: "success",
-      message: `Your 5 days are set. ${changeMessage(change)}`,
+      message: `Your 5 days are set! ${changeMessage(change)}`,
       action: {
         label: "Undo",
         inSheet: true,

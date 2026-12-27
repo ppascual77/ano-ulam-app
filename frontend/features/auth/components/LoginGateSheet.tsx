@@ -36,7 +36,7 @@ const COPY: Record<LoginGateReason, GateCopy> = {
     title: "Sign in to scan ",
     highlight: "your ref!",
     tone: "text-brand-orange",
-    description: "Your free account gets a scan every day. We'll find meals you can cook with what's inside.",
+    description: "Your first scan is free. We'll show you what you can cook with what's inside.",
   },
   // Buying Pro (the Pro page): it's tied to the account.
   pro: {

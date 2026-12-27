@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, { FadeOut, LinearTransition } from "react-native-reanimated";
@@ -6,6 +6,7 @@ import { CalendarDays } from "lucide-react-native";
 import { Button, LoadingState } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
+import { track } from "@/frontend/core/analytics/analytics";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
 import { TIER_COLOR } from "@/frontend/core/pantry/components/PantryMatchCard";
 import type { MatchTier, MissingIngredient, PantryMealMatch } from "@/frontend/core/pantry/hooks/usePantryMatches";
@@ -19,9 +20,9 @@ import { StageFooter, StageHeader, useRowEntrance } from "./StageParts";
 const HAVE_IT_MS = 650;
 const TRIPS_SHOWN = 4;
 const TIERS: { tier: MatchTier; label: string; hint: string }[] = [
-  { tier: "cookNow", label: "Cook now", hint: "From your ref and pantry" },
-  { tier: "almost", label: "Almost", hint: "Just one thing to grab" },
-  { tier: "trip", label: "With a quick trip", hint: "A few things to grab" },
+  { tier: "cookNow", label: "Cook now", hint: "You have the main ingredients" },
+  { tier: "almost", label: "Almost", hint: "Missing just a little" },
+  { tier: "trip", label: "Needs a quick shop", hint: "A few things to buy" },
 ];
 
 // By Pantry's matches for the scanned list, in the same rows as "Meals you
@@ -36,7 +37,8 @@ export function CookStage({
   scan: ScanRef;
   commit: ScanCommit;
   onBack: () => void;
-  onPlan: () => void;
+  /** Absent: no plan from a scan (see PLAN_FROM_SCAN). */
+  onPlan?: () => void;
   onOpen: (meal: MealType, match: PantryMealMatch) => void;
 }) {
   const reduce = useReduceMotion();
@@ -64,13 +66,18 @@ export function CookStage({
 
   // Only dishes that use something from the photo (or just added).
   const rowsOf = (tier: MatchTier) => scan.matches.results.filter((r) => r.tier === tier && byId.has(r.mealId) && uses(r.mealId).length > 0);
+  const counts = { cook_now: rowsOf("cookNow").length, almost: rowsOf("almost").length, trip: Math.min(rowsOf("trip").length, TRIPS_SHOWN) };
+  useEffect(() => {
+    if (!scan.isLoading) track("scan_meals_shown", counts);
+    // Once, as they first show: not again as things are added.
+  }, [scan.isLoading]);
   let order = 0;
-  const n = rowsOf("cookNow").length;
+  const n = counts.cook_now;
   return (
     <View className="flex-1">
       <StageHeader
-        title={scan.isLoading ? "Finding meals" : n > 0 ? `${n} meal${n === 1 ? "" : "s"} you can cook now` : "Almost there"}
-        subtitle="Tap one to see what you have"
+        title={scan.isLoading ? "Finding meals" : n > 0 ? `${n} meal${n === 1 ? "" : "s"} you can cook now` : "Just a few things missing"}
+        subtitle="Tap a meal to see what you have and what to buy"
         onBack={onBack}
       />
       {scan.isLoading ? (
@@ -117,9 +124,11 @@ export function CookStage({
           })}
         </ScrollView>
       )}
-      <StageFooter>
-        <Button label="Plan my week with these" variant="outline" icon={<CalendarDays color={colors.primary} size={18} />} onPress={onPlan} />
-      </StageFooter>
+      {onPlan && (
+        <StageFooter>
+          <Button label="Plan my week with these" variant="outline" icon={<CalendarDays color={colors.primary} size={18} />} onPress={onPlan} />
+        </StageFooter>
+      )}
     </View>
   );
 }

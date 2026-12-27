@@ -8,6 +8,7 @@ import { Check, CookingPot, ShoppingCart } from "lucide-react-native";
 import { AppText, BottomSheet, Breathing, Button } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
+import { track } from "@/frontend/core/analytics/analytics";
 import { buildGroceryList, type GroceryItem } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { mealDetailQuery, toFullMeal } from "@/frontend/core/meals/mealDetailQuery";
 import type { MealType } from "@/frontend/core/meals/mealTypes";
@@ -27,7 +28,7 @@ export type OpenedMeal = { meal: MealType; match: PantryMealMatch };
 
 // A quick look before cooking: what each ingredient needs, and whether it's
 // at home. A photo can't tell how much is left, so a tap switches a row
-// between home and "Need". Its buttons act once it has slid away (two Modals
+// between home and "To buy". Its buttons act once it has slid away (two Modals
 // can't stack).
 export function ScanMealSheet({
   opened,
@@ -44,7 +45,7 @@ export function ScanMealSheet({
 }) {
   // Kept through the close slide, so the content doesn't vanish early.
   const [shown, setShown] = useState(opened);
-  // Marked "Need" by hand, for this meal.
+  // Marked "To buy" by hand, for this meal.
   const [need, setNeed] = useState(NONE);
   useEffect(() => {
     if (!opened) return;
@@ -107,10 +108,11 @@ export function ScanMealSheet({
             ) : (
               <>
                 <Text className="mt-0.5 font-inter-regular text-body text-ink-subtle">
+                  You have{" "}
                   <Text className="font-inter-bold text-primary">
                     {home} of {items.length}
                   </Text>{" "}
-                  at home. Amounts are for {full?.serving_size ?? 1}. Not enough of something? Tap it.
+                  ingredients. Amounts are good for {full?.serving_size ?? 1}. Not enough of something? Tap it to buy more.
                 </Text>
                 <View className="mt-3">
                   {rows.map((item, i) => {
@@ -122,7 +124,7 @@ export function ScanMealSheet({
                           onPress={() => toggle(item)}
                           accessibilityRole="switch"
                           accessibilityState={{ checked: !buy }}
-                          accessibilityLabel={`${item.name}, ${item.qty}. ${buy ? "Need" : SOURCE_LABEL[source]}`}
+                          accessibilityLabel={`${item.name}, ${item.qty}. ${buy ? "To buy" : SOURCE_LABEL[source]}`}
                           className={`min-h-11 flex-row items-center gap-3 py-2 active:opacity-60 ${i > 0 ? "border-t border-ink-emphasis/5" : ""}`}
                         >
                           {buy ? (
@@ -139,7 +141,7 @@ export function ScanMealSheet({
                             </Text>
                           </View>
                           <Text className={`text-small ${buy ? "font-inter-bold text-accent" : source === "ref" || source === "added" ? "font-inter-semibold text-primary" : "font-inter-regular text-ink-subtle"}`}>
-                            {buy ? "Need" : SOURCE_LABEL[source]}
+                            {buy ? "To buy" : SOURCE_LABEL[source]}
                           </Text>
                         </Pressable>
                       </Animated.View>
@@ -149,9 +151,12 @@ export function ScanMealSheet({
               </>
             )}
             <View className="mt-4 gap-2.5">
-              <Button label="Start cooking" icon={<CookingPot color={colors.white} size={20} />} onPress={() => leave(() => shown.meal.id && resumeCookStep(shown.meal.id, 0))} />
+              <Button label="Start cooking" icon={<CookingPot color={colors.white} size={20} />} onPress={() => {
+                  track("scan_cook_started", { tier: shown.match.tier });
+                  leave(() => shown.meal.id && resumeCookStep(shown.meal.id, 0));
+                }} />
               <Button
-                label={`${saved ? "Update my list" : "Save"}${buying.size > 0 ? `, ${buying.size} to buy` : ""}`}
+                label={saved ? "Update my grocery list" : buying.size > 0 ? `Save meal, ${buying.size} to buy` : "Save this meal"}
                 variant="outline"
                 icon={<ShoppingCart color={colors.primary} size={18} />}
                 disabled={items.length === 0}

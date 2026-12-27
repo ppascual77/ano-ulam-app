@@ -118,7 +118,7 @@ export function leftHint(left: number | null, noun: string, plural = `${noun}s`)
  *  account's own limit (from the server) applies. */
 export function useDailyLimit(kind: LimitKind, limit: number | null) {
   const { session } = useAuth();
-  // Scans are counted on the phone for everyone until the database knows the
+  // Pro's scans are counted on the phone until the database knows the
   // kind. Reading real photos needs that first: this count resets with a
   // reinstall.
   const userId = kind === "scan" ? null : (session?.user.id ?? null);

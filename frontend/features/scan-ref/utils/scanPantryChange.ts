@@ -24,7 +24,7 @@ export type ScanPantryChange = {
 };
 
 /** What saving meals (or keeping a plan) from a scan does to the pantry, so
- *  the grocery list knows what's at home. `need`: ids marked "Need" by hand. */
+ *  the grocery list knows what's at home. `need`: ids marked "To buy" by hand. */
 export function scanPantryChange(items: GroceryItem[], pantry: PantryIngredient[], sourceOf: SourceOf, need: ReadonlySet<string> = new Set()): ScanPantryChange {
   const out = new Set(items.flatMap((item) => (item.ingredientId && need.has(item.ingredientId) ? (pantryMatch(pantry, item)?.id ?? []) : [])));
   const kept = pantry.filter((p) => !out.has(p.id));
@@ -48,11 +48,8 @@ export function scanPantryChange(items: GroceryItem[], pantry: PantryIngredient[
   };
 }
 
-const things = (n: number) => `${n} ${n === 1 ? "thing" : "things"}`;
-
-/** "2 things to buy. 4 from your ref and 5 basics added to your pantry." */
-export function changeMessage({ toBuy, fromRef, basics }: ScanPantryChange): string {
-  const buy = toBuy.length ? `${things(toBuy.length)} to buy.` : "You have everything.";
-  const went = [fromRef.length ? `${fromRef.length} from your ref` : "", basics.length ? `${basics.length} ${basics.length === 1 ? "basic" : "basics"}` : ""].filter(Boolean);
-  return went.length ? `${buy} ${went.join(" and ")} added to your pantry.` : buy;
+/** "We put 2 items on your grocery list and the rest in your pantry." */
+export function changeMessage({ toBuy, added }: ScanPantryChange): string {
+  if (toBuy.length === 0) return "You have everything you need.";
+  return `We put ${toBuy.length} ${toBuy.length === 1 ? "item" : "items"} on your grocery list${added.length ? " and the rest in your pantry" : ""}.`;
 }

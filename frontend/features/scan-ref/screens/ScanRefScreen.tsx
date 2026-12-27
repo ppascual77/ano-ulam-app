@@ -6,6 +6,7 @@ import { CalendarCheck } from "lucide-react-native";
 import { Button, ConfirmSheet, Screen } from "@/frontend/components/ui";
 import { showGlobalToast } from "@/frontend/components/ui/GlobalToast";
 import { colors } from "@/frontend/constants/theme";
+import { track } from "@/frontend/core/analytics/analytics";
 import { usePlanGroceryList } from "@/frontend/core/grocery/hooks/usePlanGroceryList";
 import { MealDetailSheet } from "@/frontend/core/meals/components/detail/MealDetailSheet";
 import { useMealDetail } from "@/frontend/core/meals/hooks/useMealDetail";
@@ -24,6 +25,7 @@ import { StageHeader } from "../components/StageParts";
 import { useScanCommit } from "../hooks/useScanCommit";
 import { useScanLimit } from "../hooks/useScanLimit";
 import { useScanRef } from "../hooks/useScanRef";
+import { SAMPLE_DETECTIONS } from "../mock/sampleScan";
 import { useScanSessionStore } from "../store/useScanSessionStore";
 import type { ScanPlan } from "../utils/buildScanPlan";
 import { isWater } from "../utils/scanPantryChange";
@@ -34,6 +36,9 @@ type Stage = "opening" | "camera" | "review" | "cook" | "building" | "plan" | "g
 const BACK: Partial<Record<Stage, Stage>> = { cook: "review", building: "review", plan: "review", grocery: "plan" };
 const SLIDE_MS = 260;
 const NONE: ReadonlySet<string> = new Set();
+// "Plan my week" from a scan: built, but "Coming soon" for now, to keep the
+// feature simple. true turns it on.
+const PLAN_FROM_SCAN: boolean = false;
 
 const BUILD_STEPS = (count: number) => [
   { title: "Reading your list", detail: `Going through ${count} items`, doneDetail: `${count} items, pantry included` },
@@ -43,7 +48,7 @@ const BUILD_STEPS = (count: number) => [
 ];
 
 // "Scan my ref": camera, check the list, then Cook now (By Pantry's matches)
-// or Plan my week (5 days and what to buy). Only the photo and what it finds
+// or Plan my week (5 days and what to buy; off, see PLAN_FROM_SCAN). Only the photo and what it finds
 // are MOCK (see mock/sampleScan); saving a meal or keeping the plan is real.
 // Today's scan reopens on its list instead of the camera.
 export default function ScanRefScreen() {
@@ -65,7 +70,11 @@ export default function ScanRefScreen() {
 
   useEffect(() => {
     const { load } = useScanSessionStore.getState();
-    void load().then(() => setAt({ stage: useScanSessionStore.getState().day ? "review" : "camera", forward: true }));
+    void load().then(() => {
+      const resumed = !!useScanSessionStore.getState().day;
+      track("scan_opened", { resumed });
+      setAt({ stage: resumed ? "review" : "camera", forward: true });
+    });
   }, []);
 
   const go = (next: Stage) => setAt({ stage: next, forward: true });
@@ -118,7 +127,20 @@ export default function ScanRefScreen() {
     />
   );
 
-  const open = (meal: MealType, match: PantryMealMatch) => setOpened({ meal, match });
+  const open = (meal: MealType, match: PantryMealMatch) => {
+    track("scan_meal_opened", { tier: match.tier });
+    setOpened({ meal, match });
+  };
+  const cook = () => {
+    track("scan_checked", {
+      found: SAMPLE_DETECTIONS.length,
+      removed: scan.removedCount,
+      added: scan.added.length,
+      basics_removed: scan.basicsRemoved,
+    });
+    go("cook");
+  };
+  const planWeek = PLAN_FROM_SCAN ? () => go("building") : undefined;
   const entering = reduce || stage === "opening" || stage === "camera" || stage === "building" ? FadeIn.duration(220) : (forward ? FadeInRight : FadeInLeft).duration(SLIDE_MS);
 
   return (
@@ -129,15 +151,18 @@ export default function ScanRefScreen() {
             note={limit.note}
             onShoot={async () => {
               const ok = await limit.take();
-              if (ok) scan.begin();
+              if (ok) {
+                scan.begin();
+                track("scan_taken", { found: SAMPLE_DETECTIONS.length, not_sure: SAMPLE_DETECTIONS.filter((d) => d.unsure).length });
+              }
               return ok;
             }}
             onClose={back}
             onDone={() => go("review")}
           />
         )}
-        {stage === "review" && <ReviewStage scan={scan} onBack={back} onRescan={() => go("camera")} onCook={() => go("cook")} onPlan={() => go("building")} />}
-        {stage === "cook" && <CookStage scan={scan} commit={commit} onBack={back} onPlan={() => go("building")} onOpen={open} />}
+        {stage === "review" && <ReviewStage scan={scan} onBack={back} onRescan={() => go("camera")} onCook={cook} onPlan={planWeek} />}
+        {stage === "cook" && <CookStage scan={scan} commit={commit} onBack={back} onPlan={planWeek} onOpen={open} />}
         {stage === "building" && (
           <View className="flex-1">
             <StageHeader title="Plan my week" subtitle="From your ref first, then the rest of the catalog" onBack={back} />

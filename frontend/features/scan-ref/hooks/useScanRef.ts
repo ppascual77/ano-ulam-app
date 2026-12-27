@@ -115,6 +115,8 @@ export function useScanRef() {
     pantry,
     pantryReady,
     basics: basics ?? [],
+    /** Basics taken off (with an empty pantry they start as all of them). */
+    basicsRemoved: basics?.length || pantry.length === 0 ? SAMPLE_PANTRY.length - (basics?.length ?? 0) : 0,
     /** Items on the list, pantry and basics included. */
     count: items.length + added.length + pantry.length + (basics?.length ?? 0),
     removedCount: removed.length,

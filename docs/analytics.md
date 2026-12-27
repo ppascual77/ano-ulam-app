@@ -54,7 +54,7 @@ matters), and, if built, whether a blurred preview of the locked meals lifts tap
 | Event | When | Properties |
 | --- | --- | --- |
 | `pro_wall_shown` | The "See every match with Pro" card appears (once per wall) | `screen` (browse, mood, budget, pantry, see_all), `hidden_count` |
-| `limit_sheet_shown` | A daily limit sheet or the saved-meals limit sheet opens | `kind` (search, budget, pantry, saved_meals, narration) |
+| `limit_sheet_shown` | A daily limit sheet or the saved-meals limit sheet opens | `kind` (search, budget, pantry, saved_meals, narration, scan: Pro runs out of scans too) |
 | `pro_ad_shown` | The Pro ad comes up (20th and 50th tap of the day, see `useProAdStore`) | `feature` (planLength, avoid, goals, alerts, narration, saves, micronutrients, limits) |
 | `pro_page_opened` | The Pro page opens | `source` (results_wall, limit_sheet, saved_limit, settings, locked_day, feature, ad, micros, other) |
 | `earn_pro_shown` | A way to earn Pro free is on screen (added 2026-12-25; not the "or earn it free" pill, which goes with `pro_wall_shown`) | `place` (pro_page, limit_sheet, feature_sheet, ad, splash, home_card, recipe_review) |
@@ -82,6 +82,27 @@ real use. Counts and on/off only: no meal names, search text, recipe text or pos
 | `grocery_item_ticked` | A grocery item is ticked as bought (it goes into the pantry) | (the common ones below) |
 | `food_post_created` | A new Food Post is shared (not an edit) | `has_photo` |
 | `profile_tab_viewed` | Your own Profile switches tab (added 2026-12-06, to learn whether Grocery and Pantry get opened from Profile now that every tab is labelled) | `tab` (saved, recipes, grocery, pantry), `via` (tab_bar, stats: the header's counts, link: a deep link such as the save toast's View) |
+
+### Scan my ref (added 2026-12-27)
+
+A funnel, in the order it happens. Counts only: never which ingredients or meals.
+
+| Event | When | Properties |
+| --- | --- | --- |
+| `scan_opened` | The scan screen opens | `resumed` (true: back to today's scan, no new photo) |
+| `scan_sign_in_asked` | A guest taps the shutter and is asked to sign in | (the common ones) |
+| `scan_taken` | A photo is taken and counted against the limit | `found`, `not_sure` (items the scan was unsure of) |
+| `limit_sheet_shown` | Out of scans | `kind`: scan |
+| `scan_checked` | "Cook now" on the check screen | `found`, `removed` (wrong finds taken off), `added` (missed ones added), `basics_removed` |
+| `scan_plan_soon_tapped` | "Plan my week" is tapped while it says Coming soon (who wants it?) | (the common ones) |
+| `scan_meals_shown` | The meals show | `cook_now`, `almost`, `trip` (how many of each) |
+| `scan_meal_opened` | A meal's sheet opens | `tier` (cookNow, almost, trip) |
+| `scan_meal_saved` | A meal is saved from the scan (with `meal_saved`, unless it was already saved) | `to_buy`, `marked_need` (switched to Need by hand), `from_ref` (put in the pantry) |
+| `scan_cook_started` | "Start cooking" from the sheet | `tier` |
+
+Questions: do people finish (`scan_taken` → `scan_meals_shown` → saved or cooking)? Is the reading good
+enough (`removed` and `added` per `scan_checked`)? Does the free scan sell Pro (`limit_sheet_shown`
+kind scan → `trial_started`)?
 
 **The `pro_mismatch` alarm** (added 2026-11-22). The database's limits (saved meals, daily
 searches, narration) read `users.pro_until`, which only the `revenuecat-webhook` edge function

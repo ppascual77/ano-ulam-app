@@ -6,6 +6,7 @@ import { CalendarDays, Camera, CookingPot, Undo2, X, type LucideIcon } from "luc
 import { SearchBar } from "@/frontend/components/ui";
 import { Text } from "@/frontend/components/ui/Text";
 import { colors } from "@/frontend/constants/theme";
+import { track } from "@/frontend/core/analytics/analytics";
 import { PantryChip } from "@/frontend/core/pantry/components/PantryChip";
 import { PantrySearchResults, QuickAddChips, type OnPick } from "@/frontend/core/pantry/components/PantrySearch";
 import { usePantryGroups } from "@/frontend/core/pantry/hooks/usePantryMatches";
@@ -17,25 +18,33 @@ import { PhotoCrop, StageFooter, StageHeader, useRowEntrance } from "./StagePart
 const SETTLE = LinearTransition.duration(240).easing(Easing.out(Easing.cubic));
 const EYEBROW = "font-inter-bold text-sub uppercase tracking-widest text-ink-subtle";
 
-function PathButton({ Icon, title, note, filled, disabled, onPress }: { Icon: LucideIcon; title: string; note: string; filled?: boolean; disabled: boolean; onPress: () => void }) {
+function PathButton({ Icon, title, note, filled, soon, disabled, onPress }: { Icon: LucideIcon; title: string; note: string; filled?: boolean; /** Not out yet: dimmed, with a badge. */ soon?: boolean; disabled: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${note}`}
-      className={`flex-1 gap-1 rounded-2xl border px-4 py-3 ${filled ? "border-primary bg-primary active:opacity-80" : "border-primary bg-white active:bg-primary/5"} ${disabled ? "opacity-40" : ""}`}
+      accessibilityState={{ disabled: disabled || soon }}
+      accessibilityLabel={`${title}. ${soon ? "Coming soon" : note}`}
+      className={`flex-1 rounded-2xl border px-4 py-3 ${filled ? "border-primary bg-primary active:opacity-80" : soon ? "border-ink-emphasis/10 bg-ink-emphasis/5" : "border-primary bg-white active:bg-primary/5"} ${disabled ? "opacity-40" : ""}`}
     >
-      <Icon color={filled ? colors.white : colors.accent} size={22} />
-      <Text className={`mt-1 font-inter-bold text-body-lg ${filled ? "text-white" : "text-ink-emphasis"}`}>{title}</Text>
-      <Text className={`font-inter-regular text-small ${filled ? "text-white/80" : "text-ink-subtle"}`}>{note}</Text>
+      <View className="min-h-6 flex-row items-center justify-between">
+        <Icon color={filled ? colors.white : soon ? colors.ink.placeholder : colors.accent} size={22} />
+        {soon && (
+          <View className="rounded-full bg-notice-bg px-2 py-1">
+            <Text className="font-inter-bold text-sub text-notice-text">Coming soon</Text>
+          </View>
+        )}
+      </View>
+      <Text className={`mt-2 font-inter-bold text-body-lg ${filled ? "text-white" : soon ? "text-ink-subtle" : "text-ink-emphasis"}`}>{title}</Text>
+      <Text className={`mt-0.5 font-inter-regular text-small ${filled ? "text-white/80" : "text-ink-subtle"}`}>{note}</Text>
     </Pressable>
   );
 }
 
-// "Is this right?": what the scan found, each with its bit of the photo, to
+// "Did we get it right?": what the scan found, each with its bit of the photo, to
 // remove or add to before picking a path.
-export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: ScanRef; onBack: () => void; onRescan: () => void; onCook: () => void; onPlan: () => void }) {
+export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: ScanRef; onBack: () => void; onRescan: () => void; onCook: () => void; /** Absent: "Coming soon" (see PLAN_FROM_SCAN). */ onPlan?: () => void }) {
   const [query, setQuery] = useState("");
   const reduce = useReduceMotion();
   const enter = useRowEntrance();
@@ -62,14 +71,14 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
 
   return (
     <View className="flex-1">
-      <StageHeader title="Is this right?" subtitle="Remove what's wrong, add what's missing" onBack={onBack} />
+      <StageHeader title="Did we get it right?" subtitle="Tap ✕ on anything wrong, and add what we missed" onBack={onBack} />
       <ScrollView
         ref={scroll}
         className="flex-1"
         contentContainerClassName={`px-5 pt-1 ${searching ? "pb-96" : "pb-8"}`}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         <View className="min-h-8 flex-row items-center gap-4">
-          <Text className={`flex-1 ${EYEBROW}`}>From your photo · {scan.items.length}</Text>
+          <Text className={`flex-1 ${EYEBROW}`}>We saw these · {scan.items.length}</Text>
           {scan.removedCount > 0 && (
             <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(140)}>
               <Pressable onPress={scan.restore} hitSlop={8} accessibilityRole="button" className="flex-row items-center gap-1.5 active:opacity-60">
@@ -109,7 +118,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
         ))}
 
         <Animated.View layout={layout} onLayout={(e) => (addTop.current = e.nativeEvent.layout.y)}>
-          <Text className={`mb-3 mt-6 ${EYEBROW}`}>Add what we missed</Text>
+          <Text className={`mb-3 mt-6 ${EYEBROW}`}>Did we miss anything?</Text>
           {scan.added.length > 0 && (
             <View className="mb-3 flex-row flex-wrap gap-2">
               {scan.added.map((item) => (
@@ -141,7 +150,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
           {scan.basics.length > 0 && (
             <>
               <Text className={`mt-6 ${EYEBROW}`}>Do you have these at home? · {scan.basics.length}</Text>
-              <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Most kitchens do. Remove any you&apos;re out of.</Text>
+              <Text className="mb-3 mt-1 font-inter-regular text-small text-ink-subtle">Most homes do. Tap ✕ on anything you ran out of.</Text>
               <View className="flex-row flex-wrap gap-2">
                 {scan.basics.map((name) => (
                   <PantryChip key={name} item={{ id: name, name }} onRemove={() => scan.removeBasic(name)} />
@@ -151,7 +160,7 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
           )}
           {scan.pantry.length > 0 && (
             <>
-              <Text className={`mb-2 mt-6 ${EYEBROW}`}>Also counting your pantry · {scan.pantry.length}</Text>
+              <Text className={`mb-2 mt-6 ${EYEBROW}`}>Also in your pantry · {scan.pantry.length}</Text>
               <Text className="font-inter-regular text-body text-ink">{scan.pantry.map((p) => pantryName(p.name)).join(", ")}</Text>
             </>
           )}
@@ -159,10 +168,11 @@ export function ReviewStage({ scan, onBack, onRescan, onCook, onPlan }: { scan: 
       </ScrollView>
       {!searching && (
         <StageFooter>
-          <Text className="mb-3 font-inter-bold text-body text-ink-emphasis">{empty ? "Add something from your ref to start" : `What do you want to do with these ${scan.count} items?`}</Text>
+          <Text className="mb-3 font-inter-bold text-body text-ink-emphasis">{empty ? "Add at least one ingredient to start" : "All good? Let's cook something."}</Text>
           <View className="flex-row gap-3">
-            <PathButton Icon={CookingPot} title="Cook now" note="Meals for today" disabled={empty} onPress={onCook} />
-            <PathButton Icon={CalendarDays} title="Plan my week" note="5 days + groceries" filled disabled={empty} onPress={onPlan} />
+            <PathButton Icon={CookingPot} title="Cook now" note="Meals for today" filled disabled={empty} onPress={onCook} />
+            {/* Not out yet, but a tap still tells us who wants it. */}
+            <PathButton Icon={CalendarDays} title="Plan my week" note="5 days of meals" soon={!onPlan} disabled={!!onPlan && empty} onPress={onPlan ?? (() => track("scan_plan_soon_tapped", {}))} />
           </View>
         </StageFooter>
       )}

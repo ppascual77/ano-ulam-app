@@ -6,8 +6,8 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 import { colors } from "@/frontend/constants/theme";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useDailyLimit, type LimitKind } from "@/frontend/core/pro/dailyLimits";
+import { useFreeScan } from "@/frontend/core/pro/freeScan";
 import {
-  FREE_DAILY_SCANS,
   FREE_DAILY_SEARCHES,
   FREE_DAILY_SUGGESTIONS,
   GUEST_DAILY_SEARCHES,
@@ -50,8 +50,8 @@ function Meter({ label, used, limit, index, last, pro = "Pro has no limit." }: {
   );
 }
 
-// A free account's (or a guest's) limits as meters: saved meals (in total),
-// and today's searches, budget suggestions, pantry matches and ref scans (reset each
+// A free account's (or a guest's) limits as meters: saved meals (in total), the one free ref scan,
+// and today's searches, budget suggestions and pantry matches (reset each
 // day). Re-read whenever Settings comes back into view.
 export function FreeLimitsCard() {
   const { isSignedIn } = useAuth();
@@ -61,13 +61,12 @@ export function FreeLimitsCard() {
     { kind: "search", label: "Searches today", limit: tier(GUEST_DAILY_SEARCHES, FREE_DAILY_SEARCHES) },
     { kind: "budget", label: "Budget suggestions today", limit: tier(GUEST_DAILY_SUGGESTIONS, FREE_DAILY_SUGGESTIONS) },
     { kind: "pantry", label: "Pantry matches today", limit: tier(GUEST_DAILY_SUGGESTIONS, FREE_DAILY_SUGGESTIONS) },
-    { kind: "scan", label: "Ref scans today", limit: FREE_DAILY_SCANS },
   ];
   const search = useDailyLimit("search", kinds[0].limit);
   const budget = useDailyLimit("budget", kinds[1].limit);
   const pantry = useDailyLimit("pantry", kinds[2].limit);
-  const scan = useDailyLimit("scan", kinds[3].limit);
-  const daily = [search, budget, pantry, scan];
+  const scan = useFreeScan();
+  const daily = [search, budget, pantry];
   useFocusEffect(
     useCallback(() => {
       search.refresh();
@@ -80,7 +79,8 @@ export function FreeLimitsCard() {
   const rows: { label: string; used: number; limit: number; pro?: string }[] = [
     { label: "Saved meals", used: Math.min(saved.length, SAVED_MEALS_LIMIT), limit: SAVED_MEALS_LIMIT },
     // Guests sign in to scan, so they have no scan meter.
-    ...kinds.filter((k) => isSignedIn || k.kind !== "scan").map((k, i) => ({ label: k.label, used: daily[i].left == null ? 0 : Math.max(0, k.limit - daily[i].left!), limit: k.limit, pro: k.kind === "scan" ? `Pro gets ${PRO_DAILY_SCANS}.` : undefined })),
+    ...(isSignedIn ? [{ label: "Free ref scan", used: scan.used ? 1 : 0, limit: 1, pro: `Pro gets ${PRO_DAILY_SCANS} a day.` }] : []),
+    ...kinds.map((k, i) => ({ label: k.label, used: daily[i].left == null ? 0 : Math.max(0, k.limit - daily[i].left!), limit: k.limit })),
   ];
 
   return (
