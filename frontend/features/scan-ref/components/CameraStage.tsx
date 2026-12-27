@@ -6,7 +6,7 @@ import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import * as Haptics from "expo-haptics";
-import Animated, { Easing, FadeIn, FadeInDown, FadeOut, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, cancelAnimation, useAnimatedStyle, useSharedValue, withTiming, ZoomIn, ZoomOut } from "react-native-reanimated";
 import { Images, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/frontend/components/ui";
@@ -18,6 +18,7 @@ import { liveCamera } from "../liveCamera";
 import type { FoundItem } from "../store/useScanSessionStore";
 import type { Shot } from "../utils/preparePhoto";
 import { FoundChip } from "./FoundChip";
+import { FruitWave } from "./FruitWave";
 import { LiveCamera, type CameraState } from "./LiveCamera";
 import { ViewfinderCorners } from "./ViewfinderCorners";
 
@@ -33,9 +34,10 @@ const SIDE = 20;
 const ASPECT = 4 / 3;
 // Everything but the photo: top bar, the words and controls under it.
 const CHROME = 288;
-const BEAM = 72;
-const BEAM_MS = 1500;
-const BEAM_COLORS = ["rgba(223,243,227,0)", "rgba(223,243,227,0.45)"] as const;
+// How dark the photo gets: enough for the white line while it is read, then
+// clear again for what was found.
+const READING_DIM = 0.45;
+const FOUND_DIM = 0.16;
 const SHADE_COLORS = ["rgba(0,0,0,0)", "rgba(0,0,0,0.55)"] as const;
 // Reading takes a few seconds and can't say how far it is: the bar slows
 // down toward this, and the finds fill the rest.
@@ -44,8 +46,8 @@ const READING_MS = 9000;
 
 const cameraIsOff = () => Alert.alert("Camera is off for AnoUlam", "Turn on camera access in Settings, or choose a photo of your ref from your photos.");
 
-// The camera, then the photo being read: a light passes over it, what was
-// found pops in, and the list is ready to check.
+// The camera, then the photo being read: the app's wave turns into fruit
+// over it (FruitWave), what was found pops in, and the list is ready to check.
 export function CameraStage({
   note,
   shutterRef,
@@ -89,7 +91,6 @@ export function CameraStage({
   const zoom = useSharedValue(1);
   const dim = useSharedValue(0);
   const flash = useSharedValue(0);
-  const beam = useSharedValue(0);
   const progress = useSharedValue(0);
 
   // One photo at a time: taps while one is being taken or read do nothing.
@@ -103,7 +104,6 @@ export function CameraStage({
   );
 
   const retake = () => {
-    cancelAnimation(beam);
     cancelAnimation(progress);
     dim.value = 0;
     busy.current = false;
@@ -121,16 +121,15 @@ export function CameraStage({
     if (!reduce) {
       zoom.value = 1.05;
       zoom.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
-      beam.value = 0;
-      beam.value = withRepeat(withTiming(1, { duration: BEAM_MS, easing: Easing.inOut(Easing.quad) }), -1, true);
     }
-    dim.value = withTiming(0.16, { duration: 500 });
+    dim.value = withTiming(reduce ? FOUND_DIM : READING_DIM, { duration: 500 });
     progress.value = 0;
     progress.value = withTiming(READING_SHARE, { duration: READING_MS, easing: Easing.out(Easing.quad) });
     const outcome = await onRead(next, next.from);
     if (gone.current) return;
     busy.current = false;
     if (outcome.kind === "denied") return retake();
+    dim.value = withTiming(FOUND_DIM, { duration: 300 });
     setResult(outcome);
     if (outcome.kind !== "found") {
       cancelAnimation(progress);
@@ -183,7 +182,6 @@ export function CameraStage({
     if (!total) return;
     progress.value = withTiming(READING_SHARE + (1 - READING_SHARE) * (found / total), { duration: 300, easing: Easing.out(Easing.cubic) });
     if (found === total) {
-      cancelAnimation(beam);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       return;
     }
@@ -192,12 +190,11 @@ export function CameraStage({
       setFound(found + 1);
     }, Math.min(FOUND_EVERY_MS, FOUND_ALL_MS / total));
     return () => clearTimeout(timer);
-  }, [found, total, progress, beam]);
+  }, [found, total, progress]);
 
   const photoStyle = useAnimatedStyle(() => ({ transform: [{ scale: zoom.value }] }));
   const dimStyle = useAnimatedStyle(() => ({ opacity: dim.value }));
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value }));
-  const beamStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -BEAM + beam.value * frame.height }] }));
   const barStyle = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
   const unsure = items.filter((d) => d.unsure).length;
   const more = Math.max(0, total - MAX_CHIPS);
@@ -228,10 +225,9 @@ export function CameraStage({
             <ViewfinderCorners />
           </Animated.View>
         )}
-        {shot && !done && !problem && !reduce && (
-          <Animated.View exiting={FadeOut.duration(300)} pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, top: 0, height: BEAM }, beamStyle]}>
-            <LinearGradient colors={BEAM_COLORS} style={{ flex: 1 }} />
-            <View className="h-0.5 bg-tinted-bg" />
+        {shot && !result && !reduce && (
+          <Animated.View entering={ZoomIn.delay(250).duration(300)} exiting={ZoomOut.duration(220)} pointerEvents="none" style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
+            <FruitWave />
           </Animated.View>
         )}
         {total > 0 && (
