@@ -5,9 +5,7 @@ import { supabase } from "@/lib/supabase";
 // Pro). Guests have no account; their count stays on the phone
 // (frontend/core/pro/dailyLimits.ts).
 
-/** "scan" is only counted on the phone so far: the database refuses it until
- *  a migration adds the kind (Pro is limited too, unlike the others). */
-export type LimitKind = "search" | "budget" | "pantry" | "narration" | "scan";
+export type LimitKind = "search" | "budget" | "pantry" | "narration";
 
 /** Counts one use. The database decides repeats and refinements;
  *  `refines` is ignored there (kept for older builds). left is null when

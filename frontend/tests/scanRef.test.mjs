@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { changeMessage, scanPantryChange } from "@/frontend/features/scan-ref/utils/scanPantryChange";
 import { buildGroceryList } from "@/frontend/core/grocery/utils/buildGroceryList";
 import { pantryHas } from "@/frontend/core/pantry/hooks/usePantry";
-import { freeScanUsed, takeFreeScan } from "@/frontend/core/pro/freeScan";
+import { freeScanUsed, proScansUsed, takeFreeScan, takeProScan } from "@/frontend/core/pro/scanCounts";
 import { askableAge } from "@/frontend/core/pantry/store/useNudgeStore";
 
 const item = (name) => ({ id: name.toLowerCase(), name, canonicalName: name, ingredientId: name, price: 10, usedPrice: 10, category: "main", meals: 1, qty: "1", buy: "1", section: "produce" });
@@ -57,4 +57,14 @@ test("a free account scans once, ever; another account has its own", async () =>
   assert.equal(await freeScanUsed("a"), true);
   assert.equal(await takeFreeScan("a"), false);
   assert.equal(await takeFreeScan("b"), true);
+});
+
+test("Pro scans 50 times a month, starting over on the 1st", async () => {
+  const dec = new Date(2026, 11, 31);
+  for (let i = 0; i < 50; i++) assert.equal(await takeProScan("p", 50, dec), true);
+  assert.equal(await takeProScan("p", 50, dec), false);
+  assert.equal(await proScansUsed("p", dec), 50);
+  assert.equal(await proScansUsed("q", dec), 0);
+  assert.equal(await takeProScan("p", 50, new Date(2027, 0, 1)), true);
+  assert.equal(await proScansUsed("p", new Date(2027, 0, 1)), 1);
 });

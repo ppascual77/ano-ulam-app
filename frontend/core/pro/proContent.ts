@@ -26,8 +26,8 @@ export const FREE_DAILY_NARRATIONS = 1;
 
 // Scan my ref: each photo costs money to read, so this is the one limit Pro
 // has too. Guests sign in first, and a free account gets one scan ever
-// (freeScan). Going back to today's scan is free.
-export const PRO_DAILY_SCANS = 3;
+// (scanCounts). Pro's start over on the 1st. Going back to today's scan is free.
+export const PRO_MONTHLY_SCANS = 50;
 
 /** A free user's daily limit for this tier, null for Pro. */
 export const dailyLimitFor = (tier: { isPro: boolean; isGuest: boolean }, guest: number, free: number) =>
@@ -46,7 +46,7 @@ export const COMPARE_ROWS: { label: string; free: CompareCell; pro: CompareCell 
   { label: "Suggest by budget", free: `${FREE_DAILY_SUGGESTIONS} a day`, pro: "Unlimited" },
   { label: "Meal searches", free: `${FREE_DAILY_SEARCHES} a day`, pro: "Unlimited" },
   { label: "Suggest by pantry", free: `${FREE_DAILY_SUGGESTIONS} a day`, pro: "Unlimited" },
-  { label: "Scan my ref", free: "1 free scan", pro: `${PRO_DAILY_SCANS} a day` },
+  { label: "Scan my ref", free: "1 free scan", pro: `${PRO_MONTHLY_SCANS} a month` },
   { label: "Saved meals", free: String(SAVED_MEALS_LIMIT), pro: "Unlimited" },
   { label: "Price drop alerts", free: false, pro: true },
   { label: "Swap meals", free: false, pro: true },

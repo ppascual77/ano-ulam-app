@@ -6,13 +6,13 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 import { colors } from "@/frontend/constants/theme";
 import { useAuth } from "@/frontend/features/auth/hooks/useAuth";
 import { useDailyLimit, type LimitKind } from "@/frontend/core/pro/dailyLimits";
-import { useFreeScan } from "@/frontend/core/pro/freeScan";
+import { useFreeScan } from "@/frontend/core/pro/scanCounts";
 import {
   FREE_DAILY_SEARCHES,
   FREE_DAILY_SUGGESTIONS,
   GUEST_DAILY_SEARCHES,
   GUEST_DAILY_SUGGESTIONS,
-  PRO_DAILY_SCANS,
+  PRO_MONTHLY_SCANS,
 } from "@/frontend/core/pro/proContent";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { useSavedMeals } from "@/frontend/core/saved/hooks/useSavedMeals";
@@ -79,7 +79,7 @@ export function FreeLimitsCard() {
   const rows: { label: string; used: number; limit: number; pro?: string }[] = [
     { label: "Saved meals", used: Math.min(saved.length, SAVED_MEALS_LIMIT), limit: SAVED_MEALS_LIMIT },
     // Guests sign in to scan, so they have no scan meter.
-    ...(isSignedIn ? [{ label: "Free ref scan", used: scan.used ? 1 : 0, limit: 1, pro: `Pro gets ${PRO_DAILY_SCANS} a day.` }] : []),
+    ...(isSignedIn ? [{ label: "Free ref scan", used: scan.used ? 1 : 0, limit: 1, pro: `Pro gets ${PRO_MONTHLY_SCANS} a month.` }] : []),
     ...kinds.map((k, i) => ({ label: k.label, used: daily[i].left == null ? 0 : Math.max(0, k.limit - daily[i].left!), limit: k.limit })),
   ];
 
