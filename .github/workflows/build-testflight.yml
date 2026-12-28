@@ -89,6 +89,7 @@ jobs:
           npm install --global --silent eas-cli@28.5.0
           clean() { sed -E 's#https?://[^ ]+#(link)#g; s#[^ ]+@[^ ]+#(email)#g'; }
           id=$BUILDS
+          sent=0
           if [ -z "$id" ]; then
             eas build --platform android --profile production --no-wait --non-interactive --json >build.json 2>build.log \
               || { clean <build.log | tail -20; exit 1; }
@@ -103,8 +104,7 @@ jobs:
           done
           jq -r '"\(.platform) \(.appVersion) (\(.appBuildVersion)) \(.buildProfile) \(.distribution) \(.gitCommitHash): \(.status) \(.error.errorCode // "")"' <<<"$json"
           [ "$status" = FINISHED ] || exit 1
-          eas submit --platform android --profile closed --id "$id" --non-interactive --wait >submit.log 2>&1
-          sent=$?
+          eas submit --platform android --profile closed --id "$id" --non-interactive --wait >submit.log 2>&1 || sent=$?
           clean <submit.log | tail -30
           exit $sent
       - name: Watch
