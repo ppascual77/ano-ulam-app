@@ -758,6 +758,9 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **A photo with no food:** "We couldn't spot any food", and the scan isn't used up.
 - [ ] **Airplane mode:** "We couldn't read that one", and Try again works once back online.
 - [ ] **Limits:** a free account gets 1; a sandbox trial shows 5; paid Pro shows 30 a month.
+- [ ] **No meals match:** untick all but one odd item, then See what I can cook: "Nothing to cook just yet"
+      with an Add ingredients button that goes back to the list, never a blank page. Offline with nothing
+      loaded yet: "We couldn't load the meals" and Retry works once back online.
 - [ ] **Leaving while it's reading,** then coming back: the list is there.
 - [ ] **Not sure about these:** the check list asks about each unsure find ("Butter?": yes or no; "What's
       this?": Name it opens the search with the keyboard, and the pick replaces it). Skipped ones

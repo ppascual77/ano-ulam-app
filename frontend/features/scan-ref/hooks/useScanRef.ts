@@ -32,9 +32,9 @@ export function useScanRef() {
   }, [day, basics, pantryReady, pantry.length, decideBasics]);
 
   // Both shared with By Pantry (same query keys).
-  const { data: catalog, isLoading: loadingCatalog } = useQuery({ queryKey: ["ingredients", "matching"], queryFn: getIngredientCatalog, staleTime: 10 * 60 * 1000 });
-  const { data: index } = useQuery({ queryKey: ["meals", "ingredient-index"], queryFn: getMealIngredientIndex, staleTime: 5 * 60 * 1000 });
-  const { data: meals, isLoading: loadingMeals } = useRealMeals();
+  const { data: catalog, isLoading: loadingCatalog, refetch: refetchCatalog } = useQuery({ queryKey: ["ingredients", "matching"], queryFn: getIngredientCatalog, staleTime: 10 * 60 * 1000 });
+  const { data: index, refetch: refetchIndex } = useQuery({ queryKey: ["meals", "ingredient-index"], queryFn: getMealIngredientIndex, staleTime: 5 * 60 * 1000 });
+  const { data: meals, isLoading: loadingMeals, refetch: refetchMeals } = useRealMeals();
   const { pool } = usePlannerPool();
 
   const byName = useMemo(() => new Map((catalog ?? []).map((row) => [row.canonical_name, row])), [catalog]);
@@ -184,6 +184,14 @@ export function useScanRef() {
     matches,
     meals: meals ?? [],
     isLoading: matches.isLoading || loadingMeals || basics === null,
+    /** Done loading, but something the matches need never came (offline):
+     *  no meals then doesn't mean nothing fits. */
+    failed: !catalog || !index || !meals,
+    retry: () => {
+      if (!catalog) void refetchCatalog();
+      if (!index) void refetchIndex();
+      if (!meals) void refetchMeals();
+    },
     usesByMeal,
     plan,
   };
