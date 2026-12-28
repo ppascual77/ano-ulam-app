@@ -5,6 +5,10 @@
 # branch to build. Only testers get it: releasing it is a separate step in App
 # Store Connect. The version comes from that branch's app.json.
 #
+# "android-closed" builds the Google Play version and puts it on the closed
+# testing track as a draft: starting it is a tap in Play Console. Never on
+# production. With a build id in "builds" it only sends that one.
+#
 # "watch" builds nothing: it follows builds already on Expo until they finish.
 # This repo's logs are public, so it prints their status only, never a link.
 #
@@ -28,9 +32,10 @@ on:
         options:
           - ios
           - android
+          - android-closed
           - watch
       builds:
-        description: "For watch: the build ids, with a space between"
+        description: "For watch: the build ids, with a space between. For android-closed: one to send again"
         type: string
 
 permissions:
@@ -57,7 +62,7 @@ jobs:
         run: npm run test:unit
       # Doesn't wait: Expo carries on by itself. Follow it on expo.dev.
       - name: Start the build
-        if: inputs.platform != 'watch'
+        if: inputs.platform == 'ios' || inputs.platform == 'android'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           PLATFORM: ${{ inputs.platform }}
@@ -74,6 +79,34 @@ jobs:
             npx --yes eas-cli@28.5.0 build --platform ios --profile production \
               --auto-submit --no-wait --non-interactive
           fi
+      - name: Google Play, closed testing
+        if: inputs.platform == 'android-closed'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILDS: ${{ inputs.builds }}
+        run: |
+          set -uo pipefail
+          npm install --global --silent eas-cli@28.5.0
+          clean() { sed -E 's#https?://[^ ]+#(link)#g; s#[^ ]+@[^ ]+#(email)#g'; }
+          id=$BUILDS
+          if [ -z "$id" ]; then
+            eas build --platform android --profile production --no-wait --non-interactive --json >build.json 2>build.log \
+              || { clean <build.log | tail -20; exit 1; }
+            id=$(jq -r '.[0].id' build.json)
+          fi
+          echo "Build $id"
+          for _ in $(seq 1 140); do
+            json=$(eas build:view "$id" --json 2>/dev/null) || { sleep 30; continue; }
+            status=$(jq -r .status <<<"$json")
+            case $status in FINISHED|ERRORED|CANCELED) break ;; esac
+            sleep 30
+          done
+          jq -r '"\(.platform) \(.appVersion) (\(.appBuildVersion)) \(.buildProfile) \(.distribution) \(.gitCommitHash): \(.status) \(.error.errorCode // "")"' <<<"$json"
+          [ "$status" = FINISHED ] || exit 1
+          eas submit --platform android --profile closed --id "$id" --non-interactive --wait >submit.log 2>&1
+          sent=$?
+          clean <submit.log | tail -30
+          exit $sent
       - name: Watch
         if: inputs.platform == 'watch'
         env:
