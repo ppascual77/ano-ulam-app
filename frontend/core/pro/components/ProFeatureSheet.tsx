@@ -24,6 +24,8 @@ import { PriceAlertReel } from "./featureReels/PriceAlertReel";
 import { NarrationReel } from "./featureReels/NarrationReel";
 import { MicronutrientsReel } from "./featureReels/MicronutrientsReel";
 import { SavesReel } from "./featureReels/SavesReel";
+import { ScanReel } from "./featureReels/ScanReel";
+import { PRO_MONTHLY_SCANS, TRYOUT_SCANS } from "../scanLimits";
 import { SAVED_MEALS_LIMIT } from "@/frontend/core/saved/types";
 
 export type ProFeatureKey =
@@ -34,13 +36,16 @@ export type ProFeatureKey =
   | "narration"
   | "micronutrients"
   | "saves"
+  | "scan"
   // Searches and suggestions without daily limits: text only, no reel
   // (only the Pro ad shows it; running out has its own DailyLimitSheet).
   | "limits";
 
 type Feature = {
   title: string;
-  body: string;
+  /** A function: says it differently to someone who can still take the
+   *  free trial. */
+  body: string | ((canTrial: boolean) => string);
   /** None: a text-only sheet. */
   Reel?: (props: { active: boolean; reduceMotion: boolean }) => React.ReactNode;
   /** The Pro page's title for it (`title` + an orange `highlight`). */
@@ -83,6 +88,15 @@ const FEATURES: Record<ProFeatureKey, Feature> = {
     body: `Free accounts keep ${SAVED_MEALS_LIMIT} saved meals. With Pro there's no cap: save every ulam you want to cook, and all of them go on your grocery list.`,
     Reel: SavesReel,
     pro: { title: "Save as many as you", highlight: "want", subtitle: "No limit on saved meals with Pro." },
+  },
+  scan: {
+    title: "Scan your ref",
+    body: (canTrial) =>
+      `One photo of your open ref, and you get meals from what's inside. Free accounts get 1 scan. ${
+        canTrial ? `You'll get ${TRYOUT_SCANS} in your free trial, then ${PRO_MONTHLY_SCANS} a month.` : `Pro gives you ${PRO_MONTHLY_SCANS} a month.`
+      }`,
+    Reel: ScanReel,
+    pro: { title: "Cook from your", highlight: "ref", subtitle: `Scan it up to ${PRO_MONTHLY_SCANS} times a month with Pro.` },
   },
   limits: {
     title: "No daily limits",
@@ -173,7 +187,8 @@ function SkipButton({ open, onReady, onSkip }: { open: boolean; onReady: () => v
 
 // A locked Pro feature (Settings → Pro features, and wherever someone runs
 // into it: cook mode's narration, Meal Details' fiber/sugar/sodium, Price
-// Watch's bell, the Meal Planner's locked days, the saved meals cap): a
+// Watch's bell, the Meal Planner's locked days, the saved meals cap, the used
+// free ref scan): a
 // short looping reel of the feature working, what it is in a line, that
 // it's one of several Pro features, and the way in (the Pro page, titled
 // for it). One sheet for every feature so they feel like a set. Reduce
@@ -263,7 +278,7 @@ export function ProFeatureSheet({ feature, onClose, presentation, onOpenPro, sec
               </View>
               <ProBadge />
             </View>
-            <Text className="font-inter-regular text-body text-ink-subtle">{f.body}</Text>
+            <Text className="font-inter-regular text-body text-ink-subtle">{typeof f.body === "string" ? f.body : f.body(canTrial)}</Text>
           </Animated.View>
 
           {/* It's one feature, not all of Pro: its own tinted strip, so it

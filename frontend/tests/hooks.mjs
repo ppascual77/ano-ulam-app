@@ -13,6 +13,7 @@ const STUBBED = {
   "@/api/auth": "authApi.mjs",
   "@/api/dailyUsage": "dailyUsage.mjs",
   "@/api/daPrices": "daPrices.mjs",
+  "@/api/pantry": "pantryApi.mjs",
   "@/frontend/features/auth/hooks/useAuth": "useAuth.mjs",
 };
 

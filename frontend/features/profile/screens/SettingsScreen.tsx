@@ -3,6 +3,9 @@ import { Linking, Platform, Pressable, ScrollView, View, useWindowDimensions, ty
 import { Text } from "@/frontend/components/ui/Text";
 import Constants from "expo-constants";
 import * as Application from "expo-application";
+import { PRO_MONTHLY_SCANS } from "@/frontend/core/pro/scanLimits";
+import { useScanAccess } from "@/frontend/features/scan-ref/hooks/useScanAccess";
+import { scanNote } from "@/frontend/features/scan-ref/utils/scanNote";
 import { requireOptionalNativeModule } from "expo";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 import { Gift, RotateCcw } from "lucide-react-native";
@@ -204,6 +207,7 @@ export default function SettingsScreen() {
   // A locked Pro feature, tapped: its reel and the way in.
   const [featureSheet, setFeatureSheet] = useState<ProFeatureKey | null>(null);
   const narration = useNarration();
+  const scan = useScanAccess();
   const [proSheet, setProSheet] = useState<ProSettingKey | null>(null);
   const closeProSheet = () => setProSheet(null);
   const [manageOpen, setManageOpen] = useState(false);
@@ -359,7 +363,7 @@ export default function SettingsScreen() {
                 <AppText variant="sectionSubtitle" dot>
                   Your free limits
                 </AppText>
-                <Text className="font-inter-semibold text-small text-ink-placeholder">Unlimited with Pro</Text>
+                <Text className="font-inter-semibold text-small text-ink-placeholder">More with Pro</Text>
               </View>
               <FreeLimitsCard />
             </Animated.View>
@@ -436,6 +440,14 @@ export default function SettingsScreen() {
                 locked={!isPro}
                 onPress={() => (isPro ? narration.setOn(!narration.on) : setFeatureSheet("narration"))}
                 toggle={{ value: narration.on, onChange: narration.setOn }}
+              />
+              {/* A free account gets one scan ever: locked once it's used. */}
+              <ProSettingRow
+                index={6}
+                label="Scan your ref"
+                description={isPro ? scanNote(scan.allowance) || "Take a photo, get meal ideas." : `1 free scan. Pro gets ${PRO_MONTHLY_SCANS} a month.`}
+                locked={scan.locked}
+                onPress={() => (scan.locked ? setFeatureSheet("scan") : router.push("/scan-ref"))}
               />
             </SettingsSection>
           </Animated.View>

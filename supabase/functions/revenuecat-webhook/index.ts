@@ -1,5 +1,5 @@
-// RevenueCat → the database: keeps users.pro_until in step with the App
-// Store subscription, so the database's own Pro checks (is_pro: the
+// RevenueCat → the database: keeps users.pro_until (and pro_trial_until, while
+// it's a free trial) in step with the App Store subscription, so the database's own Pro checks (is_pro: the
 // saved-meals cap, daily limits) agree with the app. Called by RevenueCat on
 // every subscription event (purchase, renewal, cancel, expiry, billing
 // issue, transfer), sandbox and production alike.
@@ -41,18 +41,29 @@ type RevenueCatEvent = {
   transferred_to?: string[];
 };
 
-// The account's Pro end right now: the entitlement's expiry (past or
-// future), or null if it never had Pro.
-async function proUntil(appUserId: string): Promise<string | null> {
+type ProDates = {
+  /** The entitlement's expiry (past or future), or null if it never had Pro. */
+  pro_until: string | null;
+  /** The same date while it's the free trial, else null: a trial gets fewer
+   *  ref scans than a paid month (ref_scan_tier). */
+  pro_trial_until: string | null;
+};
+
+// The account's Pro right now.
+async function proDates(appUserId: string): Promise<ProDates> {
   const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`, {
     headers: { Authorization: `Bearer ${REVENUECAT_SECRET_API_KEY}` },
   });
   if (!res.ok) throw new Error(`RevenueCat ${res.status} for ${appUserId}`);
   const body = await res.json();
   const entitlement = body?.subscriber?.entitlements?.[ENTITLEMENT];
-  if (!entitlement) return null;
+  if (!entitlement) return { pro_until: null, pro_trial_until: null };
   // null expires_date would be lifetime access (not sold): far future.
-  return entitlement.expires_date ?? "9999-12-31T00:00:00Z";
+  const until: string = entitlement.expires_date ?? "9999-12-31T00:00:00Z";
+  // The subscription behind the entitlement is the one ending with it.
+  const subscriptions = Object.values(body.subscriber.subscriptions ?? {}) as { period_type?: string; expires_date?: string | null }[];
+  const inTrial = subscriptions.some((s) => s.period_type === "trial" && s.expires_date === entitlement.expires_date);
+  return { pro_until: until, pro_trial_until: inTrial ? until : null };
 }
 
 Deno.serve(async (req: Request) => {
@@ -80,12 +91,12 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
   try {
-    const updated: Record<string, string | null> = {};
+    const updated: Record<string, ProDates> = {};
     for (const id of ids) {
-      const until = await proUntil(id);
-      const { error } = await admin.from("users").update({ pro_until: until }).eq("id", id);
+      const dates = await proDates(id);
+      const { error } = await admin.from("users").update(dates).eq("id", id);
       if (error) throw error;
-      updated[id] = until;
+      updated[id] = dates;
     }
     return json({ ok: true, type: event.type, updated });
   } catch (error) {

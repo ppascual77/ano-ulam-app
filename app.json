@@ -2,7 +2,7 @@
   "expo": {
     "name": "AnoUlam",
     "slug": "anoulam-mobile-app",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "anoulam",
@@ -43,6 +43,7 @@
     },
     "plugins": [
       "./plugins/withOptionalPortrait",
+      "./plugins/withLocalBlurView",
       [
         "expo-router",
         {
@@ -76,9 +77,18 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "AnoUlam uses your photos for your profile picture, food posts and recipes.",
-          "cameraPermission": "AnoUlam uses your camera to take a cover photo for a recipe you share.",
+          "photosPermission": "AnoUlam uses your photos for your profile picture, food posts, recipes and ref scans.",
+          "cameraPermission": "AnoUlam uses your camera to scan your ref for meal ideas, and to take a cover photo for a recipe you share.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "AnoUlam uses your camera to scan your ref for meal ideas, and to take a cover photo for a recipe you share.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
         }
       ],
       [

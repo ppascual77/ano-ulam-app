@@ -54,6 +54,12 @@ export async function saveMealPlan(plan: {
   return data;
 }
 
+/** Removes the plan (undoing the first one kept). */
+export async function deleteMealPlan(): Promise<void> {
+  const { error } = await supabase.from("meal_plans").delete().eq("user_id", await currentUserId());
+  if (error) throw error;
+}
+
 // ---- Rice in a plan ------------------------------------------------------------
 
 /** The catalog's raw white rice, which the plan's cups of rice are priced and

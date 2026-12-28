@@ -29,7 +29,7 @@ export type GroceryGroups = {
   /** "In your cart": ticked on this visit to the list (and so put in the
    *  pantry). */
   gotIt: GroceryItem[];
-  /** "In your pantry": there from before this visit, not bought, not
+  /** "At home": there from before this visit, not bought, not
    *  counted in the total. */
   atHome: GroceryItem[];
   /** ₱ of what this trip buys: To buy plus the cart. */
@@ -40,7 +40,7 @@ export type GroceryGroups = {
 
 // The one rule the whole list follows: the pantry says what's at home. A
 // tick puts an item in the pantry and holds it in the cart until the list
-// closes; next time it's under In your pantry. Taking it out of the pantry
+// closes; next time it's under At home. Taking it out of the pantry
 // (an untick, "+ To buy", Profile, the nudge) brings it back to To buy.
 // `tickedNow`: item ids ticked on this visit (none outside the sheet).
 export function groupGroceryItems(items: GroceryItem[], pantry: PantryIngredient[], tickedNow: ReadonlySet<string> = new Set()): GroceryGroups {

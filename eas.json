@@ -16,6 +16,7 @@
         "buildType": "apk"
       },
       "channel": "preview",
+      "environment": "production",
       "node": "24.22.1"
     },
     "production": {
@@ -28,6 +29,12 @@
     "production": {
       "ios": {
         "ascAppId": "6832169504"
+      }
+    },
+    "closed": {
+      "android": {
+        "track": "alpha",
+        "releaseStatus": "draft"
       }
     }
   }

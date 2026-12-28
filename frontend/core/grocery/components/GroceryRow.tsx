@@ -22,7 +22,7 @@ type GroceryRowProps = {
   onToggle: () => void;
   /** Full list: names wrap instead of truncating. */
   wrap?: boolean;
-  /** Already in the pantry (the "In your pantry" fold): a settled green
+  /** Already in the pantry (the "At home" fold): a settled green
    *  check, no price, and "+ To buy" (onOutOfIt) for when you've run out. */
   atHome?: boolean;
   /** At home through a differently named pantry item ("Vinegar" for
@@ -67,7 +67,7 @@ export function CheckBox({ checked, faint = false }: { checked: boolean; faint?:
 
 // One line per row, the same shape all the way down:
 //   to buy / got it:  check box · name (and "for 2 meals" under it) · amount · price
-//   in your pantry:   green check · name, dimmed · "+ To buy"
+//   at home:          green check · name and how much is needed, dimmed · "+ To buy"
 // No chips, so no row wraps onto a second line and the columns line up.
 // Checked items fade and get struck through.
 export function GroceryRow({ item, checked, onToggle, wrap = false, atHome = false, usingName, onOutOfIt, preview = false }: GroceryRowProps) {
@@ -81,6 +81,14 @@ export function GroceryRow({ item, checked, onToggle, wrap = false, atHome = fal
           <Text numberOfLines={wrap ? undefined : 1} className="font-inter-medium text-body text-ink-subtle">
             {item.name}
           </Text>
+          {/* The pantry doesn't know amounts: say what the meals need, so
+              they can see if there's enough. Mains only (oil lasts). */}
+          {!preview && item.category === "main" && /\d|[¼½¾⅓⅔]/.test(item.pack ? item.qty : item.buy) && (
+            <Text numberOfLines={1} className="font-inter-regular text-small text-ink-placeholder">
+              Needs {item.pack ? item.qty : item.buy}
+              {item.meals > 1 ? ` for ${item.meals} meals` : ""}
+            </Text>
+          )}
           {usingName && (
             <Text numberOfLines={1} className="font-inter-regular text-small text-ink-placeholder">
               Using your {usingName}

@@ -115,8 +115,8 @@ AppState.addEventListener("change", (state) => {
 // undiagnosable from the app. This reads that body and throws its real
 // message instead, falling back to the generic one only if the body isn't
 // the JSON shape every Edge Function in this project returns on error.
-export async function invokeEdgeFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke<T>(name, { body });
+export async function invokeEdgeFunction<T>(name: string, body: Record<string, unknown>, options?: { timeout?: number }): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>(name, { body, ...options });
   if (error) {
     const context = (error as { context?: Response }).context;
     let detail: string | null = null;

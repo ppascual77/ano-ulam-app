@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMealPlan, saveMealPlan, type MealPlanRow } from "@/api/mealPlans";
+import { deleteMealPlan, getMealPlan, saveMealPlan, type MealPlanRow } from "@/api/mealPlans";
 import type { Json } from "@/lib/database.types";
 import { useRealMeals } from "@/frontend/core/meals/hooks/useRealMeals";
 import { scaleMeal } from "@/frontend/core/meals/utils/scaleMeal";
@@ -182,5 +182,29 @@ export function useSavedMealPlan() {
     }
   };
 
-  return { save, previous, loading: !!userId && loadedFor !== userId };
+  // Puts an earlier saved plan back as it was (null: there was none), for
+  // undoing one that replaced it.
+  const restore = async (row: MealPlanRow | null): Promise<boolean> => {
+    if (!userId) return true;
+    try {
+      const back = row
+        ? await saveMealPlan({
+            startDate: row.start_date,
+            budget: Number(row.budget),
+            servings: row.servings,
+            targets: row.targets,
+            goal: row.goal,
+            days: row.days,
+            riceCups: row.rice_cups ?? 0,
+            riceOthers: row.rice_cups_others,
+          })
+        : await deleteMealPlan().then(() => null);
+      queryClient.setQueryData(planKey(userId), back);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  return { save, restore, row: saved.data ?? null, previous, loading: !!userId && loadedFor !== userId };
 }

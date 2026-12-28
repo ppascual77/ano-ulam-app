@@ -2,17 +2,12 @@ import { PostHog } from "posthog-react-native";
 import { useAuthStore } from "@/frontend/features/auth/store/useAuthStore";
 import { useProStore } from "@/frontend/core/pro/store/useProStore";
 
-// Product analytics (PostHog): the events in docs/analytics.md, plus session
-// replay. No personal data: events are tied to the Supabase user id (a random
-// id for guests), and every one carries whether the person is Pro and how old
-// their account is.
+// Product analytics (PostHog): the events in docs/analytics.md. No personal
+// data: events are tied to the Supabase user id (a random id for guests), and
+// every one carries whether the person is Pro and how old their account is.
 //
-// Session replay needs the native @posthog/react-native-plugin (in builds
-// made after 2026-11-20) and "Record user sessions" on in the PostHog
-// project, which also sets the sampling. Recordings show layout and taps
-// only: every piece of text (inputs and plain text alike, so names, posts,
-// searches and recipes) and every image is masked, and console logs and
-// network requests aren't captured.
+// Session replay is off: anoulam.app/privacy says we don't send screen
+// recordings. Change that page before turning it back on.
 //
 // Off without EXPO_PUBLIC_POSTHOG_KEY, and in development (so testing
 // doesn't skew the numbers) unless EXPO_PUBLIC_POSTHOG_IN_DEV=1.
@@ -28,14 +23,7 @@ function posthog(): PostHog | null {
       client = new PostHog(KEY!, {
         host: HOST,
         captureAppLifecycleEvents: false, // app_opened is ours
-        enableSessionReplay: true,
-        sessionReplayConfig: {
-          maskAllTextInputs: true, // all text, not only inputs
-          maskAllImages: true,
-          maskAllSandboxedViews: true, // iOS system pickers
-          captureLog: false,
-          captureNetworkTelemetry: false, // request URLs carry search text
-        },
+        enableSessionReplay: false,
         personProfiles: "identified_only",
         disableGeoip: true,
       });
@@ -46,6 +34,8 @@ function posthog(): PostHog | null {
   return client;
 }
 
+/** Whose scans they are; tryout: earned Pro or the free trial. */
+type ScanPlanTier = "free" | "tryout" | "pro";
 export type ProSource =
   | "results_wall"
   | "limit_sheet"
@@ -73,7 +63,7 @@ export type EarnPlace =
 
 type Events = {
   pro_wall_shown: { screen: "browse" | "mood" | "budget" | "pantry" | "see_all"; hidden_count: number };
-  limit_sheet_shown: { kind: "search" | "budget" | "pantry" | "saved_meals" | "narration" };
+  limit_sheet_shown: { kind: "search" | "budget" | "pantry" | "saved_meals" | "narration" | "scan" };
   pro_page_opened: { source: ProSource };
   pro_ad_shown: { feature: string };
   // Earning Pro free: offered, picked, put off, and a post made from it.
@@ -90,6 +80,20 @@ type Events = {
   // Core usage (IMP-17). Counts and on/off only: never what was typed or named.
   search: { has_query: boolean; filter_count: number; result_count: number };
   meal_saved: Record<string, never>;
+  // Scan my ref, in order. Counts only: never which ingredients or meals.
+  scan_opened: { resumed: boolean };
+  scan_sign_in_asked: Record<string, never>;
+  scan_taken: { from: "camera" | "library"; another: boolean; found: number; not_sure: number; not_in_catalog: number; unnamed: number; plan: ScanPlanTier; seconds: number };
+  scan_failed: { reason: "nothing_found" | "error"; plan: ScanPlanTier; seconds: number };
+  scan_limit_hit: { reason: "limit" | "day_limit" | "tries" | "busy"; plan: ScanPlanTier };
+  scan_checked: { found: number; removed: number; confirmed: number; skipped: number; added: number; basics_removed: number };
+  scan_pantry_asked: { items: number };
+  scan_pantry_added: { from: "meals" | "home"; items: number; not_in_catalog: number };
+  scan_plan_soon_tapped: Record<string, never>;
+  scan_meals_shown: { cook_now: number; almost: number; trip: number };
+  scan_meal_opened: { tier: "cookNow" | "almost" | "trip" };
+  scan_meal_saved: { to_buy: number; marked_need: number; from_ref: number };
+  scan_cook_started: { tier: "cookNow" | "almost" | "trip" };
   plan_built: { days: number; servings: number; goal: boolean; merienda: boolean; regenerate: boolean; found: boolean };
   recipe_submitted: { ingredient_count: number; step_count: number; has_photo: boolean };
   cook_mode_started: { narration: boolean; has_audio: boolean };

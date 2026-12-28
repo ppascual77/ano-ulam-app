@@ -24,6 +24,13 @@ export const CLEANUP_NOTE_MS = 12 * 60 * 60 * 1000;
 /** Whole days from one day key to another. */
 export const daysBetween = (from: string, to: string) => Math.round((new Date(to).getTime() - new Date(from).getTime()) / 86_400_000);
 
+/** Days since a meal was saved, for asking if it's been cooked. null: saved
+ *  today, too soon to ask. */
+export function askableAge(dateSaved: string, today: string): number | null {
+  const age = daysBetween(dayKey(new Date(dateSaved)), today);
+  return age > 0 ? age : null;
+}
+
 type Saved = {
   /** The day the nudge was last answered (Update or Skip): once a day. */
   answeredDay: string | null;

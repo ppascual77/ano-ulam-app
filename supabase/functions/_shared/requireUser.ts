@@ -11,12 +11,16 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-export async function requireUser(req: Request): Promise<Response | null> {
+/** The signed-in user's id, checked by Supabase Auth; null for a guest. */
+export async function userIdOf(req: Request): Promise<string | null> {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  const deny = () =>
-    new Response(JSON.stringify({ error: "Sign in required" }), { status: 401, headers: { "Content-Type": "application/json" } });
-  if (!token) return deny();
+  if (!token) return null;
   const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
   const { data, error } = await client.auth.getUser(token);
-  return error || !data.user ? deny() : null;
+  return error ? null : (data.user?.id ?? null);
+}
+
+export async function requireUser(req: Request): Promise<Response | null> {
+  if (await userIdOf(req)) return null;
+  return new Response(JSON.stringify({ error: "Sign in required" }), { status: 401, headers: { "Content-Type": "application/json" } });
 }

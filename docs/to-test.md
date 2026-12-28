@@ -32,14 +32,7 @@ Needs the `20261225123249_admin_push` migration applied.
 
 ## Session replay (PostHog)
 
-Needs a build made after 2026-11-20, "Record user sessions" on in PostHog, and
-`EXPO_PUBLIC_POSTHOG_IN_DEV=1` in `.env` to test in the dev build.
-
-- [ ] **A session shows up.** Use the app for a minute on iOS, then on Android. Each appears in
-      PostHog → Replay under your user id, with taps.
-- [ ] **Nothing readable.** In the recording, every piece of text (meal names, your profile name,
-      posts, the search box while typing) and every image is a blocked-out box.
-- [ ] **No slowdown.** Scrolling Browse and opening a meal feel the same as before.
+- [ ] **Off.** After using a 1.3.0 build for a minute, nothing new appears in PostHog → Replay.
 
 ## Pro in the database (webhook)
 
@@ -490,6 +483,8 @@ Needs an account that hasn't claimed the photo reward yet (reset in Supabase: de
 
 ## Onboarding and preferences
 
+- [ ] **Scan your ref slide:** second in onboarding and in the tour from Settings; the GIF shakes, the
+      spirals spin, and nothing is cut off on a common Android size.
 - [ ] **Onboarding:** no goals preselected, no "None" chips, Clear appears once something is
       picked, glass sign-in buttons on the last slide, the 7-days-free note under the benefits.
 - [ ] **Preferences** in Settings and Home's sheet: no "None" chip, dietary focus can be cleared,
@@ -526,22 +521,22 @@ can't open the app until it has `expo-updates`, so use Expo Go until the next de
       Pantry right away. The first tick in an app session says "X added to your pantry" (Undo
       unticks it and takes it out).
 - [ ] **Untick** (in the cart): "X is back on your list", out of the pantry. Undo re-ticks it.
-- [ ] **Close and reopen:** what you ticked is now under **In your pantry** ("N items you already have"), not
+- [ ] **Close and reopen:** what you ticked is now under **At home** ("N items you already have"), not
       in the total or the left/picked counts. Same on the other tab (saved and plan share the
       pantry).
 - [ ] **Removed from the pantry goes back to To buy:** remove an item in Profile → Pantry, open
       the list: it's under To buy. (The bug from 2026-11-17.)
-- [ ] **+ To buy** on an In your pantry row: to To buy and out of the pantry ("X moved to To buy"); Undo
+- [ ] **+ To buy** on an At home row: to To buy and out of the pantry ("X moved to To buy"); Undo
       puts it back.
 - [ ] **Different names:** with "Vinegar" in the pantry, a recipe's "Coconut vinegar" sits under
-      In your pantry with "Using your Vinegar" under it (Profile's preview too).
+      At home with "Using your Vinegar" under it (Profile's preview too).
 - [ ] **Free plan, day 2 or later:** Home's planner card says "Day 2 of your plan is Pro" and
       opens the plan with the later days locked. **A plan that ended** (overnight, or after
       moving the date) opens the setup screen, budget and people filled in.
 - [ ] **Fast ticking:** tick 6 to 8 items quickly, close the app within a second or two, reopen.
       The pantry has exactly those.
 - [ ] Meal Planner's day / whole plan switch: an item ticked in one shows in the cart in the other
-      during the visit, In your pantry after. A new plan starts with whatever is in the pantry.
+      during the visit, At home after. A new plan starts with whatever is in the pantry.
 - [ ] Water never shows. Home's cart badge matches the sheet's To buy. Ticking the last item still
       plays the all-done moment.
 
@@ -599,7 +594,7 @@ Make a plan, tick its items on the plan's grocery list, then move the phone's da
 - [ ] **Continue without an account:** the ticked basics are in Profile → Pantry.
 - [ ] **Sign in with Google:** the basics end up on the account's pantry (check the database).
       Cancel sign-in, then continue as guest: there, not doubled.
-- [ ] A grocery list for a meal with soy sauce or garlic puts them under In your pantry, not To buy.
+- [ ] A grocery list for a meal with soy sauce or garlic puts them under At home, not To buy.
 
 **Price Watch "went up" board**
 
@@ -611,7 +606,7 @@ Make a plan, tick its items on the plan's grocery list, then move the phone's da
 **Across all of it**
 
 - [ ] **Guest to account:** a guest's pantry (onboarding basics, anything ticked) moves to the
-      account on sign-in, and the grocery list shows those items under In your pantry.
+      account on sign-in, and the grocery list shows those items under At home.
 - [ ] **Bigger / Largest text:** both steps of the nudge sheet, the plan-day note and the basics
       slide don't clip; long meal names cut off on one line.
 - [ ] **Reduce motion:** row fade-ins and the nudge's sideways step become plain fades or none.
@@ -727,3 +722,54 @@ Checked in a browser with made-up data; these need a phone, iOS and Android each
 - [ ] **Community pick** (when something is trending) and AnoUlam's posts at the end are edge to edge too.
 - [ ] **Loading:** nothing shifts sideways when the posts arrive.
 - [ ] **Profile > Created** and the AnoUlam profile still show rounded cards.
+
+## Scan your ref's intro (2026-12-27, JS only)
+
+- [ ] **First time the camera opens:** "One photo. Ulam ideas.", the camera moves in until the ref fills the
+      frame, the corners turn green, its things get named, then the dot flies down and becomes the
+      shutter, exactly in its ring (no jump or second circle).
+- [ ] **Once only:** not on the next visit, nor when today's scan reopens on its list.
+- [ ] **Tap to skip** and Android's back button go straight to the camera. Settings → Replay page intros
+      brings it back.
+- [ ] **Reduce motion** on: no intro, the shutter is there from the start.
+
+## Scan your ref, the real scan (2026-12-27, needs the 1.3.0 build and the steps in `docs/releases.md`)
+
+- [ ] **Real refs:** scan 5 or more (bright, dark, messy, nearly empty). Is the list right? Anything
+      made up? Do the names match our ingredients?
+- [ ] **Camera:** first open asks for permission, after the intro. Say no: "Camera is off" shows, its
+      button leads to Settings, and it works on coming back. The gallery button works either way.
+- [ ] **A photo held sideways,** and a landscape one from the gallery, are read the right way up.
+- [ ] **First scan** asks about sending the photo to OpenAI, once. "Not now" sends nothing.
+- [ ] **First time, fresh install (both buttons once went dead on an iPhone):** open the scan, "Not now",
+      leave, come back, allow the camera. The shutter and the photos button both work. Again with "Don't
+      allow" for the camera, then turned on in Settings; and cancelling the photo picker.
+- [ ] **The checklist:** unticked items stay, crossed out, and don't count. "Is this right?" ones start
+      unticked. Tapping a photo opens it.
+- [ ] **Another photo:** after the fridge, "Another photo" and the freezer. One list, nothing twice, and
+      each photo used one scan. "Start over" makes a new list instead.
+- [ ] **The pantry line above the meals:** Save turns it into "✓ N items in your pantry" with Undo, and Home
+      doesn't ask. Undo takes them back out, and Home still doesn't ask. Ignored: Home asks.
+- [ ] **Leaving the scan** (the back button, a swipe from the edge, Android's back): Home asks "Save these to
+      your pantry?" once. Save: Profile → Pantry has them; Undo takes them back out, and so does unticking
+      one on the list. "Not now": not asked again for that list, but a new photo asks again. Nothing new:
+      it doesn't ask.
+- [ ] **The "?" in "Did we get it right?"** has only its dot in orange, on iPhone and Android, at large text too.
+- [ ] **A photo with no food:** "We couldn't spot any food", and the scan isn't used up.
+- [ ] **Airplane mode:** "We couldn't read that one", and Try again works once back online.
+- [ ] **Limits:** a free account gets 1; a sandbox trial shows 5; paid Pro shows 30 a month.
+- [ ] **No meals match:** untick all but one odd item, then See what I can cook: "Nothing to cook just yet"
+      with an Add ingredients button that goes back to the list, never a blank page. Offline with nothing
+      loaded yet: "We couldn't load the meals" and Retry works once back online.
+- [ ] **Leaving while it's reading,** then coming back: the list is there.
+- [ ] **Not sure about these:** the check list asks about each unsure find ("Butter?": yes or no; "What's
+      this?": Name it opens the search with the keyboard, and the pick replaces it). Skipped ones
+      aren't used for meals.
+- [ ] **Free scan used, the next day:** Home's Scan your ref and Settings → Pro features have a lock;
+      a tap opens the sheet with the ref photo turning into meals. On the same day Home says "Go back
+      to today's scan" and opens the list.
+- [ ] **Free trial wording:** the sheet and the Pro page say 5 in the trial, then 30 a month; on a
+      trial the camera says "5 trial scans left, then 30 a month".
+- [ ] **While a photo is read:** the wave turns into circles, an apple, the wave, a banana, a mango and
+      over, as one white line, smooth on an older Android. With Reduce Motion: just the bar.
+- [ ] **Pro ad:** Scan your ref comes up in the rotation, and never over the camera.

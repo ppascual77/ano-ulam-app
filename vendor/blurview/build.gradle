@@ -1,0 +1,19 @@
+apply plugin: 'com.android.library'
+
+def fromRoot = { name, fallback -> rootProject.ext.has(name) ? rootProject.ext.get(name) : fallback }
+
+android {
+  namespace "com.eightbitlab.blurview"
+  compileSdkVersion fromRoot('compileSdkVersion', 36)
+  defaultConfig {
+    minSdkVersion fromRoot('minSdkVersion', 24)
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_11
+    targetCompatibility JavaVersion.VERSION_11
+  }
+}
+
+dependencies {
+  implementation 'androidx.annotation:annotation:1.9.1'
+}

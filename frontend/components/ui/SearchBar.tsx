@@ -1,12 +1,17 @@
-import type { ReactNode } from "react";
-import { Pressable, TextInputProps, View } from "react-native";
+import type { ReactNode, Ref } from "react";
+import { Pressable, TextInputProps, View, type TextInputInstance } from "react-native";
 import { TextInput } from "./Text";
 import { CircleX, Search } from "lucide-react-native";
 import { colors } from "@/frontend/constants/theme";
 
 type SearchBarProps = Omit<TextInputProps, "placeholder"> & {
   placeholder?: string;
+  /** The input itself, to focus it from outside. */
+  ref?: Ref<TextInputInstance>;
   className?: string;
+  /** A plain tinted field instead of the outlined pill, for a search inside
+   *  a form or list. */
+  flat?: boolean;
   /** Shows a clear (x) button while there's text; it should empty the
    *  value (same as deleting all the text). */
   onClear?: () => void;
@@ -22,12 +27,13 @@ export function SearchBar({
   placeholder = "Search meals, ingredients, restaurants...",
   className = "",
   onClear,
+  flat = false,
   trailing,
   ...props
 }: SearchBarProps) {
   return (
     <View
-      className={`h-14 flex-row items-center gap-2 rounded-full border border-ink-emphasis/10 ${trailing ? "pl-4 pr-1.5" : "px-4"} ${className}`}
+      className={`flex-row items-center gap-2 ${flat ? "h-12 rounded-lg bg-mood-bg" : "h-14 rounded-full border border-ink-emphasis/10"} ${trailing ? "pl-4 pr-1.5" : "px-4"} ${className}`}
     >
       <Search color={colors.ink.subtle} size={18} />
       <TextInput

@@ -260,8 +260,11 @@ export function PageIntro({
     const s = start.value;
     const x = s.x + (targetX.value - s.x) * f;
     const y = s.y + (targetY.value - s.y) * f - FLY_ARC * 4 * f * (1 - f);
-    // Shrinks from its scene size to exactly the landing spot's size.
-    const scale = dot.value * (1 + (targetSize.value / dotSize - 1) * f);
+    // From its scene size to exactly the landing spot's size. What's left of
+    // the pop's bounce dies out on the way, or a big spot (the scan's
+    // shutter) would magnify it.
+    const pop = dot.value + (1 - dot.value) * f;
+    const scale = pop * (1 + (targetSize.value / dotSize - 1) * f);
     return {
       opacity: dot.value > 0 ? 1 : 0,
       backgroundColor: interpolateColor(f, [0.55, 1], [colors.accent, landColor]),

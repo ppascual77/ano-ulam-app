@@ -103,7 +103,7 @@ export function GroceryTab() {
           >
             {[
               { title: "To buy", rows: previewShopping, count: shopping.length, home: false },
-              { title: "In your pantry", rows: previewHome, count: groups.atHome.length, home: true },
+              { title: "At home", rows: previewHome, count: groups.atHome.length, home: true },
             ]
               .filter((section) => section.rows.length > 0)
               .map((section) => (
@@ -137,11 +137,11 @@ export function GroceryTab() {
           <View className="gap-3 rounded-2xl border border-ink-emphasis/10 p-4">
             <View>
               <Text className="font-inter-bold text-heading text-ink-emphasis">₱{formatPeso(total, 0)}</Text>
-              <Text className="font-inter-regular text-small text-ink-subtle">Estimated total, minus what's in your pantry</Text>
+              <Text className="font-inter-regular text-small text-ink-subtle">Estimated total, minus what's at home</Text>
             </View>
             <View className="h-px bg-ink-emphasis/5" />
             <SummaryRow dotClassName="bg-primary" label="To buy" count={groups.toBuy.length} />
-            <SummaryRow dotClassName="bg-ink-placeholder" label="In your pantry" count={groups.atHome.length} />
+            <SummaryRow dotClassName="bg-ink-placeholder" label="At home" count={groups.atHome.length} />
           </View>
           <View className="rounded-2xl bg-notice-bg p-4">
             <View className="flex-row items-center gap-1.5">

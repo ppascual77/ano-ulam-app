@@ -21,6 +21,8 @@ import { HomeBackdrop, homeDarkEdgeTop } from "@/frontend/features/home/componen
 import { useSurpriseMeStore } from "@/frontend/core/preferences/store/useSurpriseMeStore";
 import { BudgetSection } from "@/frontend/core/budget/components/BudgetSection";
 import { PantrySection } from "@/frontend/core/pantry/components/PantrySection";
+import { ScanRefBanner } from "@/frontend/features/scan-ref/components/ScanRefBanner";
+import { ScanPantryPrompt } from "@/frontend/features/scan-ref/components/ScanPantryPrompt";
 import { useReduceMotion } from "@/frontend/core/preferences/store/useReduceMotionStore";
 import { HomeIntro } from "@/frontend/features/home/components/HomeIntro";
 import { useDisplayName } from "@/frontend/features/auth/hooks/useDisplayName";
@@ -187,6 +189,9 @@ export default function HomeScreen() {
             </ModeSwitchLanding>
           </View>
         </View>
+        <View className="mb-6">
+          <ScanRefBanner />
+        </View>
         {mode === "budget" ? (
           <BudgetSection />
         ) : (
@@ -200,6 +205,7 @@ export default function HomeScreen() {
       {statusBar.strip}
       {/* Yesterday's planned meals: "Cooked any of these?" (only when
           there's something to ask, once a day; not over the welcome intro). */}
+      <ScanPantryPrompt />
       <PantryNudgeSheet enabled={!introPending && !intro.showing} />
       {/* Once ever: your ulam can earn you Pro. */}
       <EarnProSplash enabled={!introPending && !intro.showing && !spotlight && !spotlightDue} />

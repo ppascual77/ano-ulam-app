@@ -111,6 +111,18 @@ export const onboardingSlides: OnboardingSlideData[] = [
     image: require("@/assets/onboarding/slide-1.gif"),
   },
   {
+    id: "scan-ref",
+    type: "content",
+    caption: "Cook from your ref",
+    hero: [
+      { text: "Scan", color: "primary", breakAfter: true },
+      { text: "your ref" },
+    ],
+    description:
+      "Take a photo of your open ref. We'll list **what's inside**, then show you **meals you can cook with it**. Your **first scan is free**.",
+    image: require("@/assets/onboarding/slide-scan.gif"),
+  },
+  {
     id: "2",
     type: "content",
     caption: "Make every peso count",

@@ -129,12 +129,20 @@ export function usePantryActions() {
   };
 }
 
+// Made from an ingredient, not the ingredient: tomatoes at home aren't
+// tomato paste, sardines in tomato sauce, or (chicken) broth cubes.
+const MADE_FROM = /\b(sauce|paste|powder|broth|cube|oil|egg|ketchup|gravy|canned)s?\b/g;
+const madeFrom = (name: string) => [...name.matchAll(MADE_FROM)].map((m) => m[1]);
+
 // Whether a grocery item is something the user already has: a pantry name
 // appears in the item name, followed by the end or a space , ( or ).
 export function pantryHas(pantry: PantryIngredient[], itemName: string): boolean {
   const name = itemName.toLowerCase();
+  const products = madeFrom(name);
   return pantry.some((p) => {
     const needle = p.name.toLowerCase();
+    const own = madeFrom(needle);
+    if (products.some((word) => !own.includes(word))) return false;
     let from = name.indexOf(needle);
     while (from !== -1) {
       const next = name[from + needle.length];

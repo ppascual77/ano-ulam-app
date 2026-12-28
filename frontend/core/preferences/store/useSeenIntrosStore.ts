@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { getSeenIntros, setSeenIntros } from "@/api/auth";
 
-// Page intros (Browse, Price Watch, Discover, Meal Planner) play once: the
+// Page intros (Browse, Price Watch, Discover, Meal Planner, Scan your ref) play once: the
 // first visit to each page. Remembered per account (users.seen_intros) when
 // signed in, and on the phone either way (a guest's only copy; signing in
 // merges it into the account). Dev builds remember too (Settings' "Replay
@@ -13,7 +13,7 @@ const STORAGE_KEY = "anoulam.seenIntros";
 // "discover-swipe": Discover's one-time "Swipe left for Community" hint.
 // "earn-pro-splash" / "earn-pro-card": Home's one-time "Your ulam can earn
 // you Pro", and the card after it once it's put away.
-export type IntroId = "browse" | "price-watch" | "discover" | "meal-planner" | "discover-swipe" | "earn-pro-splash" | "earn-pro-card";
+export type IntroId = "browse" | "price-watch" | "discover" | "meal-planner" | "ref-scan" | "discover-swipe" | "earn-pro-splash" | "earn-pro-card";
 
 // Promos, not page intros: "Replay page intros" leaves them seen.
 const NEVER_REPLAYED: ReadonlySet<IntroId> = new Set<IntroId>(["earn-pro-splash", "earn-pro-card"]);
